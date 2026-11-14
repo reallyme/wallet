@@ -129,8 +129,12 @@ the full history of materialized operations.
 
 The separate control uses VaultWallet's pre-guard revision `b1cefbe895fb` and
 synthetic checkpoint metadata. It reproduces rollback and evidence reuse at the
-SQLite installer boundary. VaultKit's authentication of the server head
-remains a separate verification obligation.
+SQLite installer boundary. VaultKit separately model-checks and tests
+checkpoint reselection. Repeated offers of a retired checkpoint keep the
+expansion pending and allow head polling to continue. VaultKit stages a
+replacement only when its proof matches the checkpoint in the exact
+trusted head. Progress requires the authenticated successor head and its
+valid checkpoint proof to become available.
 
 ```sh
 bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-checkouts --checkpoint-control
@@ -138,11 +142,9 @@ bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-check
 
 ## Further proof obligations
 
-1. Verify that recovery selects a newer checkpoint against the trusted head
-   after a retired install clears, including retries if the server still
-   offers the retired checkpoint.
-2. Verify fresh-replica checkpoint selection against a trusted head and model
-   migration exclusivity across the source and destination Wallet Units.
+1. Verify fresh-replica checkpoint selection against a trusted head and
+   test rejection of stale heads offered during bootstrap.
+2. Model migration exclusivity across the source and destination Wallet Units.
 3. Check audit-chain linkage and authorization-to-audit ordering. Detecting
    truncation requires a trusted checkpoint outside the chain.
 
