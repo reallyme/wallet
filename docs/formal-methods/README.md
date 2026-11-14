@@ -12,6 +12,8 @@ command histories through the public Wallet APIs.
 | Lifecycle operation permissions | Every lifecycle state and regulated operation obeys the permission policy. Inactive units cannot sign or present. | All declared states, operations, and failure origins. The check takes the state as input. |
 | Lifecycle transitions | The transition policy cannot reactivate a withdrawn or deleted unit. A recovery or migration retry requires reconciliation, and completion restores only an active or suspended state recorded before the operation. | All declared states and events, all resume and failure origins, and both reconciliation outcomes. The public transition still validates evidence and time before calling this policy. |
 | Consent freshness | Capture requires a current entitlement, a current request and registration when supplied, and approval timestamped at the trusted capture time. | All accepted timestamps and both optional expiry inputs. |
+| Entitlement enforcement at preparation | Expired, empty, and oversized entitlement requests fail closed. Strict rejection refuses unregistered requests. Registered-only narrowing removes unregistered attributes, preserves the warning, and refuses to empty an action or change a derivation. Warn-and-allow retains the original scope and reports the warning. | The proof checks all accepted timestamps, symbolic scope lengths, and all three provider policy decisions. Membership uses one registered label and one requested label. Narrowing checks zero or two scope labels against one unregistered label. Integration tests cover preparation and action limits using Wallet types. Registration authentication and predicate validation are outside these proofs. |
+| Offered action binding at capture | One offered action must match the selected kind, attribute set, derivation identifier, and ordered derivation inputs. A selection cannot combine fields from different offers. | Three representative offers and a symbolic selection with two attributes, any current action kind, an optional derivation identifier, and zero or two derivation inputs. Integration tests exercise concrete typed inputs and verify that mismatches reach no store claim in plain or receipt-backed capture. |
 | Holder approval and store failures | Policy-denied or holder-rejected decisions fail closed. The plain capture path reports a consumed nonce as replay and maps other store claim failures to an unavailable store. | All current policy decisions, holder decisions, and store error cases. |
 | Final OpenID4VP request binding | Final authorization requires the captured verifier nonce, canonical request digest, and the same authenticated signer fingerprint or absence of signer evidence. | All digest and fingerprint bytes and signer-presence combinations. Symbolic labels exercise matching and mismatching nonce identities. Request verification and digest construction occur before this check. |
 | Final receipt context | Receipt-backed disclosure requires the approved context digest and a trusted time from capture up to the exclusive expiry. | All digest bytes and accepted timestamps. Signed-request and reader tests exercise the public entry point. |
@@ -58,8 +60,7 @@ Run TLC from the repository root with `TLC_JAR` set to the absolute path of the
 
 ## Further proof obligations
 
-1. Extend Kani coverage to strict entitlement enforcement, selected-action
-   binding during capture, and lifecycle evidence and time.
+1. Extend Kani coverage to lifecycle evidence and time.
 2. Prove inventory admission and selection require matching import and status
    evidence. Prove key operations require the intended handle, key policy,
    and attestation binding.

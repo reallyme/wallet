@@ -5,6 +5,7 @@
 //! Relying-party entitlement and consent capture.
 
 mod apply_unregistered_attribute_policy;
+mod bind_offered_action;
 mod bind_verified_request;
 mod capture;
 mod error;

@@ -9,10 +9,10 @@
 //! registration certificate, and leaves the Wallet Provider to decide, from
 //! its risk analysis, which of three outcomes applies.
 
-use std::collections::BTreeSet;
+use reallyme_wallet_types::{AttributeName, ConsentAction, ConsentScope, DisclosurePolicyDecision};
 
-use reallyme_wallet_types::{AttributeName, ConsentAction, ConsentScope};
-
+use crate::validate_actions::MAX_CONSENT_ACTIONS;
+use crate::MAX_CONSENT_SCOPE_ATTRIBUTES;
 use crate::{ConsentError, ConsentErrorReason, ConsentResult};
 
 /// Wallet Provider decision for requested attributes that are not registered.
@@ -44,61 +44,105 @@ pub(crate) fn apply_unregistered_attribute_policy(
     unregistered: &[AttributeName],
     requested_scope: &mut ConsentScope,
     actions: &mut [ConsentAction],
-) -> ConsentResult<()> {
-    if unregistered.is_empty() {
-        return Ok(());
+) -> ConsentResult<DisclosurePolicyDecision> {
+    // Bound the original offers before narrowing so removing claims cannot
+    // hide an oversized action or trigger unbounded duplicate checks.
+    if actions.len() > MAX_CONSENT_ACTIONS
+        || actions
+            .iter()
+            .any(|action| action.scope.attributes.len() > MAX_CONSENT_SCOPE_ATTRIBUTES)
+    {
+        return Err(ConsentError::new(ConsentErrorReason::ScopeTooLarge));
+    }
+    let decision = registration_decision(policy, !unregistered.is_empty())?;
+    if policy == UnregisteredAttributePolicy::RegisteredOnly && !unregistered.is_empty() {
+        let requested = &requested_scope.attributes;
+        // Validate before mutating any offer. In particular, narrowing must
+        // not hide duplicate attributes in malformed input.
+        if has_duplicates(requested)
+            || actions
+                .iter()
+                .any(|action| has_duplicates(&action.scope.attributes))
+        {
+            return Err(ConsentError::new(
+                ConsentErrorReason::RequestBindingMismatch,
+            ));
+        }
+        if !can_keep_scope(requested, unregistered, false)
+            || actions.iter().any(|action| {
+                let binds_derivation =
+                    action.derivation_id.is_some() || !action.derivation_inputs.is_empty();
+                !can_keep_scope(&action.scope.attributes, unregistered, binds_derivation)
+            })
+        {
+            return Err(ConsentError::new(
+                ConsentErrorReason::AttributeNotAuthorized,
+            ));
+        }
+        requested_scope
+            .attributes
+            .retain(|attribute| keep_registered(attribute, unregistered));
+        for action in actions {
+            action
+                .scope
+                .attributes
+                .retain(|attribute| keep_registered(attribute, unregistered));
+        }
+    }
+    Ok(decision)
+}
+
+fn registration_decision(
+    policy: UnregisteredAttributePolicy,
+    has_unregistered: bool,
+) -> ConsentResult<DisclosurePolicyDecision> {
+    if !has_unregistered {
+        return Ok(DisclosurePolicyDecision::Allowed);
     }
     match policy {
-        UnregisteredAttributePolicy::WarnAndAllowAll => Ok(()),
+        UnregisteredAttributePolicy::RegisteredOnly
+        | UnregisteredAttributePolicy::WarnAndAllowAll => {
+            Ok(DisclosurePolicyDecision::AllowedWithUnregisteredRequest)
+        }
         UnregisteredAttributePolicy::RejectRequest => Err(ConsentError::new(
             ConsentErrorReason::AttributeNotAuthorized,
         )),
-        UnregisteredAttributePolicy::RegisteredOnly => {
-            // Narrowing must not hide a malformed request: refuse duplicate
-            // attributes here, before removal could collapse them.
-            let has_duplicates = |scope: &ConsentScope| {
-                scope.attributes.iter().collect::<BTreeSet<_>>().len() != scope.attributes.len()
-            };
-            if has_duplicates(requested_scope)
-                || actions.iter().any(|action| has_duplicates(&action.scope))
-            {
-                return Err(ConsentError::new(
-                    ConsentErrorReason::RequestBindingMismatch,
-                ));
-            }
-            let unregistered = unregistered.iter().collect::<BTreeSet<_>>();
-            let narrows_derived_proof = actions.iter().any(|action| {
-                (action.derivation_id.is_some() || !action.derivation_inputs.is_empty())
-                    && action
-                        .scope
-                        .attributes
-                        .iter()
-                        .any(|attribute| unregistered.contains(attribute))
-            });
-            if narrows_derived_proof {
-                return Err(ConsentError::new(
-                    ConsentErrorReason::AttributeNotAuthorized,
-                ));
-            }
-            requested_scope
-                .attributes
-                .retain(|attribute| !unregistered.contains(attribute));
-            for action in actions.iter_mut() {
-                action
-                    .scope
-                    .attributes
-                    .retain(|attribute| !unregistered.contains(attribute));
-            }
-            if requested_scope.attributes.is_empty()
-                || actions
-                    .iter()
-                    .any(|action| action.scope.attributes.is_empty())
-            {
-                return Err(ConsentError::new(
-                    ConsentErrorReason::AttributeNotAuthorized,
-                ));
-            }
-            Ok(())
-        }
     }
 }
+
+fn can_keep_scope<Attribute: Eq>(
+    scope: &[Attribute],
+    unregistered: &[Attribute],
+    binds_derivation: bool,
+) -> bool {
+    // A derived scope must survive intact. A disclosure scope can be narrowed
+    // as long as at least one attribute remains for the holder to approve.
+    if binds_derivation {
+        !scope.is_empty()
+            && scope
+                .iter()
+                .all(|attribute| keep_registered(attribute, unregistered))
+    } else {
+        scope
+            .iter()
+            .any(|attribute| keep_registered(attribute, unregistered))
+    }
+}
+
+fn keep_registered<Attribute: Eq>(attribute: &Attribute, unregistered: &[Attribute]) -> bool {
+    !unregistered.contains(attribute)
+}
+
+fn has_duplicates<Attribute: Eq>(mut scope: &[Attribute]) -> bool {
+    while let Some((attribute, rest)) = scope.split_first() {
+        if rest.contains(attribute) {
+            return true;
+        }
+        scope = rest;
+    }
+    false
+}
+
+#[cfg(kani)]
+#[path = "entitlement_policy_proof_tests.rs"]
+mod proofs;

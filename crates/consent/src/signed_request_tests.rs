@@ -301,6 +301,25 @@ fn real_request_expiry_is_checked_before_capture_store() {
     );
     assert!(store.0.is_empty());
 }
+
+#[test]
+fn receipt_capture_refuses_an_action_the_holder_was_not_offered() {
+    let request = verified("state-1");
+    let prepared = prepared(&request);
+    let mut approval = decision(&prepared, 12);
+    approval.selected_action.kind = ConsentActionKind::QualifiedSignature;
+    let prepared = prepare_online_receipt_consent(prepared);
+    let digest = *prepared.context_digest();
+    let mut store = Store::default();
+
+    let result = capture_receipt_consent(prepared, approval, digest, None, &Clock(12), &mut store);
+
+    assert!(
+        matches!(result, Err(error) if error.reason == ConsentErrorReason::RequestBindingMismatch)
+    );
+    assert!(store.0.is_empty());
+    assert!(store.1.is_empty());
+}
 #[test]
 fn both_public_capture_forms_share_the_signed_verifier_nonce() {
     for receipt_first in [true, false] {

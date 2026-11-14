@@ -8,11 +8,9 @@ use reallyme_openid4vp_types::{ClientIdentifier, ClientIdentifierPrefix};
 use reallyme_openid4vp_wallet::{VerifiedWalletRequest, WalletAuthorizationRequest};
 use reallyme_wallet_storage::{ConsentCaptureStore, ConsentCaptureStoreError};
 use reallyme_wallet_types::{
-    AttributeName, ConsentAction, ConsentCapture, ConsentRequest, ConsentScope,
-    DisclosurePolicyDecision, NonEmptyIdentifier, RelyingPartyId, UnixTimestamp,
-    VerifierEntitlement, CONSENT_REQUEST_DIGEST_BYTES,
+    AttributeName, ConsentAction, ConsentCapture, ConsentRequest, ConsentScope, NonEmptyIdentifier,
+    RelyingPartyId, UnixTimestamp, VerifierEntitlement, CONSENT_REQUEST_DIGEST_BYTES,
 };
-use std::collections::BTreeSet;
 use std::fmt;
 use subtle::ConstantTimeEq;
 use url::{Host, Url};
@@ -379,18 +377,12 @@ pub(crate) fn prepare_consent_request_from_entitlement(
     // decides whether they stay in the request.
     let unregistered_attributes =
         unregistered_requested_attributes(entitlement, &requested_scope, now)?;
-    apply_unregistered_attribute_policy(
+    let policy_decision = apply_unregistered_attribute_policy(
         unregistered_policy,
         &unregistered_attributes,
         &mut requested_scope,
         &mut actions,
     )?;
-    // Record the warning in the decision itself; the capture must echo it.
-    let policy_decision = if unregistered_attributes.is_empty() {
-        DisclosurePolicyDecision::Allowed
-    } else {
-        DisclosurePolicyDecision::AllowedWithUnregisteredRequest
-    };
     validate_actions(&actions, &requested_scope)?;
     if request_digest.iter().all(|byte| *byte == 0) {
         return Err(ConsentError::new(
@@ -445,19 +437,6 @@ fn capture_store_error(error: ConsentCaptureStoreError) -> ConsentError {
             ConsentErrorReason::CaptureStoreUnavailable
         }
     })
-}
-
-fn scopes_match(left: &ConsentScope, right: &ConsentScope) -> bool {
-    left.attributes.len() == right.attributes.len()
-        && left.attributes.iter().collect::<BTreeSet<_>>()
-            == right.attributes.iter().collect::<BTreeSet<_>>()
-}
-
-fn actions_match(left: &ConsentAction, right: &ConsentAction) -> bool {
-    left.kind == right.kind
-        && left.derivation_id == right.derivation_id
-        && left.derivation_inputs == right.derivation_inputs
-        && scopes_match(&left.scope, &right.scope)
 }
 
 #[cfg(test)]

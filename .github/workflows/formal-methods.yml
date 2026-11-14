@@ -49,6 +49,10 @@ jobs:
             harnesses: |-
               capture::proofs::consent_capture_requires_current_authority
               capture::proofs::consent_capture_requires_approval_and_maps_replay_failure
+              apply_unregistered_attribute_policy::proofs::preparation_rejects_expired_empty_and_oversized_entitlement_scopes
+              apply_unregistered_attribute_policy::proofs::preparation_enforces_registration_and_preserves_warning
+              apply_unregistered_attribute_policy::proofs::registered_only_keeps_registered_labels_and_preserves_derivations
+              bind_offered_action::proofs::capture_requires_one_complete_offered_action
               validate_disclosure::proofs::live_request_requires_exact_nonce_digest_and_signer
               validate_disclosure::proofs::receipt_disclosure_requires_exact_context_within_approved_window
               validate_disclosure::proofs::final_disclosure_rejects_unapproved_duplicate_and_hidden_attributes

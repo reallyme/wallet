@@ -8,9 +8,8 @@ use reallyme_wallet_types::{
     ConsentCapture, ConsentDecision, DisclosurePolicyDecision, UnixTimestamp,
 };
 
-use super::{
-    actions_match, scopes_match, PreparedConsentRequest, RegistrationFreshness, TrustedConsentClock,
-};
+use super::{PreparedConsentRequest, RegistrationFreshness, TrustedConsentClock};
+use crate::bind_offered_action::{scopes_match, validate_offered_action, ActionBinding};
 use crate::{ConsentError, ConsentErrorReason, ConsentResult};
 
 pub(crate) fn validate_prepared_capture(
@@ -38,22 +37,25 @@ pub(crate) fn validate_prepared_capture(
     {
         return Err(ConsentError::new(ConsentErrorReason::ClientBindingMismatch));
     }
-    if !scopes_match(&capture.requested_scope, &request.requested_scope) {
+    if !scopes_match(
+        &request.requested_scope.attributes,
+        &capture.requested_scope.attributes,
+    ) {
         return Err(ConsentError::new(
             ConsentErrorReason::AttributeNotAuthorized,
         ));
     }
     if capture.request_nonce != request.request_nonce
         || capture.request_digest != request.request_digest
-        || !request
-            .actions
-            .iter()
-            .any(|action| actions_match(action, &capture.selected_action))
     {
         return Err(ConsentError::new(
             ConsentErrorReason::RequestBindingMismatch,
         ));
     }
+    validate_offered_action(
+        request.actions.iter().map(ActionBinding::from),
+        ActionBinding::from(&capture.selected_action),
+    )?;
     if capture.policy_decision != request.policy_decision {
         return Err(ConsentError::new(ConsentErrorReason::PolicyDenied));
     }

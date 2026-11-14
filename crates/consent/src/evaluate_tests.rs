@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use super::{evaluate_entitlement, evaluate_entitlement_at};
+use super::evaluate_entitlement_at;
 use crate::ConsentErrorReason;
 use reallyme_wallet_types::{
     AttributeName, ConsentScope, NonEmptyIdentifier, UnixTimestamp, VerifierEntitlement,
@@ -31,7 +31,7 @@ fn rejects_attribute_outside_entitlement() -> Result<(), WalletTypesError> {
         attributes: vec![attr("family_name")?],
     };
 
-    let result = evaluate_entitlement(&entitlement, &requested);
+    let result = evaluate_entitlement_at(&entitlement, &requested, UnixTimestamp::from_seconds(0)?);
 
     assert!(matches!(
         result,
@@ -77,7 +77,7 @@ fn rejects_attribute_alias_attack() -> Result<(), WalletTypesError> {
         attributes: vec![attr("family_name")?],
     };
 
-    let result = evaluate_entitlement(&entitlement, &requested);
+    let result = evaluate_entitlement_at(&entitlement, &requested, UnixTimestamp::from_seconds(0)?);
 
     assert!(matches!(
         result,
