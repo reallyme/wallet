@@ -21,6 +21,7 @@ wasm = []
 [dependencies]
 reallyme-wallet-lifecycle = { path = "../lifecycle", version = "0.1.2", default-features = false }
 reallyme-wallet-types = { path = "../types", version = "0.1.2", default-features = false }
+subtle = { workspace = true }
 thiserror = { workspace = true }
 zeroize = { workspace = true }
 

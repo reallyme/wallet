@@ -78,6 +78,10 @@ impl VerifiedKeyAttestationEvidence {
     pub const fn authenticated_custody(&self) -> Option<KeyCustodyKind> {
         self.binding.custody_kind
     }
+
+    pub(super) const fn algorithm(&self) -> crate::SigningAlgorithm {
+        self.binding.algorithm
+    }
 }
 
 /// Wallet keystore backend selected by identity or an application.
@@ -164,12 +168,20 @@ where
 {
     validate_key_attestation_boundary(key_handle, &evidence, expected_challenge, now)?;
     let binding = verifier.verify_key_attestation_evidence(&evidence, now)?;
-    if binding.algorithm != key_handle.algorithm {
+    require_attested_algorithm(key_handle.algorithm, binding.algorithm)?;
+    Ok(VerifiedKeyAttestationEvidence { evidence, binding })
+}
+
+pub(super) fn require_attested_algorithm(
+    expected: crate::SigningAlgorithm,
+    authenticated: crate::SigningAlgorithm,
+) -> KeystoreResult<()> {
+    if authenticated != expected {
         return Err(KeystoreError::new(
             KeystoreErrorReason::AttestationAlgorithmMismatch,
         ));
     }
-    Ok(VerifiedKeyAttestationEvidence { evidence, binding })
+    Ok(())
 }
 
 /// Validate that attestation evidence is usable for a key handle at a point in time.
@@ -179,18 +191,45 @@ pub fn validate_key_attestation_boundary(
     expected_challenge: &[u8; KEY_ATTESTATION_CHALLENGE_BYTES],
     now: UnixTimestamp,
 ) -> KeystoreResult<()> {
-    if evidence.key_handle_id != key_handle.id {
+    validate_attestation_metadata(
+        &key_handle.id,
+        key_handle.created_at,
+        AttestationMetadata {
+            key_handle_id: &evidence.key_handle_id,
+            issued_at: evidence.issued_at,
+            challenge: &evidence.challenge,
+            document_len: evidence.evidence.len(),
+        },
+        expected_challenge,
+        now,
+    )
+}
+
+struct AttestationMetadata<'a, Id> {
+    key_handle_id: &'a Id,
+    issued_at: UnixTimestamp,
+    challenge: &'a [u8; KEY_ATTESTATION_CHALLENGE_BYTES],
+    document_len: usize,
+}
+
+fn validate_attestation_metadata<Id: Eq>(
+    expected_handle_id: &Id,
+    key_created_at: UnixTimestamp,
+    evidence: AttestationMetadata<'_, Id>,
+    expected_challenge: &[u8; KEY_ATTESTATION_CHALLENGE_BYTES],
+    now: UnixTimestamp,
+) -> KeystoreResult<()> {
+    if evidence.key_handle_id != expected_handle_id {
         return Err(KeystoreError::new(
             KeystoreErrorReason::AttestationKeyHandleMismatch,
         ));
     }
     // A key cannot have been attested before its handle existed. This check
     // also prevents a stale document from being rebound to a later handle ID.
-    if evidence.issued_at < key_handle.created_at {
+    if evidence.issued_at < key_created_at {
         return Err(KeystoreError::new(KeystoreErrorReason::AttestationStale));
     }
-    if evidence.evidence.is_empty() || evidence.evidence.len() > MAX_KEY_ATTESTATION_EVIDENCE_BYTES
-    {
+    if !(1..=MAX_KEY_ATTESTATION_EVIDENCE_BYTES).contains(&evidence.document_len) {
         return Err(KeystoreError::new(
             KeystoreErrorReason::AttestationUnavailable,
         ));
@@ -200,17 +239,33 @@ pub fn validate_key_attestation_boundary(
             KeystoreErrorReason::AttestationIssuedInFuture,
         ));
     }
-    let oldest = now
-        .as_seconds()
-        .checked_sub(MAX_KEY_ATTESTATION_AGE_SECONDS)
-        .ok_or_else(|| KeystoreError::new(KeystoreErrorReason::AttestationStale))?;
-    if expected_challenge.iter().all(|byte| *byte == 0) || evidence.challenge != *expected_challenge
+    if expected_challenge.iter().all(|byte| *byte == 0) || evidence.challenge != expected_challenge
     {
         return Err(KeystoreError::new(
             KeystoreErrorReason::AttestationChallengeMismatch,
         ));
     }
-    if evidence.issued_at.as_seconds() < oldest {
+    validate_key_attestation_freshness(key_created_at, evidence.issued_at, now)
+}
+
+pub(super) fn validate_key_attestation_freshness(
+    key_created_at: UnixTimestamp,
+    issued_at: UnixTimestamp,
+    now: UnixTimestamp,
+) -> KeystoreResult<()> {
+    if issued_at < key_created_at {
+        return Err(KeystoreError::new(KeystoreErrorReason::AttestationStale));
+    }
+    if issued_at > now {
+        return Err(KeystoreError::new(
+            KeystoreErrorReason::AttestationIssuedInFuture,
+        ));
+    }
+    let age = now
+        .as_seconds()
+        .checked_sub(issued_at.as_seconds())
+        .ok_or_else(|| KeystoreError::new(KeystoreErrorReason::AttestationStale))?;
+    if age > MAX_KEY_ATTESTATION_AGE_SECONDS {
         return Err(KeystoreError::new(KeystoreErrorReason::AttestationStale));
     }
 
@@ -220,3 +275,7 @@ pub fn validate_key_attestation_boundary(
 #[cfg(test)]
 #[path = "validate_boundary_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "attestation_proof_tests.rs"]
+mod proofs;

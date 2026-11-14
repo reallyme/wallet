@@ -74,11 +74,10 @@ where
         ));
     }
     let verified_attestation = verify_wallet_unit_attestation(attestation, verifier, now)?;
-    if verified_attestation.verified_key_thumbprint().as_bytes() != evidence.key_thumbprint() {
-        return Err(crate::AttestationError::new(
-            crate::AttestationErrorReason::ProviderBindingMismatch,
-        ));
-    }
+    require_key_thumbprint(
+        evidence.key_thumbprint(),
+        verified_attestation.verified_key_thumbprint().as_bytes(),
+    )?;
     Ok(verified_attestation)
 }
 
@@ -119,23 +118,34 @@ pub fn verify_wallet_unit_attestation_for_key<V>(
 where
     V: WalletUnitAttestationVerifier + ?Sized,
 {
-    if &attestation.evidence().key_handle_id != expected_key_handle_id {
-        return Err(crate::AttestationError::new(
-            crate::AttestationErrorReason::ProviderBindingMismatch,
-        ));
-    }
+    require_key_handle(
+        expected_key_handle_id,
+        &attestation.evidence().key_handle_id,
+    )?;
     let verified = verify_wallet_unit_attestation(attestation, verifier, now)?;
-    if !bool::from(
-        verified
-            .verified_key_thumbprint()
-            .as_bytes()
-            .ct_eq(expected_key_thumbprint),
-    ) {
+    require_key_thumbprint(
+        expected_key_thumbprint,
+        verified.verified_key_thumbprint().as_bytes(),
+    )?;
+    Ok(verified)
+}
+
+fn require_key_handle<Id: Eq>(expected: &Id, observed: &Id) -> AttestationResult<()> {
+    if observed != expected {
         return Err(crate::AttestationError::new(
             crate::AttestationErrorReason::ProviderBindingMismatch,
         ));
     }
-    Ok(verified)
+    Ok(())
+}
+
+fn require_key_thumbprint(expected: &[u8; 32], observed: &[u8; 32]) -> AttestationResult<()> {
+    if !bool::from(expected.ct_eq(observed)) {
+        return Err(crate::AttestationError::new(
+            crate::AttestationErrorReason::ProviderBindingMismatch,
+        ));
+    }
+    Ok(())
 }
 
 /// Verify and promote a decoded or provider-returned attestation.
@@ -158,3 +168,7 @@ where
 #[cfg(test)]
 #[path = "obtain_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "key_binding_proof_tests.rs"]
+mod proofs;

@@ -3272,6 +3272,7 @@ version = "0.1.2"
 dependencies = [
  "reallyme-wallet-lifecycle",
  "reallyme-wallet-types",
+ "subtle",
  "thiserror",
  "zeroize",
 ]

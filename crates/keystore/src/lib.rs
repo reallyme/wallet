@@ -9,6 +9,7 @@
 //! attestation evidence for opaque handles.
 
 mod attest;
+mod attested_sign;
 mod error;
 mod model;
 mod sign;
@@ -16,6 +17,10 @@ mod validate_boundary;
 
 pub use attest::{
     KeyAttestationEvidence, KEY_ATTESTATION_CHALLENGE_BYTES, MAX_KEY_ATTESTATION_EVIDENCE_BYTES,
+};
+pub use attested_sign::{
+    sign_attested_wallet_p256_presentation_digest, AttestedP256Presentation,
+    P256PresentationSignatureVerifier, SigningKeyPolicy,
 };
 pub use error::{KeystoreError, KeystoreErrorReason, KeystoreResult};
 pub use model::{KeyCustodyKind, KeyHandle, SigningAlgorithm};

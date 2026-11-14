@@ -45,6 +45,7 @@ fn sign_wallet_payload(
             purpose,
             input_kind: SigningInputKind::Message,
             message,
+            attested_key: None,
         },
     )
 }

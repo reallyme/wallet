@@ -299,10 +299,12 @@ fn restore_openid4vci_issuance_session_with_profile(
         let attested_key = session
             .wallet_unit_attestation
             .as_ref()
-            .map(|attestation| &attestation.evidence().key_handle_id)
-            .ok_or_else(|| FlowError::new(FlowErrorReason::WalletUnitAttestationRequired))?;
-        if &binding.wallet_unit_key_handle_id != attested_key
-            || binding.proofs.len() != session.credential_binding_key_handle_ids.len()
+            .map(|attestation| &attestation.evidence().key_handle_id);
+        let attested_key = crate::validate_credential_request::require_attested_wallet_key(
+            attested_key,
+            &binding.wallet_unit_key_handle_id,
+        )?;
+        if binding.proofs.len() != session.credential_binding_key_handle_ids.len()
             || binding
                 .proofs
                 .iter()

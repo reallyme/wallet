@@ -35,16 +35,14 @@ pub(crate) fn validate_proof_binding(
     let expected_key = session
         .wallet_unit_attestation
         .as_ref()
-        .map(|attestation| &attestation.evidence().key_handle_id)
-        .ok_or_else(|| FlowError::new(FlowErrorReason::WalletUnitAttestationRequired))?;
+        .map(|attestation| &attestation.evidence().key_handle_id);
+    let expected_key =
+        require_attested_wallet_key(expected_key, &binding.wallet_unit_key_handle_id)?;
     let proof_shape_matches = request
         .proofs
         .as_ref()
         .is_some_and(|proofs| proof_shape_matches_binding(proofs, binding.proofs.len()));
-    if !proof_shape_matches
-        || binding.proofs.is_empty()
-        || &binding.wallet_unit_key_handle_id != expected_key
-    {
+    if !proof_shape_matches || binding.proofs.is_empty() {
         return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
     }
     let mut unique_handles = BTreeSet::new();
@@ -61,6 +59,18 @@ pub(crate) fn validate_proof_binding(
         }
     }
     Ok(())
+}
+
+pub(super) fn require_attested_wallet_key<'a, Id: Eq>(
+    attested_key: Option<&'a Id>,
+    authenticated_wallet_key: &Id,
+) -> FlowResult<&'a Id> {
+    let expected = attested_key
+        .ok_or_else(|| FlowError::new(FlowErrorReason::WalletUnitAttestationRequired))?;
+    if expected != authenticated_wallet_key {
+        return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
+    }
+    Ok(expected)
 }
 
 pub(crate) fn proof_shape_matches_binding(proofs: &Proofs, binding_count: usize) -> bool {
@@ -80,3 +90,7 @@ pub(crate) fn proof_shape_matches_binding(proofs: &Proofs, binding_count: usize)
         _ => false,
     }
 }
+
+#[cfg(kani)]
+#[path = "attested_credential_proof_tests.rs"]
+mod proofs;

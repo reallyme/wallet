@@ -60,6 +60,16 @@ jobs:
             harnesses: |-
               import_issued_credentials::proofs::import_requires_matching_issuer_holder_key_and_receipt_time
               import_issued_credentials::proofs::import_uses_each_expected_holder_key_at_most_once
+              validate_credential_request::proofs::issuance_proof_requires_the_attested_wallet_key
+          - package: reallyme-wallet-keystore
+            harnesses: |-
+              attested_sign::proofs::signing_requires_the_exact_wallet_key_and_presentation_policy
+              attested_sign::proofs::attested_signing_requires_the_exact_authenticated_key_and_custody
+              validate_boundary::proofs::key_attestation_requires_the_requested_handle_and_nonzero_challenge
+              validate_boundary::proofs::key_attestation_requires_current_evidence_for_this_key_generation
+          - package: reallyme-wallet-attestation
+            harnesses: |-
+              obtain::proofs::wallet_unit_attestation_requires_the_expected_handle_and_thumbprint
           - package: reallyme-wallet-inventory
             harnesses: |-
               check_status_list::proofs::signature_verifier_failure_cannot_become_an_authenticated_status

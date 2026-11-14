@@ -8,6 +8,7 @@ use reallyme_wallet_types::{KeyHandleId, UnixTimestamp};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 /// Signature algorithm selected by protocol logic.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum SigningAlgorithm {
     /// ECDSA P-256 with SHA-256.
@@ -19,6 +20,7 @@ pub enum SigningAlgorithm {
 }
 
 /// Custody class for the SDK-provided keystore backend.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum KeyCustodyKind {
     /// Platform secure element or operating-system secure area.

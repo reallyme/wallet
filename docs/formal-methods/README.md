@@ -16,6 +16,8 @@ command histories through the public Wallet APIs.
 | Credential import binding | Issuance admits a verifier-produced record only when its metadata issuer, holder key, and receipt time match the issuance session. Each expected proof key can be used by only one record in the batch. The operation wire rejects direct record writes and serialized status claims. | All accepted timestamps and symbolic identifier equality. The key reuse proof exercises two distinct keys. Tests cover verifier refusal, receipt mismatches, duplicate record IDs, and the wire boundary. |
 | Credential status evidence | An update requires the exact credential identifier and its authenticated status source issuer, list identifier, and entry index. Future, expired, and rolled-back observations are refused. A signature verifier failure cannot be treated as authenticated suspension or revocation. | Full-width list identifiers and indices, all accepted timestamps, and all credential statuses. The proofs cover the inventory checks. Signature verification and interpretation of the signed bit belong to the injected verifier and the status-list library. |
 | Inventory selection | A presentation copy can leave the runtime only if the exact parent credential is active at the same inventory revision before and after the claim. An inactive, mismatched, or replaced parent blocks release. | All credential statuses and full-width revisions. Identifier equality uses symbolic labels. Selection consumes the committed status of an authenticated record. Verifier provenance, any provider-specific live status policy, and atomic claim and reuse checks are provider obligations. |
+| Attested presentation signing | The attestation-required P-256 entry point checks active lifecycle, the Wallet Unit and enrolled key handle and generation, OpenID4VP presentation purpose, and matching algorithm, custody and authenticated public-key thumbprint before signing. The provider receives the Wallet Unit and thumbprint with the exact prehash. Wallet releases a signature only after verification against that key and digest. | Kani checks the policy and identity guards using all purposes, algorithms, custody outcomes, timestamp values and thumbprint bytes. Lifecycle authorization is covered by the lifecycle operation proof. Tests exercise the signing entry point and injected verifier. |
+| Key attestation binding | Hardware evidence must match the challenged handle and nonzero challenge. Attested signing requires evidence issued after key creation or at the same second, with age at most 300 seconds. Wallet Unit Attestation restore and issuance check the intended key against authenticated evidence. | Full challenge and thumbprint bytes, all accepted timestamps and symbolic identifier equality. The proofs assume trusted time and provider authentication of signed fields. |
 | Consent freshness | Capture requires a current entitlement, a current request and registration when supplied, and approval timestamped at the trusted capture time. | All accepted timestamps and both optional expiry inputs. |
 | Entitlement enforcement at preparation | Expired, empty, and oversized entitlement requests fail closed. Strict rejection refuses unregistered requests. Registered-only narrowing removes unregistered attributes, preserves the warning, and refuses to empty an action or change a derivation. Warn-and-allow retains the original scope and reports the warning. | The proof checks all accepted timestamps, symbolic scope lengths, and all three provider policy decisions. Membership uses one registered label and one requested label. Narrowing checks zero or two scope labels against one unregistered label. Integration tests cover preparation and action limits using Wallet types. Registration authentication and predicate validation are outside these proofs. |
 | Offered action binding at capture | One offered action must match the selected kind, attribute set, derivation identifier, and ordered derivation inputs. A selection cannot combine fields from different offers. | Three representative offers and a symbolic selection with two attributes, any current action kind, an optional derivation identifier, and zero or two derivation inputs. Integration tests exercise concrete typed inputs and verify that mismatches reach no store claim in plain or receipt-backed capture. |
@@ -36,6 +38,12 @@ Lifecycle proofs cover the guards that consume supplied clock observations and
 evidence metadata. Provider authentication, clock integrity, and atomic replay
 protection across the complete evidence history are separate obligations.
 
+The attestation-required signing API relies on a policy loaded from trusted
+enrollment and on injected hardware and signature verifiers. The pre-existing
+P-256 signing helper delegates key ownership, purpose and policy to the
+provider. Platform enforcement, verified public-key resolution and private-key
+isolation remain provider obligations.
+
 ## Run locally
 
 Use Kani 0.68.0 and the TLC 1.7.4 release jar with Java 21. The
@@ -51,6 +59,8 @@ cargo kani --lib --package reallyme-wallet-lifecycle
 cargo kani --lib --package reallyme-wallet-runtime
 cargo kani --lib --package reallyme-wallet-flows
 cargo kani --lib --package reallyme-wallet-inventory
+cargo kani --lib --package reallyme-wallet-keystore
+cargo kani --lib --package reallyme-wallet-attestation
 cargo kani --lib --package reallyme-wallet-consent
 git diff --exit-code -- Cargo.lock
 ```
@@ -71,11 +81,12 @@ Run TLC from the repository root with `TLC_JAR` set to the absolute path of the
 
 ## Further proof obligations
 
-1. Prove key operations require the intended handle, key policy, and
-   attestation binding.
-2. Model revision compare-and-swap, replay retention across recovery, and
-   migration exclusivity across Wallet Units. Exercise the storage provider
-   against the modeled contract with concurrent calls and injected failures.
+1. Model lifecycle record and evidence writes in one compare-and-swap
+   transaction. Explore concurrent writers, stale revisions, duplicate evidence,
+   and crashes before and after commit. Exercise the storage provider against
+   the modeled contract with concurrent calls and injected failures.
+2. Model replay retention across recovery and migration exclusivity across
+   Wallet Units.
 3. Check audit-chain linkage and authorization-to-audit ordering. Detecting
    truncation requires a trusted checkpoint outside the chain.
 
