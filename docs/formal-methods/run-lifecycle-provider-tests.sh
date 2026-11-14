@@ -37,20 +37,35 @@ git -C "$wallet_dir" archive "$wallet_revision" | tar -x -C "$stage/wallet"
 # Only the staged copy exposes a row-insert hook and enables rusqlite hooks.
 # The provider keeps its real transaction implementation and schema.
 provider="$stage/vaultwallet"
+native_checkpoint=false
+if [[ -f "$provider/crates/wallet-store/tests/lifecycle_checkpoint_tests.rs" &&
+      -f "$provider/crates/sqlite-vaultkit/tests/checkpoint_retirement_tests.rs" ]]; then
+  native_checkpoint=true
+fi
+if [[ "$native_checkpoint" == true && "$mode" == --checkpoint-control ]]; then
+  printf 'The negative control requires a VaultWallet revision before the retained-history guard.\n' >&2
+  exit 2
+fi
 cat "$fixture_dir/provider/sqlite_update_hook.rs" >> "$provider/crates/sqlite-vaultkit/src/store.rs"
 cp "$fixture_dir/provider/lifecycle_storage_tests.rs" \
   "$provider/crates/wallet-store/tests/formal_lifecycle_storage_tests.rs"
-cp "$fixture_dir/provider/lifecycle_checkpoint_tests.rs" \
-  "$provider/crates/wallet-store/tests/formal_lifecycle_checkpoint_tests.rs"
 cp "$fixture_dir/provider/lifecycle_store_fixture.rs" \
   "$provider/crates/wallet-store/tests/support/lifecycle_store_fixture.rs"
-python3 - "$provider" "$fixture_dir/provider" "$mode" <<'PY'
+checkpoint_suite=formal_lifecycle_checkpoint_tests
+if [[ "$native_checkpoint" == true ]]; then
+  checkpoint_suite=lifecycle_checkpoint_tests
+else
+  cp "$fixture_dir/provider/lifecycle_checkpoint_tests.rs" \
+    "$provider/crates/wallet-store/tests/formal_lifecycle_checkpoint_tests.rs"
+fi
+python3 - "$provider" "$fixture_dir/provider" "$mode" "$native_checkpoint" <<'PY'
 from pathlib import Path
 import sys
 
 root = Path(sys.argv[1])
 fixtures = Path(sys.argv[2])
 mode = sys.argv[3]
+native_checkpoint = sys.argv[4] == "true"
 
 def replace_once(path, old, new):
     text = path.read_text()
@@ -58,13 +73,14 @@ def replace_once(path, old, new):
         raise SystemExit(f"unexpected provider layout in {path.name}")
     path.write_text(text.replace(old, new))
 
-tests = root / "crates/wallet-store/tests"
-replace_once(
-    tests / "support/r02_checkpoint_fixture.rs",
-    "\nfn checkpoint_transfer_segment(",
-    "\npub(crate) fn checkpoint_transfer_segment(",
-)
-if mode != "--checkpoint-control":
+if not native_checkpoint:
+    tests = root / "crates/wallet-store/tests"
+    replace_once(
+        tests / "support/r02_checkpoint_fixture.rs",
+        "\nfn checkpoint_transfer_segment(",
+        "\npub(crate) fn checkpoint_transfer_segment(",
+    )
+if not native_checkpoint and mode != "--checkpoint-control":
     activation = root / "crates/sqlite-vaultkit/src/checkpoint_activation.rs"
     replace_once(
         activation,
@@ -114,6 +130,10 @@ fi
 
 cargo test --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-store \
   --test lifecycle_sqlite_store_tests --test formal_lifecycle_storage_tests \
-  --test formal_lifecycle_checkpoint_tests --test vaultwallet_r02_recovery_tests
+  --test "$checkpoint_suite" --test vaultwallet_r02_recovery_tests
 cargo clippy --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-store \
-  --test formal_lifecycle_storage_tests --test formal_lifecycle_checkpoint_tests -- -D warnings
+  --test formal_lifecycle_storage_tests --test "$checkpoint_suite" -- -D warnings
+if [[ "$native_checkpoint" == true ]]; then
+  cargo test --locked --manifest-path "$provider/Cargo.toml" -p reallyme-vaultwallet-sqlite-vaultkit \
+    --test checkpoint_retirement_tests
+fi

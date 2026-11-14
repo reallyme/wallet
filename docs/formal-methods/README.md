@@ -117,21 +117,19 @@ bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-check
 The lifecycle CI job checks the TLA+ model. The cross-repository provider suite
 uses the local checkouts passed to the runner.
 
-The default runner applies the [retained-history guard](provider/checkpoint_history_guard.rs)
-to the staged VaultWallet adapter. It compares each materialized active
-operation with the candidate by writer, sequence and canonical commitment.
-The runner adds the check after rebase and before recording completion, then
-again in the SQLite transaction that changes the active projection. The guard
-relies on logical checkpoints retaining the full history of materialized
-operations. The tests cover an omitted published history, substituted evidence
-at the same history length, compatible unpublished rebase, activation retry,
-and a completed candidate that loses to a newer projection.
+With VaultWallet's `formal-methods` branch checked out, the runner exercises the
+production retained-history guard and retirement transaction together with the
+provider's own checkpoint regressions. For the earlier provider baseline it
+applies the [original guard](provider/checkpoint_history_guard.rs) to the
+staged SQLite adapter. Both implementations require the exact writer, sequence
+and canonical commitment of every active materialized operation after rebase
+and again before activation. The guard relies on logical checkpoints retaining
+the full history of materialized operations.
 
-The unmodified installer is exercised by a separate control with synthetic
-checkpoint metadata. It reproduces rollback and evidence reuse at the SQLite
-installer boundary. VaultKit's authentication of the server head remains a
-separate verification obligation. The guard is a candidate change for
-VaultWallet and is applied only to the runner's temporary copy.
+The separate control uses VaultWallet's pre-guard revision `b1cefbe895fb` and
+synthetic checkpoint metadata. It reproduces rollback and evidence reuse at the
+SQLite installer boundary. VaultKit's authentication of the server head
+remains a separate verification obligation.
 
 ```sh
 bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-checkouts --checkpoint-control
@@ -139,9 +137,8 @@ bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-check
 
 ## Further proof obligations
 
-1. Land the history guard and installer regressions in VaultWallet. Check
-   recovery from a superseded completed install so it cannot leave local
-   writes fenced or leave publication outbox rows tied to an inactive projection.
+1. Verify end-to-end VaultKit journal reconciliation following VaultWallet's
+   durable superseded outcome, including restart before journal cleanup.
 2. Verify fresh-replica checkpoint selection against a trusted head and model
    migration exclusivity across the source and destination Wallet Units.
 3. Check audit-chain linkage and authorization-to-audit ordering. Detecting
