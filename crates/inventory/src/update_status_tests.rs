@@ -185,6 +185,21 @@ fn rejects_stale_evidence() -> Result<(), WalletTypesError> {
 }
 
 #[test]
+fn rejects_status_evidence_for_another_credential_without_mutation() -> Result<(), WalletTypesError>
+{
+    let mut record = record(CredentialStatus::Suspended)?;
+    let original = record.clone();
+    let mut evidence = evidence(CredentialStatus::Active)?;
+    evidence.credential_id = id("credential-2")?;
+    let result = apply_status_evidence(&mut record, &evidence, timestamp(15)?);
+    assert!(
+        matches!(result, Err(error) if error.reason == InventoryErrorReason::CredentialMismatch)
+    );
+    assert!(record == original);
+    Ok(())
+}
+
+#[test]
 fn rejects_deleted_observation() -> Result<(), WalletTypesError> {
     let mut record = record(CredentialStatus::Active)?;
     let result = apply_status_evidence(

@@ -370,6 +370,10 @@ fn operation_is_disabled(operation: &pb::wallet_operation_request::Operation) ->
     )
 }
 
+#[cfg(kani)]
+#[path = "inventory_wire_proof_tests.rs"]
+mod inventory_proofs;
+
 fn regulated_operation(
     operation: &pb::wallet_operation_request::Operation,
 ) -> Result<Option<WalletOperation>, RuntimeError> {

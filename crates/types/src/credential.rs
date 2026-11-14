@@ -29,6 +29,7 @@ pub enum CredentialFormat {
 }
 
 /// User-visible lifecycle status for a credential.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum CredentialStatus {
     /// Credential was imported and validated on receipt.

@@ -6,11 +6,11 @@
 
 use super::{
     active_backend, backend_with_credential, credential_record_with_status, id, lifecycle,
-    mutating_operation_request, pb, presentation_copy, read_operation_request,
+    mutating_operation_request, next_revision, pb, presentation_copy, read_operation_request,
     response_has_runtime_reason, transaction_log_entry_to_proto, transition_backend, wallet,
     wallet_lifecycle_evidence_record, wallet_lifecycle_evidence_record_to_proto,
     wallet_lifecycle_record, EnumValue, JournalEntry, MemoryBackend, MessageField, RecordRevision,
-    RuntimeErrorReason, TestError, WalletCoreRuntime,
+    RuntimeError, RuntimeErrorReason, TestError, WalletCoreRuntime,
 };
 use reallyme_wallet_proto_codec::encode::encode_wallet_operation_response;
 
@@ -82,6 +82,67 @@ fn presentation_copy_claim_withholds_a_copy_revoked_during_the_claim() -> Result
         Err(error) if error.reason == RuntimeErrorReason::ClaimedCopyDiscarded
     ));
     // The backend burned the copy; the runtime released none of its bytes.
+    assert!(!runtime.backend().copies.contains_key("credential-1"));
+    Ok(())
+}
+
+#[test]
+fn presentation_copy_claim_requires_the_exact_parent_before_and_after_burning(
+) -> Result<(), TestError> {
+    for swap_during_claim in [false, true] {
+        let mut different = credential_record_with_status(wallet::CredentialStatus::Active)?;
+        different.id = id("credential-2")?;
+        let mut backend = backend_with_credential(wallet::CredentialStatus::Active)?;
+        backend
+            .copies
+            .insert("credential-1".to_owned(), presentation_copy()?);
+        if swap_during_claim {
+            backend.credential_replacement_during_claim = Some(different);
+        } else {
+            backend
+                .credentials
+                .insert("credential-1".to_owned(), different);
+        }
+        let mut runtime = WalletCoreRuntime::new(backend);
+        let mut request = pb::ClaimPresentationCopyRequest::default();
+        request.credential_id = "credential-1".to_owned();
+        request.copy_id = "copy-1".to_owned();
+        request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
+        let result = runtime.claim_presentation_copy(request);
+        let expected = if swap_during_claim {
+            RuntimeErrorReason::ClaimedCopyDiscarded
+        } else {
+            RuntimeErrorReason::CredentialNotActive
+        };
+        assert!(matches!(result, Err(error) if error.reason == expected));
+        assert_eq!(
+            runtime.backend().copies.contains_key("credential-1"),
+            !swap_during_claim
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn presentation_copy_claim_withholds_a_copy_from_a_replaced_active_revision(
+) -> Result<(), TestError> {
+    let mut backend = backend_with_credential(wallet::CredentialStatus::Active)?;
+    backend
+        .copies
+        .insert("credential-1".to_owned(), presentation_copy()?);
+    let mut replacement = credential_record_with_status(wallet::CredentialStatus::Active)?;
+    replacement.encrypted_payload.ciphertext.fill(7);
+    backend.credential_replacement_during_claim = Some(replacement);
+    let mut runtime = WalletCoreRuntime::new(backend);
+
+    let mut request = pb::ClaimPresentationCopyRequest::default();
+    request.credential_id = "credential-1".to_owned();
+    request.copy_id = "copy-1".to_owned();
+    request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
+    assert!(matches!(
+        runtime.claim_presentation_copy(request),
+        Err(error) if error.reason == RuntimeErrorReason::ClaimedCopyDiscarded
+    ));
     assert!(!runtime.backend().copies.contains_key("credential-1"));
     Ok(())
 }
@@ -449,4 +510,40 @@ fn a_deleted_wallet_unit_can_still_log_erasure() -> Result<(), TestError> {
 
     assert_eq!(runtime.backend().transaction_log_entries.len(), 1);
     Ok(())
+}
+
+/// Simulate a concurrent inventory update just before the claim result is returned.
+pub(super) fn claim_generic_copy(
+    backend: &mut MemoryBackend,
+    credential_id: &wallet::CredentialRecordId,
+    copy_id: &wallet::PresentationCopyId,
+) -> Result<wallet::OnceOnlyPresentationCopy, RuntimeError> {
+    if let Some(replacement) = backend.credential_replacement_during_claim.take() {
+        let revision = next_revision(
+            backend
+                .credential_revisions
+                .get(credential_id.as_str())
+                .copied(),
+            RuntimeErrorReason::CredentialStoreRejected,
+        )?;
+        backend
+            .credential_revisions
+            .insert(credential_id.as_str().to_owned(), revision);
+        backend
+            .credentials
+            .insert(credential_id.as_str().to_owned(), replacement);
+    }
+    match backend.copies.get(credential_id.as_str()) {
+        Some(copy) if copy.id == *copy_id => {
+            backend
+                .copies
+                .remove(credential_id.as_str())
+                .ok_or(RuntimeError::new(
+                    RuntimeErrorReason::PresentationCopyStoreRejected,
+                ))
+        }
+        _ => Err(RuntimeError::new(
+            RuntimeErrorReason::PresentationCopyStoreRejected,
+        )),
+    }
 }

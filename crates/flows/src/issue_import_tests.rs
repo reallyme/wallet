@@ -77,6 +77,31 @@ fn rejects_record_bound_to_different_metadata_issuer() -> Result<(), TestError> 
 }
 
 #[test]
+fn rejects_a_missing_verifier_result_or_mismatched_import_binding() -> Result<(), TestError> {
+    let session = token_exchanged_session_with_attestation()?;
+    let session = record_openid4vci_credential_request(session, &request()?, timestamp(15)?)?;
+    let response = CredentialResponse::immediate(
+        vec![CredentialEnvelope {
+            credential: CredentialPayload::Json(json!({"vct": "pid"})),
+        }],
+        None,
+    )?;
+    let session = record_openid4vci_credential_response(session, response)?;
+    let mut missing_key = credential_record(CredentialStatus::Active)?;
+    missing_key.holder_key_handle_id = None;
+    let mut wrong_key = credential_record(CredentialStatus::Active)?;
+    wrong_key.holder_key_handle_id = Some(second_credential_key_handle_id()?);
+    let mut wrong_time = credential_record(CredentialStatus::Active)?;
+    wrong_time.received_at = timestamp(17)?;
+
+    for records in [vec![], vec![missing_key], vec![wrong_key], vec![wrong_time]] {
+        let result = import_openid4vci_issued_credentials(session.clone(), records);
+        assert!(matches!(result, Err(error) if error.reason == FlowErrorReason::InvalidCredentialReceipt));
+    }
+    Ok(())
+}
+
+#[test]
 fn imports_each_batch_credential_as_a_distinct_inventory_record() -> Result<(), TestError> {
     let session = token_exchanged_session_with_attestation()?;
     let session = record_openid4vci_credential_request(session, &batch_request()?, timestamp(15)?)?;

@@ -33,40 +33,94 @@ pub(crate) fn validate_status_evidence(
     evidence: &CredentialStatusEvidence,
     now: UnixTimestamp,
 ) -> InventoryResult<()> {
-    if record.id != evidence.credential_id {
+    let reference = record.status_reference();
+    validate_status_target(
+        &record.id,
+        &evidence.credential_id,
+        reference.map(|reference| StatusSource {
+            issuer: reference.issuer.as_str(),
+            list_id: &reference.list_id,
+            index: reference.status_index,
+        }),
+        StatusSource {
+            issuer: evidence.source_issuer.as_str(),
+            list_id: &evidence.source_list_id,
+            index: evidence.status_index,
+        },
+    )?;
+    validate_status_observation(
+        record.status(),
+        evidence.observed_status,
+        reference.and_then(reallyme_wallet_types::CredentialStatusReference::last_source_issued_at),
+        evidence.source_issued_at,
+        evidence.checked_at,
+        evidence.valid_until,
+        now,
+    )
+}
+
+fn validate_status_target<Id: Eq, Issuer: Eq + ?Sized>(
+    expected_id: &Id,
+    observed_id: &Id,
+    expected: Option<StatusSource<'_, Issuer>>,
+    observed: StatusSource<'_, Issuer>,
+) -> InventoryResult<()> {
+    if expected_id != observed_id {
         return Err(InventoryError::new(
             InventoryErrorReason::CredentialMismatch,
         ));
     }
-    let reference = record
-        .status_reference()
-        .ok_or_else(|| InventoryError::new(InventoryErrorReason::InvalidStatusEvidence))?;
-    if reference.issuer != evidence.source_issuer
-        || reference.list_id != evidence.source_list_id
-        || reference.status_index != evidence.status_index
-        || reference
-            .last_source_issued_at()
-            .is_some_and(|last_issued| evidence.source_issued_at < last_issued)
+    let expected =
+        expected.ok_or_else(|| InventoryError::new(InventoryErrorReason::InvalidStatusEvidence))?;
+    validate_status_source(expected, observed)
+}
+
+pub(super) struct StatusSource<'a, Issuer: ?Sized> {
+    pub(super) issuer: &'a Issuer,
+    pub(super) list_id: &'a [u8; 32],
+    pub(super) index: u64,
+}
+
+pub(super) fn validate_status_source<Issuer: Eq + ?Sized>(
+    expected: StatusSource<'_, Issuer>,
+    observed: StatusSource<'_, Issuer>,
+) -> InventoryResult<()> {
+    if expected.issuer != observed.issuer
+        || expected.list_id != observed.list_id
+        || expected.index != observed.index
     {
         return Err(InventoryError::new(
             InventoryErrorReason::InvalidStatusEvidence,
         ));
     }
-    if evidence.source_issued_at > evidence.checked_at
-        || evidence.source_issued_at >= evidence.valid_until
-        || evidence.checked_at > now
-        || now > evidence.valid_until
-    {
+    Ok(())
+}
+
+fn validate_status_observation(
+    current: CredentialStatus,
+    observed: CredentialStatus,
+    last_issued: Option<UnixTimestamp>,
+    issued: UnixTimestamp,
+    checked: UnixTimestamp,
+    valid_until: UnixTimestamp,
+    now: UnixTimestamp,
+) -> InventoryResult<()> {
+    if last_issued.is_some_and(|last| issued < last) {
+        return Err(InventoryError::new(
+            InventoryErrorReason::InvalidStatusEvidence,
+        ));
+    }
+    if issued > checked || issued >= valid_until || checked > now || now > valid_until {
         return Err(InventoryError::new(
             InventoryErrorReason::StaleStatusEvidence,
         ));
     }
-    if evidence.observed_status == CredentialStatus::Deleted {
+    if observed == CredentialStatus::Deleted {
         return Err(InventoryError::new(
             InventoryErrorReason::InvalidStatusEvidence,
         ));
     }
-    if record.status() == CredentialStatus::Deleted {
+    if current == CredentialStatus::Deleted {
         return Err(InventoryError::new(InventoryErrorReason::CredentialDeleted));
     }
 
@@ -76,3 +130,7 @@ pub(crate) fn validate_status_evidence(
 #[cfg(test)]
 #[path = "update_status_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "status_evidence_proof_tests.rs"]
+mod proofs;

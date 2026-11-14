@@ -20,7 +20,9 @@ use reallyme_wallet_types::{
 use zeroize::Zeroizing;
 
 use crate::authorize_audit_record::{require_record_time, transaction_history_operation};
-use crate::require_active_credential::require_active_credential;
+use crate::require_active_credential::{
+    require_active_credential, require_same_credential_revision,
+};
 use crate::{
     RecordRevision, RuntimeError, RuntimeErrorReason, RuntimeResult, WalletRuntimeBackend,
 };
@@ -163,7 +165,7 @@ where
         // transaction. The runtime also refuses to start a claim for a
         // credential it can observe as inactive, and refuses to release copy
         // bytes if the credential is no longer active once the claim returns.
-        require_active_credential(
+        let selected_revision = require_active_credential(
             &mut self.backend,
             &credential_id,
             RuntimeErrorReason::CredentialNotActive,
@@ -201,14 +203,16 @@ where
                 RuntimeErrorReason::PresentationCopyStoreRejected,
             ));
         }
-        // A concurrent deletion or status change may have committed between
-        // the pre-check and the claim. The copy is already burned, so failing
-        // here leaves no presentable copy for an inactive credential.
-        require_active_credential(
+        // Only the selected inventory revision supplies authority for this
+        // copy. A concurrent replacement can retain the id and Active status
+        // while changing the evidence or payload. Keep the copy burned and
+        // withhold it when that happens.
+        let observed_revision = require_active_credential(
             &mut self.backend,
             &credential_id,
             RuntimeErrorReason::ClaimedCopyDiscarded,
         )?;
+        require_same_credential_revision(selected_revision, observed_revision)?;
 
         Ok(pb::ClaimPresentationCopyResponse {
             copy: MessageField::some(presentation_copy_to_proto(&copy)),

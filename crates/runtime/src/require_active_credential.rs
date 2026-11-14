@@ -4,7 +4,7 @@
 
 //! Require an active parent credential before releasing presentation material.
 
-use reallyme_wallet_types::{CredentialRecordId, CredentialStatus};
+use reallyme_wallet_types::{CredentialRecordId, CredentialStatus, RecordRevision};
 
 use crate::{RuntimeError, RuntimeErrorReason, RuntimeResult, WalletRuntimeBackend};
 
@@ -19,19 +19,43 @@ pub(crate) fn require_active_credential<B>(
     backend: &mut B,
     credential_id: &CredentialRecordId,
     inactive: RuntimeErrorReason,
-) -> RuntimeResult<()>
+) -> RuntimeResult<RecordRevision>
 where
     B: WalletRuntimeBackend + ?Sized,
 {
-    let (record, _revision) = match backend.get_credential_record(credential_id) {
+    let (record, revision) = match backend.get_credential_record(credential_id) {
         Ok(found) => found.into_parts(),
         Err(error) if error.reason == RuntimeErrorReason::RecordNotFound => {
             return Err(RuntimeError::new(inactive));
         }
         Err(error) => return Err(error),
     };
-    if &record.id != credential_id || record.status() != CredentialStatus::Active {
+    validate_active_credential(credential_id, &record.id, record.status(), inactive)?;
+    Ok(revision)
+}
+
+pub(crate) fn require_same_credential_revision(
+    selected: RecordRevision,
+    observed: RecordRevision,
+) -> RuntimeResult<()> {
+    if selected != observed {
+        return Err(RuntimeError::new(RuntimeErrorReason::ClaimedCopyDiscarded));
+    }
+    Ok(())
+}
+
+fn validate_active_credential<Identifier: Eq>(
+    requested_id: &Identifier,
+    stored_id: &Identifier,
+    status: CredentialStatus,
+    inactive: RuntimeErrorReason,
+) -> RuntimeResult<()> {
+    if stored_id != requested_id || status != CredentialStatus::Active {
         return Err(RuntimeError::new(inactive));
     }
     Ok(())
 }
+
+#[cfg(kani)]
+#[path = "inventory_selection_proof_tests.rs"]
+mod proofs;

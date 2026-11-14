@@ -29,7 +29,7 @@ impl StatusListVerifier for AcceptVerifier {
     }
 }
 
-struct RejectVerifier;
+struct RejectVerifier(CredentialStatusError);
 
 impl StatusListVerifier for RejectVerifier {
     fn verify_status_list(
@@ -39,7 +39,7 @@ impl StatusListVerifier for RejectVerifier {
         _payload: &[u8],
         _signature: &[u8],
     ) -> Result<(), CredentialStatusError> {
-        Err(CredentialStatusError::InvalidSignature)
+        Err(self.0)
     }
 }
 
@@ -200,14 +200,53 @@ fn rejects_not_yet_valid_token_status_list() -> Result<(), WalletTypesError> {
 
 #[test]
 fn rejects_status_list_signature_failure() -> Result<(), WalletTypesError> {
-    let mut record = record(CredentialStatus::Active)?;
-    let list = status_list(StatusPurpose::Revocation, vec![0], 30);
+    for reason in [
+        CredentialStatusError::InvalidSignature,
+        CredentialStatusError::Revoked,
+        CredentialStatusError::Suspended,
+    ] {
+        let mut record = record(CredentialStatus::Active)?;
+        let original = record.clone();
+        let list = status_list(StatusPurpose::Revocation, vec![0], 30);
+        let result = apply_token_status_list(
+            &mut record,
+            &list,
+            0,
+            timestamp(20)?,
+            &RejectVerifier(reason),
+        );
+        assert!(matches!(
+            result,
+            Err(error) if error.reason == InventoryErrorReason::InvalidStatusEvidence
+        ));
+        assert!(record == original);
+    }
+    Ok(())
+}
 
-    let result = apply_token_status_list(&mut record, &list, 0, timestamp(20)?, &RejectVerifier);
-
-    assert!(matches!(
-        result,
-        Err(error) if error.reason == InventoryErrorReason::InvalidStatusEvidence
-    ));
+#[test]
+fn rejects_a_signed_list_for_another_issuer_list_or_index() -> Result<(), WalletTypesError> {
+    let mut record = record(CredentialStatus::Suspended)?;
+    let original = record.clone();
+    let correct = status_list(StatusPurpose::Suspension, vec![0], 30);
+    let mut wrong_issuer = status_list(StatusPurpose::Suspension, vec![0], 30);
+    wrong_issuer.issuer = "other-issuer".to_owned();
+    let mut wrong_list = status_list(StatusPurpose::Suspension, vec![0], 30);
+    wrong_list.list_id = Some([8; 32]);
+    let mut missing_list = status_list(StatusPurpose::Suspension, vec![0], 30);
+    missing_list.list_id = None;
+    for (list, index) in [
+        (&wrong_issuer, 0),
+        (&wrong_list, 0),
+        (&missing_list, 0),
+        (&correct, 1),
+    ] {
+        let result =
+            apply_token_status_list(&mut record, list, index, timestamp(20)?, &AcceptVerifier);
+        assert!(
+            matches!(result, Err(error) if error.reason == InventoryErrorReason::InvalidStatusEvidence)
+        );
+        assert!(record == original);
+    }
     Ok(())
 }

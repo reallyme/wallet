@@ -115,8 +115,8 @@ pub enum RuntimeErrorReason {
     /// The parent credential is missing or inactive; no copy was claimed.
     #[error("credential_not_active")]
     CredentialNotActive,
-    /// A copy was burned but withheld because its credential became inactive
-    /// during the claim.
+    /// A copy was burned but withheld because its active credential revision
+    /// could no longer be confirmed after the claim.
     #[error("claimed_copy_discarded")]
     ClaimedCopyDiscarded,
     /// The provider does not implement a capability this operation needs.

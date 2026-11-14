@@ -5,7 +5,7 @@
 //! Apply identity-verified token status-list evidence to wallet inventory.
 
 use reallyme_credential_status::{
-    verify_status, CredentialStatusError, StatusList, StatusListVerifier,
+    verify_status, CredentialStatusError, StatusList, StatusListAlgorithm, StatusListVerifier,
 };
 use reallyme_wallet_types::{
     CredentialRecord, CredentialStatus, CredentialStatusEvidence, CredentialStatusEvidenceMethod,
@@ -13,7 +13,8 @@ use reallyme_wallet_types::{
 };
 
 use crate::{
-    update_status::apply_status_evidence, InventoryError, InventoryErrorReason, InventoryResult,
+    update_status::{apply_status_evidence, validate_status_source, StatusSource},
+    InventoryError, InventoryErrorReason, InventoryResult,
 };
 
 /// Verify a token status list through identity and apply the resulting lifecycle update.
@@ -34,14 +35,18 @@ pub fn apply_token_status_list(
     let list_id = list
         .list_id
         .ok_or_else(|| InventoryError::new(InventoryErrorReason::InvalidStatusEvidence))?;
-    if list.issuer != reference.issuer.as_str()
-        || list_id != reference.list_id
-        || status_index != reference.status_index
-    {
-        return Err(InventoryError::new(
-            InventoryErrorReason::InvalidStatusEvidence,
-        ));
-    }
+    validate_status_source(
+        StatusSource {
+            issuer: reference.issuer.as_str(),
+            list_id: &reference.list_id,
+            index: reference.status_index,
+        },
+        StatusSource {
+            issuer: list.issuer.as_str(),
+            list_id: &list_id,
+            index: status_index,
+        },
+    )?;
     let now_unix = u64::try_from(now.as_seconds())
         .map_err(|_| InventoryError::new(InventoryErrorReason::InvalidStatusEvidence))?;
     let observed_status = checked_status(list, status_index, now_unix, verifier)?;
@@ -61,7 +66,37 @@ fn checked_status(
     now_unix: u64,
     verifier: &dyn StatusListVerifier,
 ) -> InventoryResult<CredentialStatus> {
-    match verify_status(list, status_index, now_unix, verifier) {
+    status_from_verified_list(verify_status(
+        list,
+        status_index,
+        now_unix,
+        &SignatureOnlyVerifier(verifier),
+    ))
+}
+
+// The list checker uses the same error type for signature verification and
+// authenticated status outcomes. Only the checker may report a status after
+// reading the signed bit. A verifier failure must never change inventory.
+struct SignatureOnlyVerifier<'a>(&'a dyn StatusListVerifier);
+
+impl StatusListVerifier for SignatureOnlyVerifier<'_> {
+    fn verify_status_list(
+        &self,
+        issuer: &str,
+        algorithm: StatusListAlgorithm,
+        payload: &[u8],
+        signature: &[u8],
+    ) -> Result<(), CredentialStatusError> {
+        self.0
+            .verify_status_list(issuer, algorithm, payload, signature)
+            .map_err(|_| CredentialStatusError::InvalidSignature)
+    }
+}
+
+fn status_from_verified_list(
+    verified: Result<(), CredentialStatusError>,
+) -> InventoryResult<CredentialStatus> {
+    match verified {
         Ok(()) => Ok(CredentialStatus::Active),
         Err(CredentialStatusError::Revoked) => Ok(CredentialStatus::Revoked),
         Err(CredentialStatusError::Suspended) => Ok(CredentialStatus::Suspended),
@@ -123,3 +158,7 @@ fn status_evidence(
 #[cfg(test)]
 #[path = "check_status_list_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "status_list_proof_tests.rs"]
+mod proofs;

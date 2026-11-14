@@ -323,22 +323,7 @@ impl WalletRuntimeBackend for MemoryBackend {
                 RuntimeErrorReason::PresentationCopyStoreRejected,
             ));
         }
-        if let Some(replacement) = self.credential_replacement_during_claim.take() {
-            self.credentials
-                .insert(credential_id.as_str().to_owned(), replacement);
-        }
-        match self.copies.get(credential_id.as_str()) {
-            Some(copy) if copy.id == *copy_id => {
-                self.copies
-                    .remove(credential_id.as_str())
-                    .ok_or(RuntimeError::new(
-                        RuntimeErrorReason::PresentationCopyStoreRejected,
-                    ))
-            }
-            _ => Err(RuntimeError::new(
-                RuntimeErrorReason::PresentationCopyStoreRejected,
-            )),
-        }
+        authority_tests::claim_generic_copy(self, credential_id, copy_id)
     }
 
     fn append_transaction_log(

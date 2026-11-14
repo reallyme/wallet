@@ -142,16 +142,21 @@ pub trait WalletRuntimeBackend {
         response: &[u8],
     ) -> RuntimeResult<()>;
 
-    /// Atomically create an encrypted credential record.
+    /// Atomically create an encrypted credential record after receipt validation.
     ///
     /// Existing identifiers return `CredentialAlreadyExists`; this method must
-    /// never degrade into an unconditional overwrite.
+    /// never degrade into an unconditional overwrite. Trusted callers must
+    /// supply the exact record produced by the format verifier for the issuer
+    /// response. A constructed record alone does not establish that provenance.
     fn create_credential_record(
         &mut self,
         record: CredentialRecord,
     ) -> RuntimeResult<CredentialRecordId>;
 
-    /// Load an encrypted credential record.
+    /// Load an authenticated inventory record, including its last committed status.
+    ///
+    /// A revision identifies one immutable record version for this id. Any
+    /// change to the record or its status must advance the revision.
     fn get_credential_record(
         &mut self,
         id: &CredentialRecordId,
@@ -160,7 +165,8 @@ pub trait WalletRuntimeBackend {
     /// Replace an existing credential only if its revision is unchanged.
     ///
     /// The provider must perform comparison and replacement in one atomic
-    /// transaction. A stale revision returns
+    /// transaction. Callers must authenticate and bind any status observation
+    /// to the replaced record before writing it. A stale revision returns
     /// `RuntimeErrorReason::CredentialRevisionConflict`; it must never fall
     /// back to an unconditional overwrite.
     fn compare_and_swap_credential_record(
@@ -187,7 +193,8 @@ pub trait WalletRuntimeBackend {
     /// Selection, the policy check, and the available-to-claimed transition
     /// occur in one provider transaction. Every policy must read the parent
     /// credential inside that transaction and fail without burning a copy
-    /// when the credential is missing or not active. `ActiveZkCredential`
+    /// when the exact receipt-validated record is missing or not active under
+    /// its applicable status policy. `ActiveZkCredential`
     /// additionally checks the credential's format and the protected claim
     /// selector. Concurrent callers must never receive the same copy.
     fn claim_presentation_copy(

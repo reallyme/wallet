@@ -9,7 +9,7 @@ use reallyme_wallet_inventory::import_validated_credential;
 use reallyme_wallet_types::{
     CredentialRecord, CredentialRecordId, IssuerId, KeyHandleId, UnixTimestamp,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{FlowError, FlowErrorReason, FlowResult, IssuanceState, OpenId4VciIssuanceSession};
 
@@ -19,8 +19,8 @@ pub(crate) const MAX_ISSUED_CREDENTIALS_PER_RESPONSE: usize = 1_024;
 ///
 /// Implementations verify the issuer signature, trust decision, validity,
 /// envelope format, and holder-key binding before returning an encrypted local
-/// record. Raw response envelopes are supplied by wallet-core so an adapter
-/// cannot substitute unrelated credential bytes.
+/// record. Wallet passes the exact envelope from the accepted issuer response
+/// and relies on the verifier to construct its record from those bytes.
 pub trait IssuedCredentialVerifier {
     /// Verify one response envelope and construct its encrypted inventory record.
     fn verify_issued_credential(
@@ -68,7 +68,10 @@ pub fn import_openid4vci_issued_credentials(
     }
     let expected_credential_issuer = IssuerId::new(session.credential_issuer.clone())
         .map_err(|_| FlowError::new(FlowErrorReason::InvalidCredentialReceipt))?;
-    let expected_holder_keys = holder_key_handle_ids.iter().collect::<BTreeSet<_>>();
+    let mut expected_holder_keys = holder_key_handle_ids
+        .iter()
+        .map(|key| (key, HolderKeyUse::Available))
+        .collect::<BTreeMap<_, _>>();
     if expected_holder_keys.len() != holder_key_handle_ids.len() {
         return Err(FlowError::new(FlowErrorReason::InvalidCredentialReceipt));
     }
@@ -76,7 +79,6 @@ pub fn import_openid4vci_issued_credentials(
     let mut imported = Vec::with_capacity(envelopes.len());
     let mut credential_ids = Vec::with_capacity(envelopes.len());
     let mut unique_credential_ids = BTreeSet::new();
-    let mut matched_holder_keys = BTreeSet::new();
     for envelope in envelopes {
         let record = verifier.verify_issued_credential(
             envelope,
@@ -88,17 +90,17 @@ pub fn import_openid4vci_issued_credentials(
         // authenticated from the credential are separate protocol values. The
         // format verifier owns the latter; this layer must only bind the record
         // to the metadata issuer from the accepted offer.
-        let matched_holder_key = record
+        let holder_key_use = record
             .holder_key_handle_id
             .as_ref()
-            .ok_or_else(|| FlowError::new(FlowErrorReason::InvalidCredentialReceipt))?;
-        if record.issuer_id != expected_credential_issuer
-            || !expected_holder_keys.contains(matched_holder_key)
-            || !matched_holder_keys.insert(matched_holder_key.clone())
-            || record.received_at != received_at
-        {
-            return Err(FlowError::new(FlowErrorReason::InvalidCredentialReceipt));
-        }
+            .and_then(|key| expected_holder_keys.get_mut(key));
+        validate_import_binding(
+            &record.issuer_id,
+            &expected_credential_issuer,
+            record.received_at,
+            received_at,
+            holder_key_use,
+        )?;
         let record = import_validated_credential(record)
             .map_err(|_| FlowError::new(FlowErrorReason::InvalidCredentialReceipt))?;
         if !unique_credential_ids.insert(record.id.clone()) {
@@ -107,11 +109,41 @@ pub fn import_openid4vci_issued_credentials(
         credential_ids.push(record.id.clone());
         imported.push(record);
     }
-    if matched_holder_keys.len() != expected_holder_keys.len() {
+    if expected_holder_keys
+        .values()
+        .any(|status| *status == HolderKeyUse::Available)
+    {
         return Err(FlowError::new(FlowErrorReason::InvalidCredentialReceipt));
     }
     let session = record_openid4vci_credentials_stored(session, credential_ids)?;
     Ok((session, imported))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HolderKeyUse {
+    Available,
+    Consumed,
+}
+
+fn validate_import_binding<Issuer: Eq>(
+    receipt_issuer: &Issuer,
+    expected_issuer: &Issuer,
+    receipt_time: UnixTimestamp,
+    received_at: UnixTimestamp,
+    holder_key_use: Option<&mut HolderKeyUse>,
+) -> FlowResult<()> {
+    let invalid = || FlowError::new(FlowErrorReason::InvalidCredentialReceipt);
+    let key_use = holder_key_use.ok_or_else(invalid)?;
+    // A proof key covers one envelope. Check the other receipt bindings
+    // before marking this session key as consumed.
+    if receipt_issuer != expected_issuer
+        || receipt_time != received_at
+        || *key_use != HolderKeyUse::Available
+    {
+        return Err(invalid());
+    }
+    *key_use = HolderKeyUse::Consumed;
+    Ok(())
 }
 
 /// Mark a non-empty, duplicate-free set of verified credentials as stored.
@@ -150,3 +182,7 @@ fn credential_envelopes(session: &OpenId4VciIssuanceSession) -> FlowResult<&[Cre
         .filter(|credentials| !credentials.is_empty())
         .ok_or_else(|| FlowError::new(FlowErrorReason::InvalidTransition))
 }
+
+#[cfg(kani)]
+#[path = "import_binding_proof_tests.rs"]
+mod proofs;

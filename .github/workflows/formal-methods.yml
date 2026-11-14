@@ -53,6 +53,18 @@ jobs:
             harnesses: |-
               apply_lifecycle_event::proofs::lifecycle_admission_requires_fresh_evidence_and_a_current_clock
               apply_lifecycle_event::proofs::lifecycle_commit_requires_fresh_evidence_and_nondecreasing_observation
+              require_active_credential::proofs::presentation_copy_selection_requires_the_exact_active_credential
+              require_active_credential::proofs::claimed_copy_requires_the_selected_active_revision
+              execute_operation::inventory_proofs::wire_never_admits_a_raw_credential_or_status_claim
+          - package: reallyme-wallet-flows
+            harnesses: |-
+              import_issued_credentials::proofs::import_requires_matching_issuer_holder_key_and_receipt_time
+              import_issued_credentials::proofs::import_uses_each_expected_holder_key_at_most_once
+          - package: reallyme-wallet-inventory
+            harnesses: |-
+              check_status_list::proofs::signature_verifier_failure_cannot_become_an_authenticated_status
+              update_status::proofs::status_evidence_requires_exact_credential_issuer_list_and_index
+              update_status::proofs::status_observation_rejects_rollback_staleness_and_remote_deletion
           - package: reallyme-wallet-consent
             harnesses: |-
               capture::proofs::consent_capture_requires_current_authority
