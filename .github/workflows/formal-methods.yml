@@ -147,3 +147,17 @@ jobs:
             -config ConsentCaptureSameNonce.cfg ConsentCapture.tla
           java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
             -metadir "${RUNNER_TEMP}/wallet-tlc-lifecycle" LifecycleStorage.tla
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc-checkpoint" LifecycleCheckpoint.tla
+
+          check_counterexample() {
+            local config="$1" invariant="$2" output="${RUNNER_TEMP}/${1}.log" tlc_exit=0
+            java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+              -metadir "${RUNNER_TEMP}/${config%.cfg}" -config "${config}" LifecycleCheckpoint.tla \
+              > "${output}" 2>&1 || tlc_exit=$?
+            cat "${output}"
+            test "${tlc_exit}" -eq 12
+            grep -Fq "Invariant ${invariant} is violated." "${output}"
+          }
+          check_counterexample LifecycleCheckpointWithoutHistoryGuard.cfg NoEvidenceReuse
+          check_counterexample LifecycleCheckpointWithoutActivationGuard.cfg NoLifecycleRollback

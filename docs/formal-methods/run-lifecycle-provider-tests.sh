@@ -5,8 +5,12 @@
 
 set -euo pipefail
 
-if [[ $# != 1 ]]; then
-    printf 'Usage: %s <directory containing vaultwallet, vault, vaultkit, and vaultsync Git checkouts>\n' "$0" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  printf 'Usage: %s <directory containing provider Git checkouts> [--checkpoint-control]\n' "$0" >&2
+  exit 2
+fi
+mode="${2:-}"
+if [[ -n "$mode" && "$mode" != --checkpoint-control ]]; then
   exit 2
 fi
 
@@ -36,11 +40,52 @@ provider="$stage/vaultwallet"
 cat "$fixture_dir/provider/sqlite_update_hook.rs" >> "$provider/crates/sqlite-vaultkit/src/store.rs"
 cp "$fixture_dir/provider/lifecycle_storage_tests.rs" \
   "$provider/crates/wallet-store/tests/formal_lifecycle_storage_tests.rs"
-python3 - "$provider" <<'PY'
+cp "$fixture_dir/provider/lifecycle_checkpoint_tests.rs" \
+  "$provider/crates/wallet-store/tests/formal_lifecycle_checkpoint_tests.rs"
+cp "$fixture_dir/provider/lifecycle_store_fixture.rs" \
+  "$provider/crates/wallet-store/tests/support/lifecycle_store_fixture.rs"
+python3 - "$provider" "$fixture_dir/provider" "$mode" <<'PY'
 from pathlib import Path
 import sys
 
 root = Path(sys.argv[1])
+fixtures = Path(sys.argv[2])
+mode = sys.argv[3]
+
+def replace_once(path, old, new):
+    text = path.read_text()
+    if text.count(old) != 1:
+        raise SystemExit(f"unexpected provider layout in {path.name}")
+    path.write_text(text.replace(old, new))
+
+tests = root / "crates/wallet-store/tests"
+replace_once(
+    tests / "support/r02_checkpoint_fixture.rs",
+    "\nfn checkpoint_transfer_segment(",
+    "\npub(crate) fn checkpoint_transfer_segment(",
+)
+if mode != "--checkpoint-control":
+    activation = root / "crates/sqlite-vaultkit/src/checkpoint_activation.rs"
+    replace_once(
+        activation,
+        "        rebase_unpublished_outbox(&transaction, self, &stored)?;",
+        "        rebase_unpublished_outbox(&transaction, self, &stored)?;\n"
+        "        validate_retained_active_history(&transaction, &stored.projection_id)?;",
+    )
+    replace_once(
+        activation,
+        "        if stored.lifecycle != INSTALL_COMPLETED {\n"
+        "            return Err(Error::new(ErrorReason::CheckpointFrameOrder));\n"
+        "        }",
+        "        if stored.lifecycle != INSTALL_COMPLETED {\n"
+        "            return Err(Error::new(ErrorReason::CheckpointFrameOrder));\n"
+        "        }\n"
+        "        validate_retained_active_history(&transaction, &stored.projection_id)?;",
+    )
+    guard = (fixtures / "checkpoint_history_guard.rs").read_text().split("\n\n", 1)[1]
+    with activation.open("a") as source:
+        source.write("\n" + guard)
+
 crate = root / "crates/sqlite-vaultkit/Cargo.toml"
 text = crate.read_text()
 entry = "rusqlite.workspace = true"
@@ -60,7 +105,15 @@ if entry + ' "subtle",\n' not in text:
     lock.write_text(text.replace(entry, entry + ' "subtle",\n'))
 PY
 
+if [[ "$mode" == --checkpoint-control ]]; then
+  cargo test --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-store \
+    --test formal_lifecycle_checkpoint_tests -- \
+    --ignored --exact unmodified_installer_can_discard_published_history_and_reuse_an_id
+  exit
+fi
+
 cargo test --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-store \
-  --test lifecycle_sqlite_store_tests --test formal_lifecycle_storage_tests
+  --test lifecycle_sqlite_store_tests --test formal_lifecycle_storage_tests \
+  --test formal_lifecycle_checkpoint_tests --test vaultwallet_r02_recovery_tests
 cargo clippy --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-store \
-  --test formal_lifecycle_storage_tests -- -D warnings
+  --test formal_lifecycle_storage_tests --test formal_lifecycle_checkpoint_tests -- -D warnings

@@ -14,6 +14,7 @@ command histories through the public Wallet APIs.
 | Lifecycle evidence binding | Transition and successor validation require evidence for the same Wallet Unit, event, and update timestamp. The update cannot precede the stored timestamp or reuse the predecessor's evidence identifier. The evidence kind must fit the event and, for failure, the pending operation. | All declared states, events, evidence kinds, accepted timestamps, and digest lengths. Symbolic labels represent identifier equality. Same-second transitions with distinct evidence are accepted when the state transition is valid. |
 | Lifecycle trusted time | The runtime requires evidence no older than 60 seconds on admission and again before the storage call. Trusted observations cannot precede the stored timestamp or move backward between checks. A retry receipt also requires fresh evidence at issuance and a fresh decision at use. | All accepted timestamps, including equality and the 60-second boundary. Runtime tests exercise the backend call sequence and verify rejected requests leave the stored state, revision, and evidence unchanged. |
 | Lifecycle storage | Only one writer can commit at an observed revision. Each evidence identifier can commit once. A crash before commit leaves both durable writes unchanged. A crash after commit preserves the new record and its evidence even when the acknowledgement is lost. | One existing Wallet Unit, two writers, three evidence identifiers and separate staging, commit and acknowledgement steps. Provider tests exercise independent SQLite connections, a duplicate from earlier history and process exits at transaction boundaries. |
+| Lifecycle checkpoint restore | An activated checkpoint retains the active lifecycle history and every consumed evidence identifier. A compatible unpublished suffix can be rebased. A completed candidate is checked again before activation. | One Wallet Unit, two installers, three evidence identifiers, and atomic record and evidence pairs on a linear lifecycle history. SQLite tests also cover a checkpoint with matching lifecycle state and different evidence history. |
 | Credential import binding | Issuance admits a verifier-produced record only when its metadata issuer, holder key, and receipt time match the issuance session. Each expected proof key can be used by only one record in the batch. The operation wire rejects direct record writes and serialized status claims. | All accepted timestamps and symbolic identifier equality. The key reuse proof exercises two distinct keys. Tests cover verifier refusal, receipt mismatches, duplicate record IDs, and the wire boundary. |
 | Credential status evidence | An update requires the exact credential identifier and its authenticated status source issuer, list identifier, and entry index. Future, expired, and rolled-back observations are refused. A signature verifier failure cannot be treated as authenticated suspension or revocation. | Full-width list identifiers and indices, all accepted timestamps, and all credential statuses. The proofs cover the inventory checks. Signature verification and interpretation of the signed bit belong to the injected verifier and the status-list library. |
 | Inventory selection | A presentation copy can leave the runtime only if the exact parent credential is active at the same inventory revision before and after the claim. An inactive, mismatched, or replaced parent blocks release. | All credential statuses and full-width revisions. Identifier equality uses symbolic labels. Selection consumes the committed status of an authenticated record. Verifier provenance, any provider-specific live status policy, and atomic claim and reuse checks are provider obligations. |
@@ -37,9 +38,21 @@ unchanged. Later preparation under a fresh deadline and the concrete backend's
 transaction, clock, and recovery behavior require separate verification.
 The [lifecycle storage model](LifecycleStorage.tla) specifies local transaction
 semantics for [WalletLifecycleStore](../../crates/storage/src/store.rs).
-Hardware power loss, sync and checkpoint restore, and the operation idempotency
+Hardware power loss, sync, checkpoint restore, and the operation idempotency
 journal are outside the model. Evidence authenticity and the clock source
 remain provider obligations.
+
+The [checkpoint model](LifecycleCheckpoint.tla) covers the durable baseline,
+completion and activation boundaries. It treats a crash between those
+boundaries as a stuttering step. The active projection must retain the history
+of lifecycle updates already visible to the wallet. A second installer can
+advance that history while an older candidate is completed but inactive. With
+both guards removed, TLC finds a replay of consumed evidence. With only the
+activation guard removed, TLC finds a rollback after competing installs.
+The model treats authenticated checkpoints as inputs and tracks history once
+it has become visible in the local projection. Fresh-replica head selection,
+publication outbox ownership between installers, and concurrent remote
+lifecycle forks require separate verification.
 
 The attestation-required signing API relies on a policy loaded from trusted
 enrollment and on injected hardware and signature verifiers. The pre-existing
@@ -81,6 +94,8 @@ Run TLC from the repository root with `TLC_JAR` set to the absolute path of the
     -config ConsentCaptureSameNonce.cfg ConsentCapture.tla
   java -XX:+UseParallelGC -Xmx1g -jar "${TLC_JAR:?set the full path to tla2tools.jar}" \
     -workers 2 -metadir ../../target/tlc-lifecycle LifecycleStorage.tla
+  java -XX:+UseParallelGC -Xmx1g -jar "${TLC_JAR:?set the full path to tla2tools.jar}" \
+    -workers 2 -metadir ../../target/tlc-checkpoint LifecycleCheckpoint.tla
 )
 ```
 
@@ -102,12 +117,33 @@ bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-check
 The lifecycle CI job checks the TLA+ model. The cross-repository provider suite
 uses the local checkouts passed to the runner.
 
+The default runner applies the [retained-history guard](provider/checkpoint_history_guard.rs)
+to the staged VaultWallet adapter. It compares each materialized active
+operation with the candidate by writer, sequence and canonical commitment.
+The runner adds the check after rebase and before recording completion, then
+again in the SQLite transaction that changes the active projection. The guard
+relies on logical checkpoints retaining the full history of materialized
+operations. The tests cover an omitted published history, substituted evidence
+at the same history length, compatible unpublished rebase, activation retry,
+and a completed candidate that loses to a newer projection.
+
+The unmodified installer is exercised by a separate control with synthetic
+checkpoint metadata. It reproduces rollback and evidence reuse at the SQLite
+installer boundary. VaultKit's authentication of the server head remains a
+separate verification obligation. The guard is a candidate change for
+VaultWallet and is applied only to the runner's temporary copy.
+
+```sh
+bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-checkouts --checkpoint-control
+```
+
 ## Further proof obligations
 
-1. Model replay retention across checkpoint restore. Check whether replaying a
-   consumed evidence identifier after recovery can authorize a new mutation.
-   Run the same cases against the provider's checkpoint installer.
-2. Model migration exclusivity across the source and destination Wallet Units.
+1. Land the history guard and installer regressions in VaultWallet. Check
+   recovery from a superseded completed install so it cannot leave local
+   writes fenced or leave publication outbox rows tied to an inactive projection.
+2. Verify fresh-replica checkpoint selection against a trusted head and model
+   migration exclusivity across the source and destination Wallet Units.
 3. Check audit-chain linkage and authorization-to-audit ordering. Detecting
    truncation requires a trusted checkpoint outside the chain.
 
