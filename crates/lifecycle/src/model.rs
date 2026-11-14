@@ -8,6 +8,7 @@ use reallyme_wallet_types::{NonEmptyIdentifier, UnixTimestamp};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 /// Durable Wallet Unit lifecycle state.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum WalletLifecycleState {
     /// Wallet identity and secure-area state have not been provisioned.
@@ -35,6 +36,7 @@ pub enum WalletLifecycleState {
 }
 
 /// Input event that advances the durable lifecycle state.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum WalletLifecycleEvent {
     /// Start wallet provisioning.
@@ -204,6 +206,7 @@ pub struct WalletLifecycleEvidenceRecord {
 }
 
 /// Regulated wallet operation checked against lifecycle state.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WalletOperation {
     /// Begin or resume credential issuance.

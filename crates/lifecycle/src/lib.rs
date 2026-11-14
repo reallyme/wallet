@@ -17,6 +17,10 @@ mod reconcile_retry;
 mod transition;
 mod validate_evidence;
 
+#[cfg(kani)]
+#[path = "lifecycle_proof_tests.rs"]
+mod proofs;
+
 pub use authorize_operation::ensure_wallet_operation_allowed;
 pub use classify_event_authority::lifecycle_event_requires_verified_authority;
 pub use error::{LifecycleError, LifecycleErrorReason, LifecycleResult};

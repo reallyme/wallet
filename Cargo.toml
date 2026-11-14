@@ -76,6 +76,7 @@ panic = "abort"
 
 [workspace.lints.rust]
 deprecated = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 unsafe_code = "deny"
 missing_docs = "warn"
 

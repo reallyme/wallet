@@ -14,7 +14,15 @@ pub fn ensure_wallet_operation_allowed(
     record: &WalletLifecycleRecord,
     operation: WalletOperation,
 ) -> LifecycleResult<()> {
-    match record.state {
+    ensure_state_operation_allowed(record.state, record.failed_from, operation)
+}
+
+pub(crate) fn ensure_state_operation_allowed(
+    state: WalletLifecycleState,
+    failed_from: Option<WalletLifecycleState>,
+    operation: WalletOperation,
+) -> LifecycleResult<()> {
+    match state {
         WalletLifecycleState::Active => Ok(()),
         WalletLifecycleState::Suspended => allow_suspended_operation(operation),
         WalletLifecycleState::Withdrawn => allow_withdrawn_operation(operation),
@@ -25,7 +33,7 @@ pub fn ensure_wallet_operation_allowed(
         | WalletLifecycleState::MigrationPending
         | WalletLifecycleState::WithdrawalPending
         | WalletLifecycleState::DeletionPending
-        | WalletLifecycleState::Failed => allow_pending_operation(record, operation),
+        | WalletLifecycleState::Failed => allow_pending_operation(state, failed_from, operation),
     }
 }
 
@@ -48,7 +56,8 @@ fn allow_suspended_operation(operation: WalletOperation) -> LifecycleResult<()> 
 }
 
 fn allow_pending_operation(
-    record: &WalletLifecycleRecord,
+    state: WalletLifecycleState,
+    failed_from: Option<WalletLifecycleState>,
     operation: WalletOperation,
 ) -> LifecycleResult<()> {
     match operation {
@@ -57,7 +66,7 @@ fn allow_pending_operation(
         | WalletOperation::DeleteWallet => Ok(()),
         // Once withdrawal or deletion has begun, credential payloads and flow
         // state stay closed even though the unit is not yet terminal.
-        WalletOperation::ReadWalletRecords if !retiring(record) => Ok(()),
+        WalletOperation::ReadWalletRecords if !retiring(state, failed_from) => Ok(()),
         WalletOperation::ReadWalletRecords
         | WalletOperation::BeginIssuance
         | WalletOperation::PresentCredential
@@ -73,16 +82,15 @@ fn allow_pending_operation(
 ///
 /// Only pending and failed states reach this check; `Withdrawn` has its own
 /// rule.
-fn retiring(record: &WalletLifecycleRecord) -> bool {
+fn retiring(state: WalletLifecycleState, failed_from: Option<WalletLifecycleState>) -> bool {
     let retiring_state = |state: WalletLifecycleState| {
         matches!(
             state,
             WalletLifecycleState::WithdrawalPending | WalletLifecycleState::DeletionPending
         )
     };
-    retiring_state(record.state)
-        || (record.state == WalletLifecycleState::Failed
-            && record.failed_from.is_some_and(retiring_state))
+    retiring_state(state)
+        || (state == WalletLifecycleState::Failed && failed_from.is_some_and(retiring_state))
 }
 
 fn allow_withdrawn_operation(operation: WalletOperation) -> LifecycleResult<()> {

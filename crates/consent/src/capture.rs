@@ -6,12 +6,11 @@
 
 use reallyme_openid4vp_types::{ClientIdentifier, ClientIdentifierPrefix};
 use reallyme_openid4vp_wallet::{VerifiedWalletRequest, WalletAuthorizationRequest};
-use reallyme_wallet_storage::ConsentCaptureStore;
+use reallyme_wallet_storage::{ConsentCaptureStore, ConsentCaptureStoreError};
 use reallyme_wallet_types::{
-    AttributeName, ConsentAction, ConsentActionKind, ConsentCapture, ConsentDecision,
-    ConsentDerivationMode, ConsentRequest, ConsentScope, DisclosurePolicyDecision,
-    NonEmptyIdentifier, RelyingPartyId, UnixTimestamp, VerifierEntitlement,
-    CONSENT_REQUEST_DIGEST_BYTES,
+    AttributeName, ConsentAction, ConsentActionKind, ConsentCapture, ConsentDerivationMode,
+    ConsentRequest, ConsentScope, DisclosurePolicyDecision, NonEmptyIdentifier, RelyingPartyId,
+    UnixTimestamp, VerifierEntitlement, CONSENT_REQUEST_DIGEST_BYTES,
 };
 use std::collections::BTreeSet;
 use std::fmt;
@@ -439,18 +438,6 @@ pub(crate) fn prepare_consent_request_from_entitlement(
     })
 }
 
-/// Persistently capture a consent decision after policy evaluation.
-fn capture_consent(capture: ConsentCapture) -> ConsentResult<ConsentCapture> {
-    if capture.policy_decision == DisclosurePolicyDecision::Denied {
-        return Err(ConsentError::new(ConsentErrorReason::PolicyDenied));
-    }
-    if capture.user_decision == ConsentDecision::Rejected {
-        return Err(ConsentError::new(ConsentErrorReason::UserRejected));
-    }
-
-    Ok(capture)
-}
-
 /// Capture consent after checking it matches the prepared request.
 pub fn capture_prepared_consent(
     prepared: PreparedConsentRequest,
@@ -461,18 +448,18 @@ pub fn capture_prepared_consent(
     let captured = validate_prepared_capture(&prepared, capture, clock)?;
     store
         .claim_capture(&prepared.consent_claim(), None)
-        .map_err(|error| {
-            ConsentError::new(match error.reason {
-                ConsentCaptureStoreErrorReason::AlreadyClaimed => {
-                    ConsentErrorReason::CaptureAlreadyUsed
-                }
-                ConsentCaptureStoreErrorReason::Unavailable
-                | ConsentCaptureStoreErrorReason::ReceiptUnsupported => {
-                    ConsentErrorReason::CaptureStoreUnavailable
-                }
-            })
-        })?;
+        .map_err(capture_store_error)?;
     Ok(prepared.captured(captured))
+}
+
+fn capture_store_error(error: ConsentCaptureStoreError) -> ConsentError {
+    ConsentError::new(match error.reason {
+        ConsentCaptureStoreErrorReason::AlreadyClaimed => ConsentErrorReason::CaptureAlreadyUsed,
+        ConsentCaptureStoreErrorReason::Unavailable
+        | ConsentCaptureStoreErrorReason::ReceiptUnsupported => {
+            ConsentErrorReason::CaptureStoreUnavailable
+        }
+    })
 }
 
 fn scopes_match(left: &ConsentScope, right: &ConsentScope) -> bool {
@@ -491,3 +478,7 @@ fn actions_match(left: &ConsentAction, right: &ConsentAction) -> bool {
 #[cfg(test)]
 #[path = "capture_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "capture_proof_tests.rs"]
+mod proofs;

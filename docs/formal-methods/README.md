@@ -1,0 +1,72 @@
+# Wallet formal verification
+
+Wallet uses [Kani][kani] to check production Rust decisions over symbolic
+inputs and [TLC][tlc] to explore concurrent storage operations in a finite
+TLA+ model. The existing state-machine conformance tests exercise longer
+command histories through the public Wallet APIs.
+
+## Verification scope
+
+| Check | Property | Scope |
+| --- | --- | --- |
+| Lifecycle operation permissions | Every lifecycle state and regulated operation obeys the permission policy. Inactive units cannot sign or present. | All declared states, operations, and failure origins. The check takes the state as input. |
+| Lifecycle transitions | The transition policy cannot reactivate a withdrawn or deleted unit. A recovery or migration retry requires reconciliation, and completion restores only an active or suspended state recorded before the operation. | All declared states and events, all resume and failure origins, and both reconciliation outcomes. The public transition still validates evidence and time before calling this policy. |
+| Consent freshness | Capture requires a current entitlement, a current request and registration when supplied, and approval timestamped at the trusted capture time. | All accepted timestamps and both optional expiry inputs. |
+| Holder approval and store failures | Policy-denied or holder-rejected decisions fail closed. The plain capture path reports a consumed nonce as replay and maps other store claim failures to an unavailable store. | All current policy decisions, holder decisions, and store error cases. |
+| Consent store contract | One durable commit and at most one success response per namespace and nonce. A supplied receipt commits with the claim, unsupported receipts leave no claim, and restart preserves the marker during retention. | Two workers and two keys per configuration, with both capture modes and two request digests per key. One configuration varies the nonce and the other varies the namespace. Trusted time closes one shared retention window. Pruning can then remove markers while receipts remain. |
+
+The [TLA+ model](ConsentCapture.tla) specifies the obligations in
+[`ConsentCaptureStore`](../../crates/storage/src/consent_capture.rs). Concurrent
+calls to a storage implementation must refine the atomic commit in the model.
+The model allows a commit to survive a crash or a lost response before Wallet
+receives authorization. A reported pre-commit failure leaves durable state
+unchanged. Later preparation under a fresh deadline and the concrete backend's
+transaction, clock, and recovery behavior require separate verification.
+
+## Run locally
+
+Use Kani 0.68.0 and the TLC 1.7.4 release jar with Java 21. The
+[CI workflow](../../.github/workflows/formal-methods.yml) pins the downloaded
+tool artifacts and runs the same checks on pull requests and relevant pushes
+to `main`.
+
+```sh
+cargo install --locked kani-verifier --version '=0.68.0'
+cargo kani setup
+cargo metadata --locked --format-version 1 > /dev/null
+cargo kani --lib --package reallyme-wallet-lifecycle
+cargo kani --lib --package reallyme-wallet-consent
+git diff --exit-code -- Cargo.lock
+```
+
+Run TLC from the repository root with `TLC_JAR` set to the absolute path of the
+[release jar][tlc-release].
+
+```sh
+(
+  cd docs/formal-methods
+  java -XX:+UseParallelGC -Xmx1g -jar "${TLC_JAR:?set the full path to tla2tools.jar}" \
+    -workers 2 -metadir ../../target/tlc ConsentCapture.tla
+  java -XX:+UseParallelGC -Xmx1g -jar "${TLC_JAR:?set the full path to tla2tools.jar}" \
+    -workers 2 -metadir ../../target/tlc-same-nonce \
+    -config ConsentCaptureSameNonce.cfg ConsentCapture.tla
+)
+```
+
+## Further proof obligations
+
+1. Extend Kani coverage to strict entitlement enforcement during preparation,
+   lifecycle evidence and time, and request, signer, disclosure scope,
+   and receipt-context binding at final authorization.
+2. Prove inventory admission and selection require matching import and status
+   evidence. Prove key operations require the intended handle, key policy,
+   and attestation binding.
+3. Model revision compare-and-swap, replay retention across recovery, and
+   migration exclusivity across Wallet Units. Exercise the storage provider
+   against the modeled contract with concurrent calls and injected failures.
+4. Check audit-chain linkage and authorization-to-audit ordering. Detecting
+   truncation requires a trusted checkpoint outside the chain.
+
+[kani]: https://model-checking.github.io/kani/
+[tlc]: https://docs.tlapl.us/using:tlc:start
+[tlc-release]: https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4

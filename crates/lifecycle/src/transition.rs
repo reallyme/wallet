@@ -221,7 +221,13 @@ fn apply_event(
 
     validate_transition_evidence(&record, event, updated_at, evidence)?;
     let prior_state = record.state;
-    let next = next_state(&record, event, retry_authorized)?;
+    let next = next_state(
+        prior_state,
+        record.resume_state,
+        record.failed_from,
+        event,
+        retry_authorized,
+    )?;
     record.resume_state = next_resume_state(&record, prior_state, event);
     record.failed_from = next_failed_from(&record, prior_state, event);
     record.state = next;
@@ -256,22 +262,21 @@ pub fn validate_wallet_lifecycle_successor(
     Ok(())
 }
 
-fn next_state(
-    record: &WalletLifecycleRecord,
+pub(crate) fn next_state(
+    state: WalletLifecycleState,
+    resume_state: Option<WalletLifecycleState>,
+    failed_from: Option<WalletLifecycleState>,
     event: WalletLifecycleEvent,
     retry_authorized: bool,
 ) -> LifecycleResult<WalletLifecycleState> {
-    let state = record.state;
     match (state, event) {
         (WalletLifecycleState::Failed, WalletLifecycleEvent::BeginRecovery)
-            if retry_authorized
-                && record.failed_from == Some(WalletLifecycleState::RecoveryPending) =>
+            if retry_authorized && failed_from == Some(WalletLifecycleState::RecoveryPending) =>
         {
             Ok(WalletLifecycleState::RecoveryPending)
         }
         (WalletLifecycleState::Failed, WalletLifecycleEvent::BeginMigration)
-            if retry_authorized
-                && record.failed_from == Some(WalletLifecycleState::MigrationPending) =>
+            if retry_authorized && failed_from == Some(WalletLifecycleState::MigrationPending) =>
         {
             Ok(WalletLifecycleState::MigrationPending)
         }
@@ -289,7 +294,7 @@ fn next_state(
             Ok(WalletLifecycleState::Failed)
         }
         (WalletLifecycleState::Failed, WalletLifecycleEvent::RetryProvisioning)
-            if record.failed_from == Some(WalletLifecycleState::Provisioning) =>
+            if failed_from == Some(WalletLifecycleState::Provisioning) =>
         {
             Ok(WalletLifecycleState::Provisioning)
         }
@@ -303,28 +308,30 @@ fn next_state(
             WalletLifecycleState::Active | WalletLifecycleState::Suspended,
             WalletLifecycleEvent::BeginRecovery,
         ) => Ok(WalletLifecycleState::RecoveryPending),
-        (WalletLifecycleState::RecoveryPending, WalletLifecycleEvent::CompleteRecovery) => record
-            .resume_state
-            .filter(|state| {
-                matches!(
-                    state,
-                    WalletLifecycleState::Active | WalletLifecycleState::Suspended
-                )
-            })
-            .ok_or_else(|| LifecycleError::new(LifecycleErrorReason::InvalidTransition)),
+        (WalletLifecycleState::RecoveryPending, WalletLifecycleEvent::CompleteRecovery) => {
+            resume_state
+                .filter(|state| {
+                    matches!(
+                        state,
+                        WalletLifecycleState::Active | WalletLifecycleState::Suspended
+                    )
+                })
+                .ok_or_else(|| LifecycleError::new(LifecycleErrorReason::InvalidTransition))
+        }
         (
             WalletLifecycleState::Active | WalletLifecycleState::Suspended,
             WalletLifecycleEvent::BeginMigration,
         ) => Ok(WalletLifecycleState::MigrationPending),
-        (WalletLifecycleState::MigrationPending, WalletLifecycleEvent::CompleteMigration) => record
-            .resume_state
-            .filter(|state| {
-                matches!(
-                    state,
-                    WalletLifecycleState::Active | WalletLifecycleState::Suspended
-                )
-            })
-            .ok_or_else(|| LifecycleError::new(LifecycleErrorReason::InvalidTransition)),
+        (WalletLifecycleState::MigrationPending, WalletLifecycleEvent::CompleteMigration) => {
+            resume_state
+                .filter(|state| {
+                    matches!(
+                        state,
+                        WalletLifecycleState::Active | WalletLifecycleState::Suspended
+                    )
+                })
+                .ok_or_else(|| LifecycleError::new(LifecycleErrorReason::InvalidTransition))
+        }
         (
             WalletLifecycleState::Active
             | WalletLifecycleState::Suspended
@@ -336,7 +343,7 @@ fn next_state(
         // migration may be abandoned by withdrawing instead of only deleting.
         (WalletLifecycleState::Failed, WalletLifecycleEvent::BeginWithdrawal)
             if matches!(
-                record.failed_from,
+                failed_from,
                 Some(
                     WalletLifecycleState::WithdrawalPending
                         | WalletLifecycleState::RecoveryPending

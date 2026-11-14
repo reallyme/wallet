@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+#
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: Formal methods
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/formal-methods.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "crates/**"
+      - "docs/formal-methods/**"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/formal-methods.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "crates/**"
+      - "docs/formal-methods/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-methods-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  kani:
+    name: Kani (${{ matrix.package }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: reallyme-wallet-lifecycle
+            first-harness: proofs::lifecycle_operation_permissions
+            second-harness: proofs::lifecycle_transition_preserves_authority
+          - package: reallyme-wallet-consent
+            first-harness: capture::proofs::consent_capture_requires_current_authority
+            second-harness: capture::proofs::consent_capture_requires_approval_and_maps_replay_failure
+    env:
+      KANI_VERSION: "0.68.0"
+      KANI_SHA256: "32e2b484d73ede0bbf64a2cf0879c4259422497d8aec4ee67d448de9ae7843d3"
+    steps:
+      - name: Checkout wallet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: 1.100.0
+      - name: Install Kani
+        run: |
+          cargo install --locked kani-verifier --version "=${KANI_VERSION}"
+          bundle="${RUNNER_TEMP}/kani-${KANI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --max-time 180 \
+            "https://github.com/model-checking/kani/releases/download/kani-${KANI_VERSION}/${bundle##*/}" \
+            --output "${bundle}"
+          printf '%s  %s\n' "${KANI_SHA256}" "${bundle}" | sha256sum --check --strict
+          cargo kani setup --use-local-bundle "${bundle}"
+      - name: Verify production Rust policy
+        env:
+          WALLET_PACKAGE: ${{ matrix.package }}
+          FIRST_HARNESS: ${{ matrix.first-harness }}
+          SECOND_HARNESS: ${{ matrix.second-harness }}
+        run: |
+          cargo metadata --locked --format-version 1 > /dev/null
+          cargo kani --lib --package "${WALLET_PACKAGE}" --exact --harness "${FIRST_HARNESS}"
+          cargo kani --lib --package "${WALLET_PACKAGE}" --exact --harness "${SECOND_HARNESS}"
+          git diff --exit-code -- Cargo.lock
+
+  tlc:
+    name: TLC consent storage model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TLC_VERSION: "1.7.4"
+      TLC_SHA256: "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+    steps:
+      - name: Checkout wallet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify consent claim interleavings
+        working-directory: docs/formal-methods
+        run: |
+          jar="${RUNNER_TEMP}/tla2tools.jar"
+          curl --fail --silent --show-error --location --retry 3 --max-time 180 \
+            "https://github.com/tlaplus/tlaplus/releases/download/v${TLC_VERSION}/tla2tools.jar" \
+            --output "${jar}"
+          printf '%s  %s\n' "${TLC_SHA256}" "${jar}" | sha256sum --check --strict
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc" ConsentCapture.tla
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc-same-nonce" \
+            -config ConsentCaptureSameNonce.cfg ConsentCapture.tla

@@ -4,10 +4,12 @@
 
 //! Validate one approval against the authenticated preparation before any write.
 
-use reallyme_wallet_types::ConsentCapture;
+use reallyme_wallet_types::{
+    ConsentCapture, ConsentDecision, DisclosurePolicyDecision, UnixTimestamp,
+};
 
 use super::{
-    actions_match, capture_consent, scopes_match, PreparedConsentRequest, TrustedConsentClock,
+    actions_match, scopes_match, PreparedConsentRequest, RegistrationFreshness, TrustedConsentClock,
 };
 use crate::{ConsentError, ConsentErrorReason, ConsentResult};
 
@@ -17,30 +19,15 @@ pub(crate) fn validate_prepared_capture(
     clock: &dyn TrustedConsentClock,
 ) -> ConsentResult<ConsentCapture> {
     let now = clock.now();
-    if now >= prepared.entitlement_valid_until {
-        return Err(ConsentError::new(ConsentErrorReason::EntitlementExpired));
-    }
-    if prepared
-        .request_expires_at
-        .is_some_and(|deadline| now >= deadline)
-    {
-        return Err(ConsentError::new(ConsentErrorReason::RequestExpired));
-    }
-    if prepared
-        .registration_freshness
-        .as_ref()
-        .is_some_and(|freshness| now < freshness.validated_at || now >= freshness.fresh_until)
-    {
-        return Err(ConsentError::new(
-            ConsentErrorReason::RegistrationCertificateStale,
-        ));
-    }
     let request = prepared.request();
-    if now < request.created_at || capture.captured_at != now {
-        return Err(ConsentError::new(
-            ConsentErrorReason::RequestBindingMismatch,
-        ));
-    }
+    validate_capture_time(
+        now,
+        request.created_at,
+        capture.captured_at,
+        prepared.entitlement_valid_until,
+        prepared.request_expires_at,
+        prepared.registration_freshness.as_ref(),
+    )?;
     if capture.relying_party_id != request.relying_party_id {
         return Err(ConsentError::new(ConsentErrorReason::RelyingPartyMismatch));
     }
@@ -71,5 +58,49 @@ pub(crate) fn validate_prepared_capture(
         return Err(ConsentError::new(ConsentErrorReason::PolicyDenied));
     }
 
-    capture_consent(capture)
+    ensure_capture_approved(capture.policy_decision, capture.user_decision)?;
+    Ok(capture)
+}
+
+pub(super) fn validate_capture_time(
+    now: UnixTimestamp,
+    created_at: UnixTimestamp,
+    captured_at: UnixTimestamp,
+    entitlement_valid_until: UnixTimestamp,
+    request_expires_at: Option<UnixTimestamp>,
+    registration: Option<&RegistrationFreshness>,
+) -> ConsentResult<()> {
+    if now >= entitlement_valid_until {
+        return Err(ConsentError::new(ConsentErrorReason::EntitlementExpired));
+    }
+    if request_expires_at.is_some_and(|deadline| now >= deadline) {
+        return Err(ConsentError::new(ConsentErrorReason::RequestExpired));
+    }
+    if registration
+        .is_some_and(|freshness| now < freshness.validated_at || now >= freshness.fresh_until)
+    {
+        return Err(ConsentError::new(
+            ConsentErrorReason::RegistrationCertificateStale,
+        ));
+    }
+    if now < created_at || captured_at != now {
+        return Err(ConsentError::new(
+            ConsentErrorReason::RequestBindingMismatch,
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn ensure_capture_approved(
+    policy: DisclosurePolicyDecision,
+    decision: ConsentDecision,
+) -> ConsentResult<()> {
+    if policy == DisclosurePolicyDecision::Denied {
+        return Err(ConsentError::new(ConsentErrorReason::PolicyDenied));
+    }
+    if decision == ConsentDecision::Rejected {
+        return Err(ConsentError::new(ConsentErrorReason::UserRejected));
+    }
+
+    Ok(())
 }
