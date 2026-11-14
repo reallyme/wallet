@@ -121,7 +121,7 @@ jobs:
           git diff --exit-code -- Cargo.lock
 
   tlc:
-    name: TLC consent storage model
+    name: TLC storage models
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -132,7 +132,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify consent claim interleavings
+      - name: Verify consent and lifecycle storage interleavings
         working-directory: docs/formal-methods
         run: |
           jar="${RUNNER_TEMP}/tla2tools.jar"
@@ -145,3 +145,5 @@ jobs:
           java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
             -metadir "${RUNNER_TEMP}/wallet-tlc-same-nonce" \
             -config ConsentCaptureSameNonce.cfg ConsentCapture.tla
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc-lifecycle" LifecycleStorage.tla
