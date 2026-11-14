@@ -117,9 +117,10 @@ bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-check
 The lifecycle CI job checks the TLA+ model. The cross-repository provider suite
 uses the local checkouts passed to the runner.
 
-With VaultWallet's `formal-methods` branch checked out, the runner exercises the
-production retained-history guard and retirement transaction together with the
-provider's own checkpoint regressions. For the earlier provider baseline it
+With the VaultWallet and VaultKit `formal-methods` branches checked out, the
+runner exercises the production history guard, retirement transaction, and
+recovery journal reconciliation through the provider's checkpoint tests.
+For the earlier provider baseline it
 applies the [original guard](provider/checkpoint_history_guard.rs) to the
 staged SQLite adapter. Both implementations require the exact writer, sequence
 and canonical commitment of every active materialized operation after rebase
@@ -137,8 +138,9 @@ bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-check
 
 ## Further proof obligations
 
-1. Verify end-to-end VaultKit journal reconciliation following VaultWallet's
-   durable superseded outcome, including restart before journal cleanup.
+1. Verify that recovery selects a newer checkpoint against the trusted head
+   after a retired install clears, including retries if the server still
+   offers the retired checkpoint.
 2. Verify fresh-replica checkpoint selection against a trusted head and model
    migration exclusivity across the source and destination Wallet Units.
 3. Check audit-chain linkage and authorization-to-audit ordering. Detecting
