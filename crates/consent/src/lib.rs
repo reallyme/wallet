@@ -11,6 +11,7 @@ mod error;
 mod evaluate;
 mod plan_actions;
 mod validate_actions;
+mod validate_disclosure;
 mod validate_registration_certificate;
 mod verify_registration_authorization;
 

@@ -5,6 +5,7 @@
 //! Authenticate neutral reader facts and retain the exact policy authorization receipt.
 
 use crate::capture::{prepare_consent_request_from_entitlement, validate_prepared_capture};
+use crate::validate_disclosure::validate_receipt_context;
 use crate::{
     AuthorizedDisclosure, CapturedConsent, ConsentError, ConsentErrorReason, ConsentResult,
     PreparedConsentRequest, TrustedConsentClock, UnregisteredAttributePolicy,
@@ -151,13 +152,13 @@ impl CapturedReceiptConsent {
                 ))
             }
         }
-        let now = clock.now();
-        if now < self.receipt.capture.captured_at || now >= *self.valid_until {
-            return Err(ConsentError::new(ConsentErrorReason::PolicyContextMismatch));
-        }
-        if *self.context_digest != context_digest {
-            return Err(ConsentError::new(ConsentErrorReason::PolicyContextMismatch));
-        }
+        validate_receipt_context(
+            clock.now(),
+            self.receipt.capture.captured_at,
+            *self.valid_until,
+            &self.context_digest,
+            &context_digest,
+        )?;
         Ok(AuthorizedReceiptDisclosure {
             valid_until: self.valid_until,
             authorization: self.consent.authorize_scope(scope)?,

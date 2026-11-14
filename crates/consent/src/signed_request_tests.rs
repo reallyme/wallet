@@ -118,6 +118,13 @@ impl RegistrationAuthorizationVerifier for Registrar {
     }
 }
 fn prepared(request: &VerifiedWalletRequest) -> PreparedConsentRequest {
+    prepared_for_action(request, ConsentActionKind::Disclose)
+}
+
+fn prepared_for_action(
+    request: &VerifiedWalletRequest,
+    kind: ConsentActionKind,
+) -> PreparedConsentRequest {
     let registered = register_verified_registration_authorization(&Registrar, request, time(11))
         .expect("registered signer");
     prepare_consent_request(
@@ -125,7 +132,7 @@ fn prepared(request: &VerifiedWalletRequest) -> PreparedConsentRequest {
         request,
         scope(),
         vec![ConsentAction {
-            kind: ConsentActionKind::Disclose,
+            kind,
             scope: scope(),
             derivation_id: None,
             derivation_inputs: vec![],
@@ -197,6 +204,91 @@ fn verified_request_change_cannot_inherit_the_capture() {
     assert!(
         matches!(captured.authorize_final_disclosure(&changed,scope(),&Clock(13)),Err(e) if e.reason==ConsentErrorReason::RequestBindingMismatch)
     );
+}
+
+#[test]
+fn qualified_operation_approval_cannot_authorize_a_presentation() {
+    let request = verified("state-1");
+    for kind in [
+        ConsentActionKind::QualifiedSignature,
+        ConsentActionKind::QualifiedSeal,
+    ] {
+        for output in [
+            scope(),
+            ConsentScope {
+                attributes: Vec::new(),
+            },
+        ] {
+            let prepared = prepared_for_action(&request, kind);
+            let approval = decision(&prepared, 12);
+            let mut store = Store::default();
+            let captured = capture_prepared_consent(prepared, approval, &Clock(12), &mut store)
+                .expect("qualified operation capture succeeds");
+            let plain = captured.authorize_final_disclosure(&request, output.clone(), &Clock(13));
+            assert!(
+                matches!(plain, Err(error) if error.reason == ConsentErrorReason::FinalDisclosureOutOfScope)
+            );
+
+            let prepared = prepared_for_action(&request, kind);
+            let approval = decision(&prepared, 12);
+            let prepared = prepare_online_receipt_consent(prepared);
+            let digest = *prepared.context_digest();
+            let mut store = Store::default();
+            let captured =
+                capture_receipt_consent(prepared, approval, digest, None, &Clock(12), &mut store)
+                    .expect("qualified operation receipt capture succeeds");
+            let with_receipt =
+                captured.authorize_final_disclosure(Some(&request), output, digest, &Clock(13));
+            assert!(
+                matches!(with_receipt, Err(error) if error.reason == ConsentErrorReason::FinalDisclosureOutOfScope)
+            );
+            assert_eq!(store.1.len(), 1);
+        }
+    }
+}
+
+#[test]
+fn online_receipt_requires_the_original_verified_request_and_context() {
+    let request = verified("state-1");
+    let changed = verified("state-2");
+    for (live, change_context, expected) in [
+        (Some(&request), false, None),
+        (
+            None,
+            false,
+            Some(ConsentErrorReason::RequestBindingMismatch),
+        ),
+        (
+            Some(&changed),
+            false,
+            Some(ConsentErrorReason::RequestBindingMismatch),
+        ),
+        (
+            Some(&request),
+            true,
+            Some(ConsentErrorReason::PolicyContextMismatch),
+        ),
+    ] {
+        let prepared = prepared(&request);
+        let approval = decision(&prepared, 12);
+        let prepared = prepare_online_receipt_consent(prepared);
+        let digest = *prepared.context_digest();
+        let mut store = Store::default();
+        let captured =
+            capture_receipt_consent(prepared, approval, digest, None, &Clock(12), &mut store)
+                .expect("online receipt capture succeeds");
+        let mut live_digest = digest;
+        if change_context {
+            live_digest[0] ^= 1;
+        }
+        let result = captured.authorize_final_disclosure(live, scope(), live_digest, &Clock(13));
+        assert_eq!(result.as_ref().err().map(|error| error.reason), expected);
+        if let Ok(authorized) = result {
+            assert_eq!(authorized.disclosed_scope(), &scope());
+            assert_eq!(authorized.valid_until(), time(30));
+        }
+        assert_eq!(store.1.len(), 1);
+    }
 }
 #[test]
 fn real_request_expiry_is_checked_before_capture_store() {

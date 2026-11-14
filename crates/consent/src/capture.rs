@@ -8,9 +8,9 @@ use reallyme_openid4vp_types::{ClientIdentifier, ClientIdentifierPrefix};
 use reallyme_openid4vp_wallet::{VerifiedWalletRequest, WalletAuthorizationRequest};
 use reallyme_wallet_storage::{ConsentCaptureStore, ConsentCaptureStoreError};
 use reallyme_wallet_types::{
-    AttributeName, ConsentAction, ConsentActionKind, ConsentCapture, ConsentDerivationMode,
-    ConsentRequest, ConsentScope, DisclosurePolicyDecision, NonEmptyIdentifier, RelyingPartyId,
-    UnixTimestamp, VerifierEntitlement, CONSENT_REQUEST_DIGEST_BYTES,
+    AttributeName, ConsentAction, ConsentCapture, ConsentRequest, ConsentScope,
+    DisclosurePolicyDecision, NonEmptyIdentifier, RelyingPartyId, UnixTimestamp,
+    VerifierEntitlement, CONSENT_REQUEST_DIGEST_BYTES,
 };
 use std::collections::BTreeSet;
 use std::fmt;
@@ -27,6 +27,7 @@ use crate::bind_verified_request::{
     derive_consent_claim_scope, derive_verified_request_binding, VerifiedRequestBinding,
 };
 use crate::validate_actions::validate_actions;
+use crate::validate_disclosure::{validate_disclosed_scope, validate_live_binding, LiveBinding};
 use crate::{unregistered_requested_attributes, UnregisteredAttributePolicy};
 use crate::{
     ConsentCaptureStoreErrorReason, ConsentClaim, ConsentError, ConsentErrorReason, ConsentResult,
@@ -127,52 +128,36 @@ impl CapturedConsent {
         request: &VerifiedWalletRequest,
     ) -> ConsentResult<()> {
         let binding = derive_verified_request_binding(request.request())?;
-        if binding.request_nonce != self.capture.request_nonce
-            || !bool::from(binding.request_digest.ct_eq(&self.capture.request_digest))
-            || request
-                .x509_request_signer()
-                .map(|signer| *signer.leaf_certificate_sha256())
-                != self.request_signer_sha256
-        {
-            return Err(ConsentError::new(
-                ConsentErrorReason::RequestBindingMismatch,
-            ));
-        }
-        Ok(())
+        validate_live_binding(
+            LiveBinding {
+                nonce: &self.capture.request_nonce,
+                request_digest: &self.capture.request_digest,
+                signer_fingerprint: self.request_signer_sha256.as_ref(),
+            },
+            LiveBinding {
+                nonce: &binding.request_nonce,
+                request_digest: &binding.request_digest,
+                signer_fingerprint: request
+                    .x509_request_signer()
+                    .map(|signer| signer.leaf_certificate_sha256()),
+            },
+        )
     }
 
     pub(crate) fn authorize_scope(
         self,
         disclosed_scope: ConsentScope,
     ) -> ConsentResult<AuthorizedDisclosure> {
-        if disclosed_scope.attributes.len() > crate::MAX_CONSENT_SCOPE_ATTRIBUTES {
-            return Err(ConsentError::new(ConsentErrorReason::ScopeTooLarge));
-        }
-        let mut seen = BTreeSet::new();
-        for attribute in &disclosed_scope.attributes {
-            if !seen.insert(attribute)
-                || !self
-                    .capture
-                    .selected_action
-                    .scope
-                    .attributes
-                    .contains(attribute)
-                || (self.capture.selected_action.kind == ConsentActionKind::Derive
-                    && !self
-                        .capture
-                        .selected_action
-                        .derivation_inputs
-                        .iter()
-                        .any(|input| {
-                            input.attribute == *attribute
-                                && input.mode == ConsentDerivationMode::Reveal
-                        }))
-            {
-                return Err(ConsentError::new(
-                    ConsentErrorReason::FinalDisclosureOutOfScope,
-                ));
-            }
-        }
+        let action = &self.capture.selected_action;
+        validate_disclosed_scope(
+            &disclosed_scope.attributes,
+            &action.scope.attributes,
+            action.kind,
+            action
+                .derivation_inputs
+                .iter()
+                .map(|input| (&input.attribute, input.mode)),
+        )?;
         Ok(AuthorizedDisclosure {
             captured: self,
             disclosed_scope,

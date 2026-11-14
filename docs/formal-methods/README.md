@@ -13,6 +13,9 @@ command histories through the public Wallet APIs.
 | Lifecycle transitions | The transition policy cannot reactivate a withdrawn or deleted unit. A recovery or migration retry requires reconciliation, and completion restores only an active or suspended state recorded before the operation. | All declared states and events, all resume and failure origins, and both reconciliation outcomes. The public transition still validates evidence and time before calling this policy. |
 | Consent freshness | Capture requires a current entitlement, a current request and registration when supplied, and approval timestamped at the trusted capture time. | All accepted timestamps and both optional expiry inputs. |
 | Holder approval and store failures | Policy-denied or holder-rejected decisions fail closed. The plain capture path reports a consumed nonce as replay and maps other store claim failures to an unavailable store. | All current policy decisions, holder decisions, and store error cases. |
+| Final OpenID4VP request binding | Final authorization requires the captured verifier nonce, canonical request digest, and the same authenticated signer fingerprint or absence of signer evidence. | All digest and fingerprint bytes and signer-presence combinations. Symbolic labels exercise matching and mismatching nonce identities. Request verification and digest construction occur before this check. |
+| Final receipt context | Receipt-backed disclosure requires the approved context digest and a trusted time from capture up to the exclusive expiry. | All digest bytes and accepted timestamps. Signed-request and reader tests exercise the public entry point. |
+| Final disclosure scope | Only disclosure and derivation approvals can authorize a response. Revealed attributes must be unique and belong to the selected action. Derived attributes require an explicit reveal mode. Oversized scopes fail before inspection. | Two approved attribute labels, zero to three response labels, and all action kinds and derivation modes. Separate checks exercise the size limit and the public signature and seal rejection paths. |
 | Consent store contract | One durable commit and at most one success response per namespace and nonce. A supplied receipt commits with the claim, unsupported receipts leave no claim, and restart preserves the marker during retention. | Two workers and two keys per configuration, with both capture modes and two request digests per key. One configuration varies the nonce and the other varies the namespace. Trusted time closes one shared retention window. Pruning can then remove markers while receipts remain. |
 
 The [TLA+ model](ConsentCapture.tla) specifies the obligations in
@@ -55,9 +58,8 @@ Run TLC from the repository root with `TLC_JAR` set to the absolute path of the
 
 ## Further proof obligations
 
-1. Extend Kani coverage to strict entitlement enforcement during preparation,
-   lifecycle evidence and time, and request, signer, disclosure scope,
-   and receipt-context binding at final authorization.
+1. Extend Kani coverage to strict entitlement enforcement, selected-action
+   binding during capture, and lifecycle evidence and time.
 2. Prove inventory admission and selection require matching import and status
    evidence. Prove key operations require the intended handle, key policy,
    and attestation binding.

@@ -42,11 +42,17 @@ jobs:
       matrix:
         include:
           - package: reallyme-wallet-lifecycle
-            first-harness: proofs::lifecycle_operation_permissions
-            second-harness: proofs::lifecycle_transition_preserves_authority
+            harnesses: |-
+              proofs::lifecycle_operation_permissions
+              proofs::lifecycle_transition_preserves_authority
           - package: reallyme-wallet-consent
-            first-harness: capture::proofs::consent_capture_requires_current_authority
-            second-harness: capture::proofs::consent_capture_requires_approval_and_maps_replay_failure
+            harnesses: |-
+              capture::proofs::consent_capture_requires_current_authority
+              capture::proofs::consent_capture_requires_approval_and_maps_replay_failure
+              validate_disclosure::proofs::live_request_requires_exact_nonce_digest_and_signer
+              validate_disclosure::proofs::receipt_disclosure_requires_exact_context_within_approved_window
+              validate_disclosure::proofs::final_disclosure_rejects_unapproved_duplicate_and_hidden_attributes
+              validate_disclosure::proofs::final_disclosure_bounds_scope_before_evaluating_attributes
     env:
       KANI_VERSION: "0.68.0"
       KANI_SHA256: "32e2b484d73ede0bbf64a2cf0879c4259422497d8aec4ee67d448de9ae7843d3"
@@ -69,14 +75,15 @@ jobs:
           printf '%s  %s\n' "${KANI_SHA256}" "${bundle}" | sha256sum --check --strict
           cargo kani setup --use-local-bundle "${bundle}"
       - name: Verify production Rust policy
+        shell: bash
         env:
           WALLET_PACKAGE: ${{ matrix.package }}
-          FIRST_HARNESS: ${{ matrix.first-harness }}
-          SECOND_HARNESS: ${{ matrix.second-harness }}
+          WALLET_HARNESSES: ${{ matrix.harnesses }}
         run: |
           cargo metadata --locked --format-version 1 > /dev/null
-          cargo kani --lib --package "${WALLET_PACKAGE}" --exact --harness "${FIRST_HARNESS}"
-          cargo kani --lib --package "${WALLET_PACKAGE}" --exact --harness "${SECOND_HARNESS}"
+          while IFS= read -r harness; do
+            cargo kani --lib --package "${WALLET_PACKAGE}" --exact --harness "${harness}"
+          done <<< "${WALLET_HARNESSES}"
           git diff --exit-code -- Cargo.lock
 
   tlc:

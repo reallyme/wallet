@@ -264,6 +264,42 @@ fn final_disclosure_rejects_unselected_and_duplicate_attributes() -> Result<(), 
 }
 
 #[test]
+fn final_disclosure_checks_the_scope_limit_and_preserves_response_order() -> Result<(), TestError> {
+    let attributes = (0..crate::MAX_CONSENT_SCOPE_ATTRIBUTES)
+        .map(|index| attr(&format!("attribute-{index:03}")))
+        .collect::<Result<Vec<_>, _>>()?;
+    let scope = ConsentScope { attributes };
+    let mut relying_party = entitlement()?;
+    relying_party.authorized_scope = scope.clone();
+    let mut action = disclose_action()?;
+    action.scope = scope.clone();
+    let mut output = scope.clone();
+    output.attributes.reverse();
+    let mut oversized = output.clone();
+    oversized.attributes.push(attr("extra")?);
+
+    for (disclosed, expected) in [
+        (output, None),
+        (oversized, Some(ConsentErrorReason::ScopeTooLarge)),
+    ] {
+        let prepared = prepare_consent_request(
+            &relying_party,
+            scope.clone(),
+            vec![action.clone()],
+            timestamp(10)?,
+        )?;
+        let approval = capture_for_request(&prepared, timestamp(11)?);
+        let captured = capture_prepared_consent(prepared, approval, &FixedClock(timestamp(11)?))?;
+        let result = captured.authorize_scope(disclosed.clone());
+        assert_eq!(result.as_ref().err().map(|error| error.reason), expected);
+        if let Ok(authorized) = result {
+            assert_eq!(authorized.disclosed_scope(), &disclosed);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn final_disclosure_allows_only_revealed_derivation_inputs() -> Result<(), TestError> {
     for mode in [ConsentDerivationMode::Gte, ConsentDerivationMode::Reveal] {
         let mut action = derive_action(18)?;
