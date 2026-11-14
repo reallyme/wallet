@@ -140,12 +140,18 @@ valid checkpoint proof to become available.
 bash docs/formal-methods/run-lifecycle-provider-tests.sh /path/to/reallyme-checkouts --checkpoint-control
 ```
 
+VaultKit also verifies fresh-replica checkpoint selection. The enrollment
+or recovery path supplies an independently authenticated head commitment.
+The replica pins that head before sync and rejects a correctly signed
+replay below it. The model covers initial pinning, restart, delayed
+enrollment retries, and checkpoint selection. The Vault control-state
+transaction and the freshness of the enrollment anchor are inputs to the
+model.
+
 ## Further proof obligations
 
-1. Verify fresh-replica checkpoint selection against a trusted head and
-   test rejection of stale heads offered during bootstrap.
-2. Model migration exclusivity across the source and destination Wallet Units.
-3. Check audit-chain linkage and authorization-to-audit ordering. Detecting
+1. Model migration exclusivity across the source and destination Wallet Units.
+2. Check audit-chain linkage and authorization-to-audit ordering. Detecting
    truncation requires a trusted checkpoint outside the chain.
 
 [kani]: https://model-checking.github.io/kani/
