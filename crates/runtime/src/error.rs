@@ -40,7 +40,7 @@ pub enum RuntimeErrorReason {
     /// Injected trusted clock failed or returned an unsupported time.
     #[error("trusted_clock_unavailable")]
     TrustedClockUnavailable,
-    /// Lifecycle evidence is dated after or too far before trusted time.
+    /// Lifecycle evidence is outside the trusted time window or the trusted clock moved backward.
     #[error("lifecycle_clock_skew")]
     LifecycleClockSkew,
     /// Injected credential storage backend rejected the operation.

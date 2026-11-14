@@ -56,10 +56,6 @@ impl ReconciledWalletLifecycleRetry {
     ) -> LifecycleResult<Self> {
         validate_wallet_lifecycle_evidence_record(&evidence)?;
         let failure = current.last_evidence.as_ref().ok_or_else(invalid)?;
-        let evidence_age = reconciled_at
-            .as_seconds()
-            .checked_sub(evidence.occurred_at.as_seconds())
-            .ok_or_else(invalid)?;
         if !is_wallet_lifecycle_retry(&current, evidence.event)
             || !matches!(
                 current.resume_state(),
@@ -67,12 +63,10 @@ impl ReconciledWalletLifecycleRetry {
             )
             || evidence.wallet_instance_id != *current.wallet_instance_id()
             || evidence.id == failure.id
-            || evidence.occurred_at < current.updated_at()
-            || evidence.occurred_at > reconciled_at
-            || !(0..=MAX_RETRY_EVIDENCE_AGE_SECONDS).contains(&evidence_age)
         {
             return Err(invalid());
         }
+        validate_retry_issue_times(current.updated_at(), evidence.occurred_at, reconciled_at)?;
         Ok(Self {
             current,
             evidence,
@@ -89,25 +83,48 @@ impl ReconciledWalletLifecycleRetry {
         // The provider may take time to reconcile effects. Recheck freshness
         // after that I/O without requiring both observations to share a second.
         // An exact predecessor/evidence binding and storage CAS prevent reuse.
-        let decision_age = now
-            .as_seconds()
-            .checked_sub(self.reconciled_at.as_seconds())
-            .ok_or_else(invalid)?;
-        let evidence_age = now
-            .as_seconds()
-            .checked_sub(evidence.occurred_at.as_seconds())
-            .ok_or_else(invalid)?;
-        if self.current != *current
-            || self.evidence != *evidence
-            || !(0..=MAX_RETRY_EVIDENCE_AGE_SECONDS).contains(&decision_age)
-            || !(0..=MAX_RETRY_EVIDENCE_AGE_SECONDS).contains(&evidence_age)
-        {
+        if self.current != *current || self.evidence != *evidence {
             return Err(invalid());
         }
-        Ok(())
+        validate_retry_commit_times(evidence.occurred_at, self.reconciled_at, now)
     }
+}
+
+fn validate_retry_issue_times(
+    predecessor_at: UnixTimestamp,
+    evidence_at: UnixTimestamp,
+    reconciled_at: UnixTimestamp,
+) -> LifecycleResult<()> {
+    if evidence_at < predecessor_at {
+        return Err(invalid());
+    }
+    require_fresh(reconciled_at, evidence_at)
+}
+
+fn validate_retry_commit_times(
+    evidence_at: UnixTimestamp,
+    reconciled_at: UnixTimestamp,
+    now: UnixTimestamp,
+) -> LifecycleResult<()> {
+    require_fresh(now, reconciled_at)?;
+    require_fresh(now, evidence_at)
+}
+
+fn require_fresh(now: UnixTimestamp, timestamp: UnixTimestamp) -> LifecycleResult<()> {
+    let age = now
+        .as_seconds()
+        .checked_sub(timestamp.as_seconds())
+        .ok_or_else(invalid)?;
+    if !(0..=MAX_RETRY_EVIDENCE_AGE_SECONDS).contains(&age) {
+        return Err(invalid());
+    }
+    Ok(())
 }
 
 fn invalid() -> LifecycleError {
     LifecycleError::new(LifecycleErrorReason::InvalidEvidence)
 }
+
+#[cfg(kani)]
+#[path = "retry_time_proof_tests.rs"]
+mod proofs;

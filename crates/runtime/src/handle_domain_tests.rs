@@ -598,37 +598,133 @@ fn lifecycle_transition_rolls_back_when_evidence_cannot_be_appended() -> Result<
     Ok(())
 }
 
+fn provisioning_backend(now: i64, commit_now: Option<i64>) -> Result<MemoryBackend, TestError> {
+    let mut backend = MemoryBackend {
+        trusted_now_seconds: Some(now),
+        trusted_now_after_first: commit_now,
+        trusted_lifecycle_authority: Some("wallet-provider-1".into()),
+        ..Default::default()
+    };
+    backend
+        .lifecycles
+        .insert("wallet-unit-1".into(), wallet_lifecycle_record()?);
+    backend
+        .lifecycle_revisions
+        .insert("wallet-unit-1".into(), RecordRevision::new(1));
+    Ok(backend)
+}
+
+fn complete_provisioning_request(
+    evidence: &lifecycle::WalletLifecycleEvidenceRecord,
+) -> pb::ApplyWalletLifecycleEventRequest {
+    let mut request = pb::ApplyWalletLifecycleEventRequest::default();
+    request.wallet_instance_id = "wallet-unit-1".into();
+    request.event =
+        EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
+    request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(evidence));
+    request
+}
+
+fn assert_no_lifecycle_write(backend: &MemoryBackend) -> Result<(), TestError> {
+    assert!(backend.lifecycles.get("wallet-unit-1") == Some(&wallet_lifecycle_record()?));
+    assert!(backend.lifecycle_revisions.get("wallet-unit-1") == Some(&RecordRevision::new(1)));
+    assert_eq!(backend.lifecycle_evidence_count, 0);
+    Ok(())
+}
+
 #[test]
-fn lifecycle_transition_rejects_future_and_stale_evidence() -> Result<(), TestError> {
-    for (trusted_now, evidence_time) in [(11, 12), (100, 11)] {
-        let mut backend = MemoryBackend {
-            trusted_now_seconds: Some(trusted_now),
-            ..Default::default()
-        };
-        backend
-            .lifecycles
-            .insert("wallet-unit-1".to_owned(), wallet_lifecycle_record()?);
-        backend
-            .lifecycle_revisions
-            .insert("wallet-unit-1".to_owned(), RecordRevision::new(1));
-        let mut runtime = WalletCoreRuntime::new(backend);
+fn lifecycle_transition_rejects_wrong_wallet_event_and_missing_evidence() -> Result<(), TestError> {
+    let mut wrong_wallet = wallet_lifecycle_evidence_record()?;
+    wrong_wallet.wallet_instance_id = wallet::NonEmptyIdentifier::new("other-wallet".into())?;
+    let mut wrong_event = wallet_lifecycle_evidence_record()?;
+    // Provisioning evidence is valid for both events individually.
+    wrong_event.event = lifecycle::WalletLifecycleEvent::BeginProvisioning;
+    let mut missing = complete_provisioning_request(&wallet_lifecycle_evidence_record()?);
+    missing.evidence = MessageField::none();
+    for request in [
+        complete_provisioning_request(&wrong_wallet),
+        complete_provisioning_request(&wrong_event),
+        missing,
+    ] {
+        let mut runtime = WalletCoreRuntime::new(provisioning_backend(11, None)?);
+        let result = runtime.apply_wallet_lifecycle_event(request);
+        assert!(matches!(result, Err(error) if error.reason == RuntimeErrorReason::InvalidRequest));
+        assert_eq!(runtime.backend().lifecycle_authority_checks, 0);
+        assert_no_lifecycle_write(runtime.backend())?;
+    }
+    Ok(())
+}
+
+#[test]
+fn lifecycle_transition_rejects_a_record_returned_for_another_wallet() -> Result<(), TestError> {
+    let request = complete_provisioning_request(&wallet_lifecycle_evidence_record()?);
+    let mut backend = provisioning_backend(11, None)?;
+    let other_wallet = lifecycle::new_wallet_lifecycle(
+        wallet::NonEmptyIdentifier::new("other-wallet".into())?,
+        wallet::UnixTimestamp::from_seconds(10)?,
+    );
+    backend
+        .lifecycles
+        .insert("wallet-unit-1".into(), other_wallet.clone());
+    let mut runtime = WalletCoreRuntime::new(backend);
+    let result = runtime.apply_wallet_lifecycle_event(request);
+    assert!(
+        matches!(result, Err(error) if error.reason == RuntimeErrorReason::LifecycleStoreRejected)
+    );
+    let backend = runtime.backend();
+    assert_eq!(backend.lifecycle_authority_checks, 0);
+    assert_eq!(backend.lifecycle_evidence_count, 0);
+    assert!(backend.lifecycle_revisions.get("wallet-unit-1") == Some(&RecordRevision::new(1)));
+    assert!(backend.lifecycles.get("wallet-unit-1") == Some(&other_wallet));
+    Ok(())
+}
+
+#[test]
+fn lifecycle_transition_rejects_future_stale_and_rolled_back_evidence() -> Result<(), TestError> {
+    use RuntimeErrorReason::{InvalidRequest, LifecycleClockSkew};
+    for (trusted_now, evidence_time, reason) in [
+        (11, 12, LifecycleClockSkew), // Evidence is in the future.
+        (72, 11, LifecycleClockSkew), // Evidence is 61 seconds old.
+        (9, 9, LifecycleClockSkew),   // Trusted time precedes the stored record.
+        (11, 9, InvalidRequest),      // Fresh evidence precedes the stored record.
+    ] {
+        let mut runtime = WalletCoreRuntime::new(provisioning_backend(trusted_now, None)?);
         let mut evidence = wallet_lifecycle_evidence_record()?;
         evidence.occurred_at = wallet::UnixTimestamp::from_seconds(evidence_time)?;
-        let mut request = pb::ApplyWalletLifecycleEventRequest::default();
-        request.wallet_instance_id = "wallet-unit-1".to_owned();
-        request.event =
-            EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
-        request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(&evidence));
+        let result = runtime.apply_wallet_lifecycle_event(complete_provisioning_request(&evidence));
+        assert!(matches!(result, Err(error) if error.reason == reason));
+        assert_eq!(runtime.backend().lifecycle_authority_checks, 0);
+        assert_no_lifecycle_write(runtime.backend())?;
+    }
+    Ok(())
+}
 
-        let result = runtime.apply_wallet_lifecycle_event(request);
-        assert!(matches!(
-            result,
-            Err(error) if error.reason == RuntimeErrorReason::LifecycleClockSkew
-        ));
-        assert!(matches!(
-            runtime.backend().lifecycles.get("wallet-unit-1"),
-            Some(record) if record.state() == lifecycle::WalletLifecycleState::Provisioning
-        ));
+#[test]
+fn lifecycle_transition_rechecks_trusted_time_after_authority() -> Result<(), TestError> {
+    let request = complete_provisioning_request(&wallet_lifecycle_evidence_record()?);
+    for (commit_now, accepted) in [
+        (71, true),  // Evidence is exactly 60 seconds old at the second observation.
+        (72, false), // Evidence expired during the authority call.
+        (11, false), // Evidence is still fresh but the trusted clock moved backward.
+    ] {
+        let mut runtime = WalletCoreRuntime::new(provisioning_backend(12, Some(commit_now))?);
+        let result = runtime.apply_wallet_lifecycle_event(request.clone());
+        assert_eq!(runtime.backend().lifecycle_authority_checks, 1);
+        assert_eq!(runtime.backend().trusted_time_reads, 2);
+        if accepted {
+            result?;
+            assert_eq!(runtime.backend().lifecycle_evidence_count, 1);
+            assert!(matches!(
+                runtime.backend().lifecycles.get("wallet-unit-1"),
+                Some(record) if record.state() == lifecycle::WalletLifecycleState::Active
+                    && record.updated_at().as_seconds() == 11
+            ));
+        } else {
+            assert!(
+                matches!(result, Err(error) if error.reason == RuntimeErrorReason::LifecycleClockSkew)
+            );
+            assert_no_lifecycle_write(runtime.backend())?;
+        }
     }
     Ok(())
 }

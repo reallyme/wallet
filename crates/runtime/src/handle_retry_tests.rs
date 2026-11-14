@@ -49,6 +49,10 @@ fn failed_backend(migration: bool, suspended: bool) -> Result<MemoryBackend, Tes
 }
 
 fn retry_request(migration: bool) -> Result<pb::WalletOperationRequest, TestError> {
+    Ok(mutating_operation_request(retry_event(migration)?.into()))
+}
+
+fn retry_event(migration: bool) -> Result<pb::ApplyWalletLifecycleEventRequest, TestError> {
     let mut evidence = wallet_lifecycle_evidence_record()?;
     evidence.id = wallet::NonEmptyIdentifier::new("retry-1".into())?;
     evidence.event = if migration {
@@ -70,7 +74,53 @@ fn retry_request(migration: bool) -> Result<pb::WalletOperationRequest, TestErro
         pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_BEGIN_RECOVERY
     });
     request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(&evidence));
-    Ok(mutating_operation_request(request.into()))
+    Ok(request)
+}
+
+#[test]
+fn retry_rejects_unbound_or_rolled_back_evidence_before_reconciliation() -> Result<(), TestError> {
+    let mut wrong_wallet = retry_event(false)?;
+    let mut wrong_event = retry_event(false)?;
+    let mut rolled_back = retry_event(false)?;
+    wrong_wallet
+        .evidence
+        .as_option_mut()
+        .ok_or(TestError::MissingResponseField)?
+        .wallet_instance_id = "other-wallet".into();
+    // Recovery evidence is valid for both the start and completion events.
+    wrong_event
+        .evidence
+        .as_option_mut()
+        .ok_or(TestError::MissingResponseField)?
+        .event =
+        EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_RECOVERY);
+    rolled_back
+        .evidence
+        .as_option_mut()
+        .ok_or(TestError::MissingResponseField)?
+        .occurred_at = MessageField::some(pb::UnixTimestamp {
+        seconds: 6,
+        ..Default::default()
+    });
+    let backend = failed_backend(false, false)?;
+    let original = backend
+        .lifecycles
+        .get("wallet-unit-1")
+        .ok_or(TestError::MissingResponseField)?
+        .clone();
+    let mut runtime = WalletCoreRuntime::new(backend);
+    for request in [wrong_wallet, wrong_event, rolled_back] {
+        let result = runtime.apply_wallet_lifecycle_event(request);
+        assert!(matches!(result, Err(error) if error.reason == RuntimeErrorReason::InvalidRequest));
+        assert_eq!(runtime.backend().lifecycle_authority_checks, 0);
+        assert_eq!(runtime.backend().lifecycle_evidence_count, 0);
+        assert!(
+            runtime.backend().lifecycle_revisions.get("wallet-unit-1")
+                == Some(&RecordRevision::new(1))
+        );
+        assert!(runtime.backend().lifecycles.get("wallet-unit-1") == Some(&original));
+    }
+    Ok(())
 }
 
 #[test]
@@ -125,13 +175,17 @@ fn runtime_commits_only_reconciled_retries_and_keeps_the_previous_resume_state(
 #[test]
 fn refused_reconciliation_untrusted_authority_and_failed_cas_preserve_failure(
 ) -> Result<(), TestError> {
-    for mode in 0..4 {
+    for mode in 0..5 {
         let mut backend = failed_backend(false, false)?;
         match mode {
             0 => backend.allow_retry_reconciliation = false,
             1 => backend.trusted_lifecycle_authority = None,
             2 => backend.reject_lifecycle_compare_and_swap = true,
-            _ => backend.trusted_now_after_first = Some(72),
+            3 => backend.trusted_now_after_first = Some(72),
+            _ => {
+                backend.trusted_now_seconds = Some(12);
+                backend.trusted_now_after_first = Some(11);
+            }
         }
         let original = backend
             .lifecycles

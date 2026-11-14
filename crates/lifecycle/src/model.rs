@@ -70,6 +70,7 @@ pub enum WalletLifecycleEvent {
 }
 
 /// Wallet lifecycle operation that needs durable audit evidence.
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum WalletLifecycleEvidenceKind {
     /// Wallet provisioning evidence.

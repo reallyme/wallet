@@ -4,6 +4,10 @@
 
 //! Lifecycle transition helpers.
 
+use crate::validate_evidence::{
+    failure_evidence_kind_for_state, validate_transition_evidence, EvidenceBinding,
+    TransitionBinding,
+};
 use crate::{
     validate_wallet_lifecycle_evidence_record, LifecycleError, LifecycleErrorReason,
     LifecycleResult, WalletLifecycleEvent, WalletLifecycleEvidenceRecord, WalletLifecycleRecord,
@@ -211,15 +215,24 @@ fn apply_event(
     evidence: Option<&WalletLifecycleEvidenceRecord>,
     retry_authorized: bool,
 ) -> LifecycleResult<WalletLifecycleRecord> {
-    // Trusted clocks may have second-level resolution. Evidence identity and
-    // atomic history insertion provide replay protection even when distinct
-    // authorized transitions have the same time. The durable lifecycle store
-    // must reject every previously committed evidence identifier.
-    if updated_at < record.updated_at {
-        return Err(LifecycleError::new(LifecycleErrorReason::ClockRollback));
-    }
-
-    validate_transition_evidence(&record, event, updated_at, evidence)?;
+    validate_transition_evidence(
+        TransitionBinding {
+            wallet_id: &record.wallet_instance_id,
+            event,
+            updated_at,
+            previous_updated_at: record.updated_at,
+            last_evidence_id: record.last_evidence.as_ref().map(|last| &last.id),
+            previous_state: record.state,
+        },
+        evidence.map(|evidence| EvidenceBinding {
+            wallet_id: &evidence.wallet_instance_id,
+            id: &evidence.id,
+            event: evidence.event,
+            occurred_at: evidence.occurred_at,
+            kind: evidence.kind,
+            digest_len: evidence.evidence_digest.len(),
+        }),
+    )?;
     let prior_state = record.state;
     let next = next_state(
         prior_state,
@@ -372,71 +385,6 @@ pub(crate) fn next_state(
             Ok(WalletLifecycleState::Deleted)
         }
         _ => Err(LifecycleError::new(LifecycleErrorReason::InvalidTransition)),
-    }
-}
-
-fn validate_transition_evidence(
-    record: &WalletLifecycleRecord,
-    event: WalletLifecycleEvent,
-    updated_at: UnixTimestamp,
-    evidence: Option<&WalletLifecycleEvidenceRecord>,
-) -> LifecycleResult<()> {
-    let evidence =
-        evidence.ok_or_else(|| LifecycleError::new(LifecycleErrorReason::InvalidEvidence))?;
-    validate_wallet_lifecycle_evidence_record(evidence)?;
-    // Reject an immediate replay before storage. The store also checks the
-    // complete evidence history atomically with the state replacement.
-    if evidence.wallet_instance_id != record.wallet_instance_id
-        || evidence.event != event
-        || evidence.occurred_at != updated_at
-        || record
-            .last_evidence
-            .as_ref()
-            .is_some_and(|last| last.id == evidence.id)
-        || expected_failure_evidence_kind(record, event)
-            .is_some_and(|expected| evidence.kind != expected)
-    {
-        return Err(LifecycleError::new(LifecycleErrorReason::InvalidEvidence));
-    }
-    Ok(())
-}
-
-fn expected_failure_evidence_kind(
-    record: &WalletLifecycleRecord,
-    event: WalletLifecycleEvent,
-) -> Option<crate::WalletLifecycleEvidenceKind> {
-    use crate::WalletLifecycleEvidenceKind;
-
-    match event {
-        WalletLifecycleEvent::RetryProvisioning => Some(WalletLifecycleEvidenceKind::Provisioning),
-        WalletLifecycleEvent::MarkFailed => failure_evidence_kind_for_state(record.state),
-        WalletLifecycleEvent::BeginProvisioning
-        | WalletLifecycleEvent::CompleteProvisioning
-        | WalletLifecycleEvent::Suspend
-        | WalletLifecycleEvent::Reactivate
-        | WalletLifecycleEvent::BeginRecovery
-        | WalletLifecycleEvent::CompleteRecovery
-        | WalletLifecycleEvent::BeginMigration
-        | WalletLifecycleEvent::CompleteMigration
-        | WalletLifecycleEvent::BeginWithdrawal
-        | WalletLifecycleEvent::CompleteWithdrawal
-        | WalletLifecycleEvent::BeginDeletion
-        | WalletLifecycleEvent::CompleteDeletion => None,
-    }
-}
-
-fn failure_evidence_kind_for_state(
-    state: WalletLifecycleState,
-) -> Option<crate::WalletLifecycleEvidenceKind> {
-    use crate::WalletLifecycleEvidenceKind;
-
-    match state {
-        WalletLifecycleState::Provisioning => Some(WalletLifecycleEvidenceKind::Provisioning),
-        WalletLifecycleState::RecoveryPending => Some(WalletLifecycleEvidenceKind::Recovery),
-        WalletLifecycleState::MigrationPending => Some(WalletLifecycleEvidenceKind::Migration),
-        WalletLifecycleState::WithdrawalPending => Some(WalletLifecycleEvidenceKind::Withdrawal),
-        WalletLifecycleState::DeletionPending => Some(WalletLifecycleEvidenceKind::Deletion),
-        _ => None,
     }
 }
 

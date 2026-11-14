@@ -45,6 +45,14 @@ jobs:
             harnesses: |-
               proofs::lifecycle_operation_permissions
               proofs::lifecycle_transition_preserves_authority
+              validate_evidence::proofs::lifecycle_transition_requires_exact_evidence_binding
+              validate_evidence::proofs::lifecycle_transition_requires_evidence_for_the_event_and_failure_origin
+              reconcile_retry::proofs::retry_issuance_requires_fresh_evidence_at_or_after_failure
+              reconcile_retry::proofs::retry_commit_requires_fresh_evidence_and_reconciliation
+          - package: reallyme-wallet-runtime
+            harnesses: |-
+              apply_lifecycle_event::proofs::lifecycle_admission_requires_fresh_evidence_and_a_current_clock
+              apply_lifecycle_event::proofs::lifecycle_commit_requires_fresh_evidence_and_nondecreasing_observation
           - package: reallyme-wallet-consent
             harnesses: |-
               capture::proofs::consent_capture_requires_current_authority

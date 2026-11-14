@@ -162,6 +162,36 @@ fn fresh_reconciliation_can_finish_in_the_next_clock_second() -> Result<(), Test
 }
 
 #[test]
+fn reconciliation_requires_fresh_evidence_and_a_nondecreasing_commit_clock() -> Result<(), TestError>
+{
+    let record = failed(WalletLifecycleEvent::BeginRecovery, false)?;
+    let evidence = retry_evidence(&record, WalletLifecycleEvent::BeginRecovery)?;
+    for (reconciled_at, now, accepted) in [(67, 67, true), (67, 68, false), (8, 7, false)] {
+        let receipt = ReconciledWalletLifecycleRetry::new(
+            record.clone(),
+            evidence.clone(),
+            timestamp(reconciled_at)?,
+        )?;
+        let result = apply_reconciled_wallet_lifecycle_retry(
+            record.clone(),
+            &evidence,
+            receipt,
+            timestamp(now)?,
+        );
+        if accepted {
+            let successor = result?;
+            assert_eq!(successor.updated_at(), evidence.occurred_at);
+            assert_eq!(successor.state(), WalletLifecycleState::RecoveryPending);
+        } else {
+            assert!(
+                matches!(result, Err(error) if error.reason == LifecycleErrorReason::InvalidEvidence)
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn storage_consistency_validation_refuses_a_changed_resume_state() -> Result<(), TestError> {
     let record = failed(WalletLifecycleEvent::BeginRecovery, true)?;
     let evidence = retry_evidence(&record, WalletLifecycleEvent::BeginRecovery)?;

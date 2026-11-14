@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use crate::{
-    validate_wallet_lifecycle_evidence_record, LifecycleErrorReason, WalletLifecycleEvent,
-    WalletLifecycleEvidenceKind, WalletLifecycleEvidenceRecord, MAX_LIFECYCLE_EVIDENCE_DIGEST_LEN,
+    apply_wallet_lifecycle_event, new_wallet_lifecycle, validate_wallet_lifecycle_evidence_record,
+    LifecycleErrorReason, WalletLifecycleEvent, WalletLifecycleEvidenceKind,
+    WalletLifecycleEvidenceRecord, WalletLifecycleState, MAX_LIFECYCLE_EVIDENCE_DIGEST_LEN,
 };
 use reallyme_wallet_types::{NonEmptyIdentifier, UnixTimestamp, WalletTypesError};
 
@@ -31,6 +32,43 @@ fn evidence_record(
         evidence_ref: id("provider-receipt-1")?,
         evidence_digest: digest,
     })
+}
+
+#[test]
+fn transition_requires_evidence_for_the_exact_wallet_event_and_time() -> Result<(), WalletTypesError>
+{
+    let event = WalletLifecycleEvent::BeginProvisioning;
+    let at = timestamp(10)?;
+    let original = new_wallet_lifecycle(id("wallet-unit-1")?, at);
+    let valid = evidence_record(
+        WalletLifecycleEvidenceKind::Provisioning,
+        event,
+        vec![7; 32],
+    )?;
+    let mut wrong_wallet = valid.clone();
+    wrong_wallet.wallet_instance_id = id("another-wallet")?;
+    let mut wrong_event = valid.clone();
+    wrong_event.event = WalletLifecycleEvent::CompleteProvisioning;
+    let mut wrong_time = valid.clone();
+    wrong_time.occurred_at = timestamp(11)?;
+
+    for evidence in [
+        None,
+        Some(&wrong_wallet),
+        Some(&wrong_event),
+        Some(&wrong_time),
+    ] {
+        assert!(matches!(
+            apply_wallet_lifecycle_event(original.clone(), event, at, evidence),
+            Err(error) if error.reason == LifecycleErrorReason::InvalidEvidence
+        ));
+    }
+    assert!(matches!(
+        apply_wallet_lifecycle_event(original, event, at, Some(&valid)),
+        Ok(successor) if successor.state() == WalletLifecycleState::Provisioning
+            && successor.updated_at() == at && successor.last_evidence() == Some(&valid)
+    ));
+    Ok(())
 }
 
 #[test]

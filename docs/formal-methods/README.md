@@ -10,7 +10,9 @@ command histories through the public Wallet APIs.
 | Check | Property | Scope |
 | --- | --- | --- |
 | Lifecycle operation permissions | Every lifecycle state and regulated operation obeys the permission policy. Inactive units cannot sign or present. | All declared states, operations, and failure origins. The check takes the state as input. |
-| Lifecycle transitions | The transition policy cannot reactivate a withdrawn or deleted unit. A recovery or migration retry requires reconciliation, and completion restores only an active or suspended state recorded before the operation. | All declared states and events, all resume and failure origins, and both reconciliation outcomes. The public transition still validates evidence and time before calling this policy. |
+| Lifecycle transitions | The transition policy cannot reactivate a withdrawn or deleted unit. A recovery or migration retry requires reconciliation, and completion restores only an active or suspended state recorded before the operation. | All declared states and events, all resume and failure origins, and both reconciliation outcomes. |
+| Lifecycle evidence binding | Transition and successor validation require evidence for the same Wallet Unit, event, and update timestamp. The update cannot precede the stored timestamp or reuse the predecessor's evidence identifier. The evidence kind must fit the event and, for failure, the pending operation. | All declared states, events, evidence kinds, accepted timestamps, and digest lengths. Symbolic labels represent identifier equality. Same-second transitions with distinct evidence are accepted when the state transition is valid. |
+| Lifecycle trusted time | The runtime requires evidence no older than 60 seconds on admission and again before the storage call. Trusted observations cannot precede the stored timestamp or move backward between checks. A retry receipt also requires fresh evidence at issuance and a fresh decision at use. | All accepted timestamps, including equality and the 60-second boundary. Runtime tests exercise the backend call sequence and verify rejected requests leave the stored state, revision, and evidence unchanged. |
 | Consent freshness | Capture requires a current entitlement, a current request and registration when supplied, and approval timestamped at the trusted capture time. | All accepted timestamps and both optional expiry inputs. |
 | Entitlement enforcement at preparation | Expired, empty, and oversized entitlement requests fail closed. Strict rejection refuses unregistered requests. Registered-only narrowing removes unregistered attributes, preserves the warning, and refuses to empty an action or change a derivation. Warn-and-allow retains the original scope and reports the warning. | The proof checks all accepted timestamps, symbolic scope lengths, and all three provider policy decisions. Membership uses one registered label and one requested label. Narrowing checks zero or two scope labels against one unregistered label. Integration tests cover preparation and action limits using Wallet types. Registration authentication and predicate validation are outside these proofs. |
 | Offered action binding at capture | One offered action must match the selected kind, attribute set, derivation identifier, and ordered derivation inputs. A selection cannot combine fields from different offers. | Three representative offers and a symbolic selection with two attributes, any current action kind, an optional derivation identifier, and zero or two derivation inputs. Integration tests exercise concrete typed inputs and verify that mismatches reach no store claim in plain or receipt-backed capture. |
@@ -27,6 +29,9 @@ The model allows a commit to survive a crash or a lost response before Wallet
 receives authorization. A reported pre-commit failure leaves durable state
 unchanged. Later preparation under a fresh deadline and the concrete backend's
 transaction, clock, and recovery behavior require separate verification.
+Lifecycle proofs cover the guards that consume supplied clock observations and
+evidence metadata. Provider authentication, clock integrity, and atomic replay
+protection across the complete evidence history are separate obligations.
 
 ## Run locally
 
@@ -40,6 +45,7 @@ cargo install --locked kani-verifier --version '=0.68.0'
 cargo kani setup
 cargo metadata --locked --format-version 1 > /dev/null
 cargo kani --lib --package reallyme-wallet-lifecycle
+cargo kani --lib --package reallyme-wallet-runtime
 cargo kani --lib --package reallyme-wallet-consent
 git diff --exit-code -- Cargo.lock
 ```
@@ -60,14 +66,13 @@ Run TLC from the repository root with `TLC_JAR` set to the absolute path of the
 
 ## Further proof obligations
 
-1. Extend Kani coverage to lifecycle evidence and time.
-2. Prove inventory admission and selection require matching import and status
+1. Prove inventory admission and selection require matching import and status
    evidence. Prove key operations require the intended handle, key policy,
    and attestation binding.
-3. Model revision compare-and-swap, replay retention across recovery, and
+2. Model revision compare-and-swap, replay retention across recovery, and
    migration exclusivity across Wallet Units. Exercise the storage provider
    against the modeled contract with concurrent calls and injected failures.
-4. Check audit-chain linkage and authorization-to-audit ordering. Detecting
+3. Check audit-chain linkage and authorization-to-audit ordering. Detecting
    truncation requires a trusted checkpoint outside the chain.
 
 [kani]: https://model-checking.github.io/kani/
