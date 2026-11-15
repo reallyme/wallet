@@ -291,6 +291,36 @@ that exact operation. The execution fence keeps retirement blocked until the
 operation is reconciled. A synchronous host callback controls its own I/O
 deadline.
 
+The reconcilable direct-post API returns a pending handle after an ambiguous
+dispatch. It retains the original audit metadata and exact reservation. A
+host uses an authenticated, read-only peer lookup with that handle. An
+absent result or a substituted operation or input commitment leaves the
+reservation unresolved. Successful lookup commits the original audit before
+finishing the reservation. Kani checks both full-width bindings. The native
+HTTP regression uses a loopback peer that persists acceptance before dropping
+the POST reply. A separate GET returns authenticated acceptance, and the
+host releases the result after the audit append. The test uses the same
+HTTP client library as the inspected native host. Deployment requires an
+authoritative peer lookup and adoption of the reconcilable API. The
+pending handle is process-local.
+
+## Receipt-backed QTSP audit
+
+The native runtime accepts a verified decision only for its bound Wallet
+Unit and only after the trusted-time and lifecycle checks. The receipt
+verifier authenticates the original envelope using configured trust roots.
+Wallet requires matching Wallet identity, decision kind, outcome, artifact
+digest, decision time, and independently selected policy and evidence
+digests. Kani checks the binding predicate across all digest bytes, both
+outcomes, all decision kinds and valid timestamps. Rust tests exercise
+receipt substitution, verifier failure, and refused audit writes.
+
+The protected log provider persists the original signed receipt and its
+decision atomically through `VerifiedQtspDecisionLog`. That format and
+signature issuer are selected by the integrating host. The stable v1
+protobuf append remains a caller assertion. It cannot produce the native
+verified decision capability and must retain that distinction in exports.
+
 ## Verification limits and time budgets
 
 CI compiles once per Kani package and sets a six-minute solver limit per
@@ -304,11 +334,7 @@ listed with their respective properties.
 Wallet uses fuzzing for generated protobuf decoding and longer state-machine
 histories. Its formal checks target the authority granted after decoding, such
 as runtime refusal of serialized credential and status claims. Cryptographic
-authenticity belongs to the upstream verifiers. The QTSP log accepts a
-caller-supplied artifact digest, decision kind, and outcome. Its validation
-checks record shape, lifecycle permission and timestamp skew. Independent
-proof of the underlying trust decision would require a verifier-issued
-receipt and an API that binds it to the logged decision.
+authenticity belongs to the upstream verifiers.
 
 [kani]: https://model-checking.github.io/kani/
 [tlc]: https://docs.tlapl.us/using:tlc:start

@@ -18,7 +18,9 @@ pub struct PresentationExecutionError {
 }
 
 impl PresentationExecutionError {
-    pub(super) const fn new(reason: PresentationExecutionErrorReason) -> Self {
+    /// Report a stable failure from a Wallet flow, transport, or acceptance lookup.
+    #[must_use]
+    pub const fn new(reason: PresentationExecutionErrorReason) -> Self {
         Self { reason }
     }
 }
@@ -39,6 +41,15 @@ pub enum PresentationExecutionErrorReason {
     /// The execution prerequisites could not be confirmed.
     #[error("presentation_execution_refused")]
     ExecutionRefused,
+    /// Transport could not confirm whether the original submission was accepted.
+    #[error("presentation_transport_uncertain")]
+    TransportUncertain,
+    /// The peer authenticated acceptance for a different operation or submission.
+    #[error("presentation_acceptance_binding_mismatch")]
+    AcceptanceBindingMismatch,
+    /// The configured acceptance lookup failed to authenticate or decode the response.
+    #[error("presentation_acceptance_rejected")]
+    AcceptanceRejected,
     /// Completion of the durable audit or reservation could not be confirmed.
     #[error("presentation_audit_rejected")]
     AuditRejected,

@@ -185,6 +185,28 @@ impl FencedDirectPost {
         clock: &dyn TrustedConsentClock,
         transport: impl FnOnce(&str, &[u8]) -> FlowResult<T>,
     ) -> PresentationExecutionResult<DispatchedPresentation<T>> {
+        match self.dispatch_reconcilable(fence, clock, |_, endpoint, body| {
+            transport(endpoint, body).map_err(PresentationExecutionError::from)
+        })? {
+            PresentationDispatch::Accepted(receipt) => Ok(receipt),
+            PresentationDispatch::Uncertain(_, error) => Err(error),
+        }
+    }
+
+    /// Dispatch once with a stable identifier the authenticated peer can look up later.
+    ///
+    /// An uncertain transport result returns the original audit metadata and exact reservation.
+    /// Use it only for lookup and audit completion. The handle cannot send the response again.
+    pub fn dispatch_reconcilable<T>(
+        self,
+        fence: &dyn WalletExecutionFence,
+        clock: &dyn TrustedConsentClock,
+        transport: impl FnOnce(
+            &WalletExecutionAuthorization,
+            &str,
+            &[u8],
+        ) -> PresentationExecutionResult<T>,
+    ) -> PresentationExecutionResult<PresentationDispatch<T>> {
         let scope = self.disclosure.disclosed_scope();
         let mut disclosed_attributes = Vec::new();
         disclosed_attributes
@@ -197,36 +219,184 @@ impl FencedDirectPost {
                 .cloned()
                 .map(|name| DisclosedAttribute { name }),
         );
-        let (output, sent_at) = dispatch_at_generation(
-            fence,
-            &self.authorization,
-            clock,
-            self.disclosure.record().captured_at,
-            self.disclosure.valid_until(),
-            || transport(&self.endpoint, &self.body).map_err(PresentationExecutionError::from),
-        )?;
+        let captured_at = self.disclosure.record().captured_at;
         let entry = TransactionLogEntry {
             id: self.audit_id.clone(),
             purpose: TransactionPurpose::Presentation,
             relying_party_id: Some(self.disclosure.record().relying_party_id.clone()),
             disclosed_attributes,
-            occurred_at: sent_at,
+            occurred_at: captured_at,
             sequence: 0,
             previous_entry_hash: [0; 32],
             entry_hash: [0; 32],
         };
-        Ok(DispatchedPresentation {
-            output,
-            entry,
-            authorization: self.authorization,
-            audited: false,
-        })
+        dispatch_and_record(
+            PendingPresentation {
+                entry,
+                authorization: self.authorization,
+                endpoint: self.endpoint,
+            },
+            fence,
+            clock,
+            captured_at,
+            self.disclosure.valid_until(),
+            |authorization, endpoint| transport(authorization, endpoint, &self.body),
+        )
     }
 
     /// Borrow the exact reservation identity for a trusted reconciliation owner.
     #[must_use]
     pub const fn execution_authorization(&self) -> &WalletExecutionAuthorization {
         &self.authorization
+    }
+}
+
+/// Result after a transport invocation has been attempted under a durable reservation.
+pub enum PresentationDispatch<T> {
+    /// The transport confirmed acceptance and the audit can now be committed.
+    Accepted(DispatchedPresentation<T>),
+    /// Delivery could not be determined. The only follow-up is authenticated lookup.
+    Uncertain(PendingPresentation, PresentationExecutionError),
+}
+
+/// Original dispatch context retained by the host while awaiting reconciliation.
+pub struct PendingPresentation {
+    entry: TransactionLogEntry,
+    authorization: WalletExecutionAuthorization,
+    endpoint: Zeroizing<String>,
+}
+
+// All owned fields have their own drop-time zeroization.
+impl ZeroizeOnDrop for PendingPresentation {}
+
+fn dispatch_and_record<T>(
+    mut pending: PendingPresentation,
+    fence: &dyn WalletExecutionFence,
+    clock: &dyn TrustedConsentClock,
+    captured_at: UnixTimestamp,
+    valid_until: UnixTimestamp,
+    transport: impl FnOnce(&WalletExecutionAuthorization, &str) -> PresentationExecutionResult<T>,
+) -> PresentationExecutionResult<PresentationDispatch<T>> {
+    let (output, sent_at) = dispatch_at_generation(
+        fence,
+        &pending.authorization,
+        clock,
+        captured_at,
+        valid_until,
+        || Ok(transport(&pending.authorization, &pending.endpoint)),
+    )?;
+    pending.entry.occurred_at = sent_at;
+    Ok(match output {
+        Ok(output) => PresentationDispatch::Accepted(DispatchedPresentation {
+            output,
+            entry: pending.entry,
+            authorization: pending.authorization,
+            audited: false,
+        }),
+        Err(error) => PresentationDispatch::Uncertain(pending, error),
+    })
+}
+
+/// Authenticated terminal acceptance returned by the configured peer lookup.
+pub struct ConfirmedPresentation<T: ZeroizeOnDrop> {
+    operation_id: Zeroizing<[u8; 32]>,
+    input_commitment: Zeroizing<[u8; 32]>,
+    output: T,
+}
+
+// The bindings and the host-owned result zeroize independently.
+impl<T: ZeroizeOnDrop> ZeroizeOnDrop for ConfirmedPresentation<T> {}
+
+impl<T: ZeroizeOnDrop> ConfirmedPresentation<T> {
+    /// Return the exact operation, input commitment, and result authenticated by the peer.
+    #[must_use]
+    pub fn new(operation_id: [u8; 32], input_commitment: [u8; 32], output: T) -> Self {
+        Self {
+            operation_id: Zeroizing::new(operation_id),
+            input_commitment: Zeroizing::new(input_commitment),
+            output,
+        }
+    }
+}
+
+/// Read-only status capability for the peer that accepted a presentation.
+pub trait PresentationAcceptanceLookup<T: ZeroizeOnDrop> {
+    /// Authenticate durable terminal acceptance from the peer bound to `endpoint`.
+    ///
+    /// Return `None` when the peer has no definitive acceptance. A transport or authentication
+    /// failure can return a typed error. In either case the reservation stays unresolved.
+    /// An implementation must never derive the returned binding from the lookup arguments
+    /// or repeat the original submission.
+    fn lookup_accepted(
+        &mut self,
+        endpoint: &str,
+        authorization: &WalletExecutionAuthorization,
+    ) -> PresentationExecutionResult<Option<ConfirmedPresentation<T>>>;
+}
+
+impl PendingPresentation {
+    /// Reconcile the original attempt without sending the presentation again.
+    ///
+    /// A missing or mismatched receipt leaves the reservation unresolved. Success is
+    /// released only after the exact original audit and the reservation completion commit.
+    /// Callers can retry an unknown lookup or a lost audit acknowledgement with this handle.
+    pub fn reconcile<T: ZeroizeOnDrop>(
+        &self,
+        lookup: &mut dyn PresentationAcceptanceLookup<T>,
+        fence: &dyn WalletExecutionFence,
+        store: &mut dyn TransactionLogStore,
+    ) -> PresentationExecutionResult<Option<T>> {
+        let Some(receipt) = lookup.lookup_accepted(&self.endpoint, &self.authorization)? else {
+            return Ok(None);
+        };
+        if !acceptance_matches(
+            self.authorization.operation_id(),
+            self.authorization.input_commitment(),
+            &receipt.operation_id,
+            &receipt.input_commitment,
+        ) {
+            return Err(PresentationExecutionError::new(
+                PresentationExecutionErrorReason::AcceptanceBindingMismatch,
+            ));
+        }
+        append_audit(&self.entry, store)?;
+        fence
+            .finish_execution(&self.authorization)
+            .map_err(|_| audit_rejected())?;
+        Ok(Some(receipt.output))
+    }
+}
+
+fn acceptance_matches(
+    operation_id: &[u8; 32],
+    input_commitment: &[u8; 32],
+    accepted_operation: &[u8; 32],
+    accepted_input: &[u8; 32],
+) -> bool {
+    operation_id == accepted_operation && input_commitment == accepted_input
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::acceptance_matches;
+
+    #[kani::proof]
+    #[kani::unwind(34)]
+    fn acceptance_requires_exact_operation_and_input() {
+        let (expected_operation, expected_input): ([u8; 32], [u8; 32]) = kani::any();
+        let (actual_operation, actual_input): ([u8; 32], [u8; 32]) = kani::any();
+        let operation_matches = expected_operation == actual_operation;
+        let input_matches = expected_input == actual_input;
+        let accepted = acceptance_matches(
+            &expected_operation,
+            &expected_input,
+            &actual_operation,
+            &actual_input,
+        );
+        assert_eq!(accepted, operation_matches && input_matches);
+        kani::cover!(accepted);
+        kani::cover!(operation_matches && !input_matches);
+        kani::cover!(!operation_matches && input_matches);
     }
 }
 

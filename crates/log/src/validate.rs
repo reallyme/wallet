@@ -195,6 +195,12 @@ fn append_bytes(transcript: &mut Vec<u8>, value: &[u8]) -> WalletLogResult<()> {
 
 /// Validate a QTSP or qualified-trust decision record before append.
 pub fn validate_qtsp_decision_record(record: &QtspDecisionRecord) -> WalletLogResult<()> {
+    qtsp_artifact_digest(record).map(drop)
+}
+
+pub(crate) fn qtsp_artifact_digest(
+    record: &QtspDecisionRecord,
+) -> WalletLogResult<Zeroizing<[u8; TRANSACTION_LOG_HASH_BYTES]>> {
     if record.input_sha256_b64url.is_empty() {
         return Err(WalletLogError::new(
             WalletLogErrorReason::MissingDecisionDigest,
@@ -218,7 +224,9 @@ pub fn validate_qtsp_decision_record(record: &QtspDecisionRecord) -> WalletLogRe
         ));
     }
 
-    Ok(())
+    let digest = <[u8; TRANSACTION_LOG_HASH_BYTES]>::try_from(decoded.as_slice())
+        .map_err(|_| WalletLogError::new(WalletLogErrorReason::InvalidDecisionDigest))?;
+    Ok(Zeroizing::new(digest))
 }
 
 #[cfg(test)]

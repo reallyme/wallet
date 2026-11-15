@@ -6,10 +6,16 @@
 
 mod append;
 mod error;
+mod qtsp_receipt;
 mod validate;
 
 pub use append::{append_qtsp_decision_record, append_transaction_entry, WalletTransactionLog};
 pub use error::{WalletLogError, WalletLogErrorReason, WalletLogResult};
+pub use qtsp_receipt::{
+    verify_qtsp_decision, QtspDecisionContext, QtspDecisionReceipt, QtspDecisionReceiptClaims,
+    QtspDecisionReceiptError, QtspDecisionReceiptErrorReason, QtspDecisionReceiptResult,
+    QtspDecisionReceiptVerifier, VerifiedQtspDecision, VerifiedQtspDecisionLog,
+};
 pub use validate::{
     chain_transaction_log_entry, validate_qtsp_decision_record, validate_transaction_log_chain,
     validate_transaction_log_chain_to_head, validate_transaction_log_entry,

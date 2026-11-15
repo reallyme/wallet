@@ -63,5 +63,9 @@ reallyme-crypto-p256 = { workspace = true, features = ["native"] }
 reallyme-vp-core = { workspace = true }
 serde_json = { workspace = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["blocking"] }
+tempfile = "3"
+
 [lints]
 workspace = true

@@ -2984,6 +2984,7 @@ dependencies = [
  "reallyme-crypto-sha2-256",
  "reallyme-wallet-storage",
  "reallyme-wallet-types",
+ "secrecy",
  "thiserror",
  "zeroize",
 ]

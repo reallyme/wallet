@@ -51,6 +51,7 @@ jobs:
               reconcile_retry::proofs::retry_commit_requires_fresh_evidence_and_reconciliation
           - package: reallyme-wallet-log
             harnesses: |-
+              qtsp_receipt::proofs::qtsp_receipt_requires_exact_decision_and_evidence_context
               validate::proofs::transaction_log_requires_exact_sequence_and_predecessor
           - package: reallyme-wallet-provider
             harnesses: |-
@@ -66,6 +67,7 @@ jobs:
               execute_operation::inventory_proofs::wire_never_admits_a_raw_credential_or_status_claim
           - package: reallyme-wallet-flows
             harnesses: |-
+              presentation_execution::proofs::acceptance_requires_exact_operation_and_input
               import_issued_credentials::proofs::import_requires_matching_issuer_holder_key_and_receipt_time
               import_issued_credentials::proofs::import_uses_each_expected_holder_key_at_most_once
               validate_credential_request::proofs::issuance_proof_requires_the_attested_wallet_key

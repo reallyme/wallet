@@ -6,7 +6,10 @@
 
 use buffa::MessageField;
 use reallyme_wallet_lifecycle::{WalletLifecycleState, WalletOperation};
-use reallyme_wallet_log::{validate_qtsp_decision_record, validate_transaction_log_entry};
+use reallyme_wallet_log::{
+    validate_qtsp_decision_record, validate_transaction_log_entry, VerifiedQtspDecision,
+    VerifiedQtspDecisionLog,
+};
 use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1 as pb;
 use reallyme_wallet_proto_codec::convert::{
     credential_record_to_proto, flow_snapshot_from_proto, flow_snapshot_to_proto,
@@ -255,7 +258,28 @@ where
         Ok(pb::AppendTransactionLogResponse::default())
     }
 
-    /// Handle the `AppendQtspDecision` operation variant.
+    /// Append a receipt-backed QTSP decision in the bound Wallet Unit's audit store.
+    ///
+    /// The host supplies the protected log for the same authority. A receipt from another
+    /// Wallet Unit, an unauthorized lifecycle, or a date beyond trusted time cannot append.
+    pub fn append_verified_qtsp_decision(
+        &mut self,
+        decision: VerifiedQtspDecision,
+        log: &mut dyn VerifiedQtspDecisionLog,
+    ) -> RuntimeResult<()> {
+        if self.backend.bound_wallet_instance_id().as_ref()
+            != Some(&decision.claims().context.wallet)
+        {
+            return Err(RuntimeError::new(RuntimeErrorReason::LifecyclePolicyDenied));
+        }
+        require_record_time(decision.record().decided_at, self.backend.trusted_now()?)?;
+        self.backend
+            .authorize_wallet_operation(WalletOperation::SignWithWalletKey)?;
+        log.append_verified_qtsp_decision(decision)
+            .map_err(|_| RuntimeError::new(RuntimeErrorReason::LogStoreRejected))
+    }
+
+    /// Handle the legacy `AppendQtspDecision` caller-asserted audit record.
     pub(crate) fn append_qtsp_decision(
         &mut self,
         request: pb::AppendQtspDecisionRequest,

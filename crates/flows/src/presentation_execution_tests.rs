@@ -317,3 +317,7 @@ fn fence(value: u8) -> PresentationExecutionResult<Fence> {
 fn time(seconds: i64) -> PresentationExecutionResult<UnixTimestamp> {
     UnixTimestamp::from_seconds(seconds).map_err(|_| refused())
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "presentation_reconciliation_http_tests.rs"]
+mod http_reconciliation;

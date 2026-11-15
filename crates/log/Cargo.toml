@@ -23,6 +23,7 @@ reallyme-wallet-storage = { path = "../storage", version = "0.1.2", default-feat
 crypto_sha2_256 = { workspace = true }
 reallyme-codec = { workspace = true }
 reallyme-wallet-types = { path = "../types", version = "0.1.2", default-features = false }
+secrecy = { workspace = true }
 thiserror = { workspace = true }
 zeroize = { workspace = true }
 

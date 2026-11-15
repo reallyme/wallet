@@ -775,6 +775,8 @@ enum TestError {
     WalletTypes(#[from] wallet::WalletTypesError),
     #[error("wallet_log")]
     WalletLog(#[from] reallyme_wallet_log::WalletLogError),
+    #[error("qtsp_receipt")]
+    QtspReceipt(#[from] reallyme_wallet_log::QtspDecisionReceiptError),
     #[error("lifecycle")]
     Lifecycle(#[from] lifecycle::LifecycleError),
     #[error("operation_codec")]
