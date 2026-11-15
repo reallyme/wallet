@@ -10,7 +10,7 @@ use reallyme_wallet_types::NonEmptyIdentifier;
 
 use crate::build_openid4vci_pre_authorized_token_request;
 use crate::issue::OpenId4VciIssuanceSession;
-use crate::record_openid4vci_token_exchanged;
+use crate::record_issuance_token_exchange::record_openid4vci_token_exchanged;
 use crate::{FlowError, FlowErrorReason, FlowResult};
 
 /// Opaque handle for an access token owned by the injected issuer transport.

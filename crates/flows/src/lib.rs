@@ -18,7 +18,7 @@ mod issue;
 mod poll_deferred_credential;
 mod prepare_credential_request;
 mod prepare_presentation_consent;
-mod presentation_execution;
+pub mod presentation_execution;
 mod reassemble_contact;
 mod record_issuance_credential_request;
 mod record_issuance_token_exchange;
@@ -85,13 +85,8 @@ pub use prepare_credential_request::{
     PreparedOpenId4VciCredentialRequest,
 };
 pub use prepare_presentation_consent::prepare_presentation_consent_from_satisfaction_plan;
-pub use presentation_execution::{
-    begin_fenced_presentation, capture_fenced_presentation_consent, prepare_fenced_direct_post,
-    DispatchedPresentation, FencedDirectPost,
-};
 pub use reassemble_contact::reassemble_contact_frames;
 pub use record_issuance_credential_request::record_openid4vci_credential_request;
-pub(crate) use record_issuance_token_exchange::record_openid4vci_token_exchanged;
 pub use restore_issuance::{
     restore_openid4vci_issuance_session, restore_openid4vci_issuance_session_with_nonce_binding,
     restore_openid4vci_issuance_session_with_verified_metadata_profile,

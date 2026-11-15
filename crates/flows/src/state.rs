@@ -101,7 +101,7 @@ impl PresentationState {
     pub fn record_consent(self, consent: CapturedConsent) -> crate::FlowResult<Self> {
         if self.1.is_some() {
             return Err(crate::FlowError::new(
-                crate::FlowErrorReason::PresentationExecutionRefused,
+                crate::FlowErrorReason::InvalidTransition,
             ));
         }
         self.record_captured_consent(consent)

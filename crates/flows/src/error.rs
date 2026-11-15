@@ -91,12 +91,6 @@ pub enum FlowErrorReason {
     /// The captured consent expired before the response was authorized.
     #[error("presentation_consent_expired")]
     PresentationConsentExpired,
-    /// The authority refused generation-bound execution or could not confirm it.
-    #[error("presentation_execution_refused")]
-    PresentationExecutionRefused,
-    /// A completed response could not be recorded against the durable log head.
-    #[error("presentation_audit_rejected")]
-    PresentationAuditRejected,
     /// The live request is not the request the user consented to.
     #[error("presentation_request_mismatch")]
     PresentationRequestMismatch,

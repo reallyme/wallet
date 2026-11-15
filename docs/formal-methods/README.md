@@ -221,7 +221,8 @@ A crash or uncertain transport response keeps the reservation unresolved.
 The trusted effect owner reconciles the exact operation before releasing it
 and keeps the completed replay marker. A definitive failure before dispatch
 can release the reservation immediately. These properties apply to the
-authority-managed keystore and direct-post paths. The host routes execution
+authority-managed keystore and direct-post paths. The flow crate exposes
+the direct-post API under `reallyme_wallet_flows::presentation_execution`. The host routes execution
 to this authority and keeps raw custody and unrestricted dispatch outside the
 reach of stale replicas.
 

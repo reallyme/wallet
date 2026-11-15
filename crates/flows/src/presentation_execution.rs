@@ -22,10 +22,19 @@ use reallyme_wallet_types::{
 };
 use zeroize::{ZeroizeOnDrop, Zeroizing};
 
-use crate::{advance::authorize_response_at_scope, state::PresentationStep};
+use crate::{
+    advance::authorize_response_at_scope, state::PresentationStep, FlowErrorReason, FlowResult,
+    PresentationState,
+};
+
+#[path = "presentation_execution_error.rs"]
+mod error;
+
+pub use error::{
+    PresentationExecutionError, PresentationExecutionErrorReason, PresentationExecutionResult,
+};
 
 const PRESENTATION_AUDIT_DOMAIN: &[u8] = b"reallyme.wallet/presentation-audit/v1";
-use crate::{FlowError, FlowErrorReason, FlowResult, PresentationState};
 
 #[derive(PartialEq, Eq, ZeroizeOnDrop)]
 pub(crate) struct PresentationGeneration {
@@ -37,7 +46,7 @@ pub(crate) struct PresentationGeneration {
 pub fn begin_fenced_presentation(
     wallet: NonEmptyIdentifier,
     fence: &dyn WalletExecutionFence,
-) -> FlowResult<PresentationState> {
+) -> PresentationExecutionResult<PresentationState> {
     let generation = fence
         .execution_generation(&wallet, WalletExecutionKind::Presentation)
         .map_err(|_| refused())?;
@@ -59,7 +68,7 @@ pub fn capture_fenced_presentation_consent(
     decision: ConsentCapture,
     clock: &dyn TrustedConsentClock,
     store: &mut dyn ConsentCaptureStore,
-) -> FlowResult<PresentationState> {
+) -> PresentationExecutionResult<PresentationState> {
     let generation = state.1.as_ref().ok_or_else(refused)?;
     if !matches!(state.0, PresentationStep::Matched) {
         return Err(refused());
@@ -72,7 +81,9 @@ pub fn capture_fenced_presentation_consent(
     }
     let captured =
         capture_prepared_consent(prepared, decision, clock, store).map_err(|_| refused())?;
-    state.record_captured_consent(captured)
+    state
+        .record_captured_consent(captured)
+        .map_err(PresentationExecutionError::from)
 }
 
 /// A one-use direct-post response with its exact recipient, body, and prior approval.
@@ -96,7 +107,7 @@ pub fn prepare_fenced_direct_post(
     clock: &dyn TrustedConsentClock,
     operation_id: [u8; 32],
     encode: impl FnOnce(&AuthorizedDisclosure) -> FlowResult<Zeroizing<Vec<u8>>>,
-) -> FlowResult<FencedDirectPost> {
+) -> PresentationExecutionResult<FencedDirectPost> {
     if !matches!(
         request.request().response_mode,
         Some(ResponseMode::DirectPost | ResponseMode::DirectPostJwt)
@@ -173,7 +184,7 @@ impl FencedDirectPost {
         fence: &dyn WalletExecutionFence,
         clock: &dyn TrustedConsentClock,
         transport: impl FnOnce(&str, &[u8]) -> FlowResult<T>,
-    ) -> FlowResult<DispatchedPresentation<T>> {
+    ) -> PresentationExecutionResult<DispatchedPresentation<T>> {
         let scope = self.disclosure.disclosed_scope();
         let mut disclosed_attributes = Vec::new();
         disclosed_attributes
@@ -192,7 +203,7 @@ impl FencedDirectPost {
             clock,
             self.disclosure.record().captured_at,
             self.disclosure.valid_until(),
-            || transport(&self.endpoint, &self.body),
+            || transport(&self.endpoint, &self.body).map_err(PresentationExecutionError::from),
         )?;
         let entry = TransactionLogEntry {
             id: self.audit_id.clone(),
@@ -225,8 +236,8 @@ fn dispatch_at_generation<T>(
     clock: &dyn TrustedConsentClock,
     captured_at: UnixTimestamp,
     valid_until: UnixTimestamp,
-    dispatch: impl FnOnce() -> FlowResult<T>,
-) -> FlowResult<(T, UnixTimestamp)> {
+    dispatch: impl FnOnce() -> PresentationExecutionResult<T>,
+) -> PresentationExecutionResult<(T, UnixTimestamp)> {
     let checked_at = clock.now();
     if checked_at < captured_at || checked_at >= valid_until {
         return Err(expired());
@@ -256,7 +267,7 @@ pub struct DispatchedPresentation<T> {
 
 impl<T> DispatchedPresentation<T> {
     /// Return the terminal result after the matching audit record is durable.
-    pub fn output(&self) -> FlowResult<&T> {
+    pub fn output(&self) -> PresentationExecutionResult<&T> {
         if !self.audited {
             return Err(audit_rejected());
         }
@@ -271,7 +282,7 @@ impl<T> DispatchedPresentation<T> {
         &mut self,
         fence: &dyn WalletExecutionFence,
         store: &mut dyn TransactionLogStore,
-    ) -> FlowResult<()> {
+    ) -> PresentationExecutionResult<()> {
         append_audit(&self.entry, store)?;
         fence
             .finish_execution(&self.authorization)
@@ -284,7 +295,7 @@ impl<T> DispatchedPresentation<T> {
 fn append_audit(
     entry: &TransactionLogEntry,
     store: &mut dyn TransactionLogStore,
-) -> FlowResult<()> {
+) -> PresentationExecutionResult<()> {
     match store.get_transaction_log_entry(&entry.id) {
         Ok(existing) => return require_same_audit(entry, &existing),
         Err(error) if error.reason == StorageErrorReason::RecordNotFound => {}
@@ -306,7 +317,7 @@ fn append_audit(
 fn require_same_audit(
     expected: &TransactionLogEntry,
     actual: &TransactionLogEntry,
-) -> FlowResult<()> {
+) -> PresentationExecutionResult<()> {
     if expected.id != actual.id
         || expected.purpose != actual.purpose
         || expected.relying_party_id != actual.relying_party_id
@@ -318,16 +329,18 @@ fn require_same_audit(
     reallyme_wallet_log::validate_transaction_log_entry(actual).map_err(|_| audit_rejected())
 }
 
-const fn audit_rejected() -> FlowError {
-    FlowError::new(FlowErrorReason::PresentationAuditRejected)
+const fn audit_rejected() -> PresentationExecutionError {
+    PresentationExecutionError::new(PresentationExecutionErrorReason::AuditRejected)
 }
 
-const fn expired() -> FlowError {
-    FlowError::new(FlowErrorReason::PresentationConsentExpired)
+const fn expired() -> PresentationExecutionError {
+    PresentationExecutionError::new(PresentationExecutionErrorReason::Flow(
+        FlowErrorReason::PresentationConsentExpired,
+    ))
 }
 
-const fn refused() -> FlowError {
-    FlowError::new(FlowErrorReason::PresentationExecutionRefused)
+const fn refused() -> PresentationExecutionError {
+    PresentationExecutionError::new(PresentationExecutionErrorReason::ExecutionRefused)
 }
 
 #[cfg(test)]

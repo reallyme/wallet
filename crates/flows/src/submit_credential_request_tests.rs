@@ -16,15 +16,15 @@ use serde_json::json;
 mod recorded_dispatch_tests;
 
 use crate::exchange_pre_authorized_token::test_support::token_handle_for_session;
+use crate::record_issuance_token_exchange::record_openid4vci_token_exchanged;
 use crate::test_support::{prepared_credential_request, start_authorization_code_issuance};
 use crate::{
     bind_openid4vci_wallet_unit_attestation, record_openid4vci_authorized,
     record_openid4vci_consent, record_openid4vci_credential_request,
-    record_openid4vci_token_exchanged, submit_openid4vci_credential_request,
-    submit_recorded_openid4vci_credential_request, CredentialProofBinding,
-    CredentialRequestProofBinding, CredentialRequestProofVerifier, FlowError, FlowErrorReason,
-    FlowResult, IssuanceState, OpenId4VciAccessTokenHandle, OpenId4VciCredentialRequester,
-    OpenId4VciIssuanceSession, PreparedOpenId4VciCredentialRequest,
+    submit_openid4vci_credential_request, submit_recorded_openid4vci_credential_request,
+    CredentialProofBinding, CredentialRequestProofBinding, CredentialRequestProofVerifier,
+    FlowError, FlowErrorReason, FlowResult, IssuanceState, OpenId4VciAccessTokenHandle,
+    OpenId4VciCredentialRequester, OpenId4VciIssuanceSession, PreparedOpenId4VciCredentialRequest,
 };
 
 struct AcceptProofVerifier;

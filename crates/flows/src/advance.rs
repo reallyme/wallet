@@ -48,9 +48,7 @@ pub fn authorize_presentation_response(
     clock: &dyn TrustedConsentClock,
 ) -> FlowResult<PresentationState> {
     if state.1.is_some() {
-        return Err(FlowError::new(
-            FlowErrorReason::PresentationExecutionRefused,
-        ));
+        return Err(FlowError::new(FlowErrorReason::InvalidTransition));
     }
     authorize_response_at_scope(state, request, disclosed_scope, clock)
 }

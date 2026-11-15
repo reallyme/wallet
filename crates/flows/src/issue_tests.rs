@@ -29,6 +29,7 @@ use secrecy::SecretString;
 use serde_json::json;
 use std::{cell::RefCell, collections::VecDeque, sync::Mutex};
 
+use crate::record_issuance_token_exchange::record_openid4vci_token_exchanged;
 use crate::test_support::{
     issuer_metadata, prepared_credential_request, start_authorization_code_issuance,
     start_pre_authorized_code_issuance,
@@ -43,8 +44,7 @@ use crate::{
     record_openid4vci_consent,
     record_openid4vci_credential_request as record_verified_credential_request,
     record_openid4vci_credential_response, record_openid4vci_deferred_credential_response,
-    record_openid4vci_token_exchanged, start_openid4vci_issuance_from_offer_uri,
-    start_openid4vci_issuance_with_reuse_capabilities,
+    start_openid4vci_issuance_from_offer_uri, start_openid4vci_issuance_with_reuse_capabilities,
     start_openid4vci_issuance_with_verified_metadata_profile, CredentialProofBinding,
     CredentialRequestProofBinding, CredentialRequestProofVerifier, FlowErrorReason, FlowResult,
     IssuanceState, IssuedCredentialVerifier, OpenId4VciIssuanceSession,

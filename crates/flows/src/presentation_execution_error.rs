@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+use thiserror::Error;
+
+use crate::{FlowError, FlowErrorReason};
+
+/// Result of an authority-bound presentation operation.
+pub type PresentationExecutionResult<T> = Result<T, PresentationExecutionError>;
+
+/// Failure to prepare, dispatch, or complete the audit for a fenced presentation.
+#[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
+#[error("fenced presentation failed: {reason}")]
+pub struct PresentationExecutionError {
+    /// Stable failure reason.
+    pub reason: PresentationExecutionErrorReason,
+}
+
+impl PresentationExecutionError {
+    pub(super) const fn new(reason: PresentationExecutionErrorReason) -> Self {
+        Self { reason }
+    }
+}
+
+impl From<FlowError> for PresentationExecutionError {
+    fn from(error: FlowError) -> Self {
+        Self::new(PresentationExecutionErrorReason::Flow(error.reason))
+    }
+}
+
+/// Distinguish flow validation, execution refusal, and audit failure for retry decisions.
+#[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PresentationExecutionErrorReason {
+    /// The underlying consent or protocol flow returned a typed failure.
+    #[error("{0}")]
+    Flow(FlowErrorReason),
+    /// The execution prerequisites could not be confirmed.
+    #[error("presentation_execution_refused")]
+    ExecutionRefused,
+    /// Completion of the durable audit or reservation could not be confirmed.
+    #[error("presentation_audit_rejected")]
+    AuditRejected,
+}

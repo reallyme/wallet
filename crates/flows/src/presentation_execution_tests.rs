@@ -8,12 +8,14 @@ use reallyme_wallet_lifecycle::{WalletExecutionError, WalletExecutionErrorReason
 use reallyme_wallet_storage::{StorageError, StorageResult};
 
 use super::{
-    audit_rejected, dispatch_at_generation, expired, refused, DispatchedPresentation, FlowResult,
-    NonEmptyIdentifier, StorageErrorReason, TransactionLogEntry, TransactionLogEntryId,
-    TransactionLogStore, TransactionPurpose, TrustedConsentClock, UnixTimestamp,
-    WalletExecutionAuthorization, WalletExecutionFence, WalletExecutionGeneration,
-    WalletExecutionKind,
+    audit_rejected, dispatch_at_generation, refused, DispatchedPresentation, NonEmptyIdentifier,
+    PresentationExecutionError, PresentationExecutionErrorReason, PresentationExecutionResult,
+    StorageErrorReason, TransactionLogEntry, TransactionLogEntryId, TransactionLogStore,
+    TransactionPurpose, TrustedConsentClock, UnixTimestamp, WalletExecutionAuthorization,
+    WalletExecutionFence, WalletExecutionGeneration, WalletExecutionKind,
 };
+
+use crate::{FlowError, FlowErrorReason};
 
 struct Fence {
     generation: WalletExecutionGeneration,
@@ -61,7 +63,7 @@ impl TrustedConsentClock for Clock {
 }
 
 #[test]
-fn stale_or_repeated_presentation_cannot_reach_transport() -> FlowResult<()> {
+fn stale_or_repeated_presentation_cannot_reach_transport() -> PresentationExecutionResult<()> {
     let fence = fence(2)?;
     let clock = Clock(Cell::new(time(3)?));
     let called = Cell::new(0_u8);
@@ -83,7 +85,9 @@ fn stale_or_repeated_presentation_cannot_reach_transport() -> FlowResult<()> {
             time(10)?,
             dispatch
         ),
-        Err(refused())
+        Err(PresentationExecutionError {
+            reason: PresentationExecutionErrorReason::ExecutionRefused,
+        })
     );
     assert_eq!(called.get(), 0);
     dispatch_at_generation(
@@ -111,7 +115,7 @@ fn stale_or_repeated_presentation_cannot_reach_transport() -> FlowResult<()> {
 }
 
 #[test]
-fn ambiguous_dispatch_keeps_authorization_unresolved() -> FlowResult<()> {
+fn ambiguous_dispatch_keeps_authorization_unresolved() -> PresentationExecutionResult<()> {
     let fence = fence(1)?;
     let clock = Clock(Cell::new(time(3)?));
     let authorization = authorization(1)?;
@@ -122,9 +126,11 @@ fn ambiguous_dispatch_keeps_authorization_unresolved() -> FlowResult<()> {
             &clock,
             time(1)?,
             time(10)?,
-            || -> FlowResult<()> { Err(refused()) }
+            || Err::<(), _>(FlowError::new(FlowErrorReason::InvalidTransition).into())
         ),
-        Err(refused())
+        Err(PresentationExecutionError {
+            reason: PresentationExecutionErrorReason::Flow(FlowErrorReason::InvalidTransition),
+        })
     );
     assert!(fence.reserved.get());
     assert!(!fence.completed.get());
@@ -133,14 +139,19 @@ fn ambiguous_dispatch_keeps_authorization_unresolved() -> FlowResult<()> {
         dispatch_at_generation(&fence, &authorization, &clock, time(1)?, time(10)?, || Ok(
             ()
         )),
-        Err(expired())
+        Err(PresentationExecutionError {
+            reason: PresentationExecutionErrorReason::Flow(
+                FlowErrorReason::PresentationConsentExpired,
+            ),
+        })
     );
     assert!(!fence.completed.get());
     Ok(())
 }
 
 #[test]
-fn expiration_or_clock_rollback_after_reservation_skips_transport() -> FlowResult<()> {
+fn expiration_or_clock_rollback_after_reservation_skips_transport(
+) -> PresentationExecutionResult<()> {
     struct ClockDuringReservation<'a> {
         fence: &'a Fence,
         before: UnixTimestamp,
@@ -177,7 +188,11 @@ fn expiration_or_clock_rollback_after_reservation_skips_transport() -> FlowResul
                     Ok(())
                 }
             ),
-            Err(expired())
+            Err(PresentationExecutionError {
+                reason: PresentationExecutionErrorReason::Flow(
+                    FlowErrorReason::PresentationConsentExpired,
+                ),
+            })
         );
         assert!(fence.reserved.get());
         assert!(fence.completed.get());
@@ -187,7 +202,7 @@ fn expiration_or_clock_rollback_after_reservation_skips_transport() -> FlowResul
 }
 
 #[test]
-fn audit_append_replays_only_the_exact_completed_record() -> FlowResult<()> {
+fn audit_append_replays_only_the_exact_completed_record() -> PresentationExecutionResult<()> {
     let fence = fence(1)?;
     let authorization = authorization(1)?;
     fence
@@ -215,7 +230,12 @@ fn audit_append_replays_only_the_exact_completed_record() -> FlowResult<()> {
         lose_response: true,
         reject: true,
     };
-    assert_eq!(receipt.output(), Err(audit_rejected()));
+    assert_eq!(
+        receipt.output(),
+        Err(PresentationExecutionError {
+            reason: PresentationExecutionErrorReason::AuditRejected,
+        })
+    );
     assert_eq!(
         receipt.complete_audit(&fence, &mut log),
         Err(audit_rejected())
@@ -275,7 +295,7 @@ impl TransactionLogStore for Log {
     }
 }
 
-fn authorization(value: u8) -> FlowResult<WalletExecutionAuthorization> {
+fn authorization(value: u8) -> PresentationExecutionResult<WalletExecutionAuthorization> {
     WalletExecutionAuthorization::new(
         NonEmptyIdentifier::try_from("wallet").map_err(|_| refused())?,
         WalletExecutionGeneration::new([value; 32]).map_err(|_| refused())?,
@@ -286,7 +306,7 @@ fn authorization(value: u8) -> FlowResult<WalletExecutionAuthorization> {
     .map_err(|_| refused())
 }
 
-fn fence(value: u8) -> FlowResult<Fence> {
+fn fence(value: u8) -> PresentationExecutionResult<Fence> {
     Ok(Fence {
         generation: WalletExecutionGeneration::new([value; 32]).map_err(|_| refused())?,
         reserved: Cell::new(false),
@@ -294,6 +314,6 @@ fn fence(value: u8) -> FlowResult<Fence> {
     })
 }
 
-fn time(seconds: i64) -> FlowResult<UnixTimestamp> {
+fn time(seconds: i64) -> PresentationExecutionResult<UnixTimestamp> {
     UnixTimestamp::from_seconds(seconds).map_err(|_| refused())
 }
