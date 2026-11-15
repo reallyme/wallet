@@ -176,8 +176,8 @@ revision.
 
 Operation admission must read current state from the same authoritative
 store. The proof takes provider authentication and freshness of the
-cutover evidence as inputs. An offline copy or a capability issued before
-cutover requires separate fencing at the operation's execution boundary.
+cutover evidence as inputs. The execution fence below applies this same authority at the signing and
+presentation boundaries.
 
 ```sh
 (
@@ -195,12 +195,74 @@ Wallet branch available at its sibling dependency path.
 cargo test --locked -p reallyme-wallet-store --test migration_cutover_tests
 ```
 
-## Further proof obligations
+## Execution fencing across migration
 
-1. Fence stale replicas and in-flight signing or presentation capabilities
-   across a migration cutover.
-2. Check audit-chain linkage and authorization-to-audit ordering. Detecting
-   truncation requires a trusted checkpoint outside the chain.
+A migrating Wallet Unit uses the same online authority for lifecycle cutover
+and irreversible effects. Signing approval binds the exact enrolled handle,
+key creation time, and prehash. The direct-post presentation flow captures
+its generation before consent and binds final authorization to the verified
+request, endpoint, and exact encoded body. The durable generation is the
+canonical identifier of the authenticated Wallet lifecycle head.
+
+The Wallet Store checks that head again inside the SQLite reservation
+transaction. It records the operation identity and input commitment before
+the custody or dispatch boundary can run. A retired source, superseded
+generation, or repeated operation fails the reservation. An unresolved
+operation blocks replacement of its authorization head and checkpoint
+activation. Thus a cutover racing a reservation either commits first and
+invalidates the approval, or waits for the reserved effect to become terminal.
+
+A crash or uncertain transport response keeps the reservation unresolved.
+The trusted effect owner reconciles the exact operation before releasing it
+and keeps the completed replay marker. A definitive failure before dispatch
+can release the reservation immediately. These properties apply to the
+authority-managed keystore and direct-post paths. The host routes execution
+to this authority and keeps raw custody and unrestricted dispatch outside the
+reach of stale replicas.
+
+[ExecutionFence.tla](ExecutionFence.tla) checks current generation at
+execution, single-use reservations, durable authorization before the effect,
+and successful outcome ordering. The negative controls remove generation
+checking, retirement blocking, replay protection, durable authorization, or
+one of the outcome checks. SQLite tests exercise restart with an unresolved
+reservation and separate stale and current stores. Rust tests verify that
+the stale approval reaches neither signing nor dispatch.
+
+## Audit ordering and chain linkage
+
+The fenced direct-post flow derives its audit record from the exact approved
+disclosure after the transport confirms acceptance. It keeps the execution
+reservation until the audit record commits and releases the success result
+only then. An exact audit retry can recover a lost append response. A store
+failure keeps the result withheld. After a process exit or ambiguous delivery,
+the trusted reconciliation owner determines the exact terminal outcome before
+finishing the reservation.
+
+The same Rust predecessor check serves chain verification and SQLite
+append. Its Kani harness checks every sequence and predecessor hash,
+including genesis and overflow. The [audit chain model](AuditChain.tla)
+uses symbolic collision-resistant hashes and checks that only the complete
+chain ending at the independently trusted head is accepted. Removing
+record linkage or the external head yields a counterexample. The provider
+test reopens an older database with an internally valid prefix and detects
+it using the separately retained later head. The host retains the trusted
+head outside the store whose history it verifies.
+
+```sh
+(
+  cd docs/formal-methods
+  java -jar "${TLC_JAR:?set the full path to tla2tools.jar}" -workers 2 \
+    -metadir ../../target/tlc-execution ExecutionFence.tla
+  java -jar "${TLC_JAR:?set the full path to tla2tools.jar}" -workers 2 \
+    -metadir ../../target/tlc-audit AuditChain.tla
+)
+cargo kani --lib -p reallyme-wallet-log --exact \
+  --harness validate::proofs::transaction_log_requires_exact_sequence_and_predecessor
+```
+
+The Wallet formal-methods workflow checks these models and their expected
+counterexamples. The VaultWallet workspace runs `migration_cutover_tests`
+and `anchored_audit_chain_tests` against its SQLite adapter.
 
 [kani]: https://model-checking.github.io/kani/
 [tlc]: https://docs.tlapl.us/using:tlc:start

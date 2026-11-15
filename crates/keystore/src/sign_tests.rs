@@ -2,12 +2,14 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use reallyme_wallet_lifecycle::{
     ensure_wallet_operation_allowed, restore_wallet_lifecycle, LifecycleError,
-    WalletLifecycleEvent, WalletLifecycleEvidenceKind, WalletLifecycleEvidenceRecord,
-    WalletLifecycleRecord, WalletLifecycleState, WalletOperation,
+    WalletExecutionAuthorization, WalletExecutionError, WalletExecutionErrorReason,
+    WalletExecutionFence, WalletExecutionGeneration, WalletExecutionKind, WalletLifecycleEvent,
+    WalletLifecycleEvidenceKind, WalletLifecycleEvidenceRecord, WalletLifecycleRecord,
+    WalletLifecycleState, WalletOperation,
 };
 use reallyme_wallet_types::{KeyHandleId, NonEmptyIdentifier, UnixTimestamp, WalletTypesError};
 use zeroize::Zeroizing;
@@ -16,8 +18,9 @@ use super::{
     sign_wallet_p256_presentation_digest, SigningInputKind, SigningPurpose, SigningRequest,
 };
 use crate::{
-    KeyAttestationEvidence, KeyHandle, KeystoreError, KeystoreErrorReason, KeystoreResult,
-    Signature, SigningAlgorithm, WalletKeystore,
+    authorize_fenced_p256_signing, FencedWalletKeystore, KeyAttestationEvidence, KeyHandle,
+    KeystoreError, KeystoreErrorReason, KeystoreResult, Signature, SigningAlgorithm,
+    WalletKeystore,
 };
 
 const MAX_SIGNING_PAYLOAD_BYTES: usize = 262_144;
@@ -42,6 +45,7 @@ fn sign_wallet_payload(
     backend.sign(
         key_handle,
         SigningRequest {
+            wallet_instance_id: lifecycle.wallet_instance_id().clone(),
             purpose,
             input_kind: SigningInputKind::Message,
             message,
@@ -83,8 +87,15 @@ impl WalletKeystore for DigestBackend {
 
 #[derive(Debug)]
 enum TestError {
+    Keystore,
     Lifecycle,
     Types,
+}
+
+impl From<KeystoreError> for TestError {
+    fn from(_error: KeystoreError) -> Self {
+        Self::Keystore
+    }
 }
 
 impl From<LifecycleError> for TestError {
@@ -270,4 +281,93 @@ fn presentation_digest_rejects_wrong_lifecycle_algorithm_and_signature() -> Resu
         Err(error) if error.reason == KeystoreErrorReason::OperationRefused
     ));
     Ok(())
+}
+
+#[test]
+fn fenced_signing_refuses_stale_approval_and_substituted_digest() -> Result<(), TestError> {
+    let lifecycle = active_lifecycle()?;
+    let handle = key_handle()?;
+    let fence = TestExecutionFence {
+        generation: Cell::new(0x31),
+        reserved: Cell::new(false),
+    };
+    let old = authorize_fenced_p256_signing(
+        &fence,
+        lifecycle.wallet_instance_id(),
+        [0x41; 32],
+        &handle,
+        &[0x51; 32],
+    )?;
+    let backend = DigestBackend {
+        request: RefCell::new(None),
+        signature: vec![0x61; 64],
+    };
+    fence.generation.set(0x32);
+    let wrapped = FencedWalletKeystore::new(&backend, &fence, &old);
+    assert!(
+        sign_wallet_p256_presentation_digest(&wrapped, &lifecycle, &handle, [0x51; 32]).is_err()
+    );
+    assert!(backend.request.borrow().is_none());
+    let current = authorize_fenced_p256_signing(
+        &fence,
+        lifecycle.wallet_instance_id(),
+        [0x42; 32],
+        &handle,
+        &[0x51; 32],
+    )?;
+    let wrapped = FencedWalletKeystore::new(&backend, &fence, &current);
+    assert!(
+        sign_wallet_p256_presentation_digest(&wrapped, &lifecycle, &handle, [0x52; 32]).is_err()
+    );
+    assert!(backend.request.borrow().is_none());
+    assert_eq!(
+        sign_wallet_p256_presentation_digest(&wrapped, &lifecycle, &handle, [0x51; 32])?,
+        [0x61; 64]
+    );
+    backend.request.replace(None);
+    assert!(
+        sign_wallet_p256_presentation_digest(&wrapped, &lifecycle, &handle, [0x51; 32]).is_err()
+    );
+    assert!(backend.request.borrow().is_none());
+    Ok(())
+}
+
+struct TestExecutionFence {
+    generation: Cell<u8>,
+    reserved: Cell<bool>,
+}
+
+impl WalletExecutionFence for TestExecutionFence {
+    fn execution_generation(
+        &self,
+        _: &NonEmptyIdentifier,
+        _: WalletExecutionKind,
+    ) -> Result<WalletExecutionGeneration, WalletExecutionError> {
+        WalletExecutionGeneration::new([self.generation.get(); 32])
+    }
+
+    fn reserve_execution(
+        &self,
+        request: &WalletExecutionAuthorization,
+    ) -> Result<(), WalletExecutionError> {
+        if request.generation() != WalletExecutionGeneration::new([self.generation.get(); 32])? {
+            return Err(WalletExecutionError::new(
+                WalletExecutionErrorReason::StaleAuthority,
+            ));
+        }
+        if self.reserved.replace(true) {
+            return Err(WalletExecutionError::new(
+                WalletExecutionErrorReason::Replay,
+            ));
+        }
+        Ok(())
+    }
+
+    fn finish_execution(
+        &self,
+        _: &WalletExecutionAuthorization,
+    ) -> Result<(), WalletExecutionError> {
+        assert!(self.reserved.get());
+        Ok(())
+    }
 }

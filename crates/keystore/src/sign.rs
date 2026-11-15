@@ -47,6 +47,7 @@ pub enum SigningPurpose {
 /// Protocol signing input passed to a platform signing backend.
 #[derive(PartialEq, Eq, ZeroizeOnDrop)]
 pub struct SigningRequest {
+    wallet_instance_id: NonEmptyIdentifier,
     purpose: SigningPurpose,
     input_kind: SigningInputKind,
     message: Zeroizing<Vec<u8>>,
@@ -60,6 +61,12 @@ pub(super) struct AttestedSigningKey {
 }
 
 impl SigningRequest {
+    /// Wallet Unit whose key-use authority is required at execution.
+    #[must_use]
+    pub const fn wallet_instance_id(&self) -> &NonEmptyIdentifier {
+        &self.wallet_instance_id
+    }
+
     /// Return the typed purpose selected by wallet-core.
     #[must_use]
     pub const fn purpose(&self) -> SigningPurpose {
@@ -99,7 +106,8 @@ pub trait WalletKeystore {
     /// Sign the exact protocol-defined message after checking its typed purpose.
     ///
     /// The provider must enforce key ownership, permitted purpose, algorithm,
-    /// and current Wallet Unit lifecycle using its own trusted state.
+    /// and current Wallet Unit lifecycle using its own trusted state. Hosts
+    /// that support cross-unit migration execute through `FencedWalletKeystore`.
     /// For an attested request, resolve the handle within the supplied Wallet
     /// Unit and check the resolved key against the expected thumbprint before
     /// using it.
@@ -138,7 +146,13 @@ pub fn sign_wallet_p256_presentation_digest(
             KeystoreErrorReason::UnsupportedAlgorithm,
         ));
     }
-    sign_p256_presentation(backend, key_handle, &digest, None)
+    sign_p256_presentation(
+        backend,
+        lifecycle.wallet_instance_id(),
+        key_handle,
+        &digest,
+        None,
+    )
 }
 
 pub(super) fn authorize_wallet_signing(lifecycle: &WalletLifecycleRecord) -> KeystoreResult<()> {
@@ -148,11 +162,13 @@ pub(super) fn authorize_wallet_signing(lifecycle: &WalletLifecycleRecord) -> Key
 
 pub(super) fn sign_p256_presentation(
     backend: &(impl WalletKeystore + ?Sized),
+    wallet_instance_id: &NonEmptyIdentifier,
     key_handle: &KeyHandle,
     digest: &[u8; P256_DIGEST_BYTES],
     attested_key: Option<AttestedSigningKey>,
 ) -> KeystoreResult<[u8; P256_RAW_SIGNATURE_BYTES]> {
     let request = SigningRequest {
+        wallet_instance_id: wallet_instance_id.clone(),
         purpose: SigningPurpose::OpenId4VpPresentation,
         input_kind: SigningInputKind::P256PrehashedDigest,
         message: Zeroizing::new(digest.to_vec()),

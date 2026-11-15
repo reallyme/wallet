@@ -13,7 +13,7 @@ pub use error::{WalletLogError, WalletLogErrorReason, WalletLogResult};
 pub use validate::{
     chain_transaction_log_entry, validate_qtsp_decision_record, validate_transaction_log_chain,
     validate_transaction_log_chain_to_head, validate_transaction_log_entry,
-    MAX_TRANSACTION_LOG_DISCLOSED_ATTRIBUTES,
+    validate_transaction_log_successor, MAX_TRANSACTION_LOG_DISCLOSED_ATTRIBUTES,
 };
 
 mod history;

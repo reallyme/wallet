@@ -119,9 +119,12 @@ destination reservation.
 The store changes the active source to `WithdrawalPending` and the
 reserved destination to `Active` together with both unique evidence
 records. A failed write rolls back the entire cutover. Admission for
-either unit reads the current authoritative lifecycle record. Authority
-issued before cutover and offline replicas need fencing wherever their
-regulated effects execute.
+either unit reads the current authoritative lifecycle record. Authority-managed signing and direct-post presentation reserve an exact
+operation against that same current lifecycle head before executing. An
+unresolved reservation blocks retirement or checkpoint activation across
+restart. Completed reservations retain their replay markers. Direct-post
+success is released after the exact audit entry commits. The host injects
+the online execution authority and owns terminal reconciliation.
 
 ## Issuer nonce state
 

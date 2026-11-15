@@ -17,11 +17,13 @@ use reallyme_wallet_types::WalletTypesErrorReason;
 
 use super::wallet_error;
 
-/// Map flow reasons to their exact generated protobuf enum.
+/// Map flow reasons to the v1 protobuf detail categories.
 #[must_use]
 pub const fn map_flow_detail_reason(reason: FlowErrorReason) -> pb::FlowErrorReason {
     match reason {
-        FlowErrorReason::InvalidTransition => {
+        FlowErrorReason::InvalidTransition
+        | FlowErrorReason::PresentationExecutionRefused
+        | FlowErrorReason::PresentationAuditRejected => {
             pb::FlowErrorReason::FLOW_ERROR_REASON_INVALID_TRANSITION
         }
         FlowErrorReason::InvalidOpenId4VciState => {
@@ -436,6 +438,12 @@ pub const fn map_flow_error_reason(reason: FlowErrorReason) -> WalletErrorReason
         }
         FlowErrorReason::PresentationConsentExpired => {
             WalletErrorReason::WALLET_ERROR_REASON_CONSENT_REQUIRED
+        }
+        FlowErrorReason::PresentationExecutionRefused => {
+            WalletErrorReason::WALLET_ERROR_REASON_POLICY_DENIED
+        }
+        FlowErrorReason::PresentationAuditRejected => {
+            WalletErrorReason::WALLET_ERROR_REASON_LOG_APPEND_REJECTED
         }
         FlowErrorReason::PresentationRequestMismatch => {
             WalletErrorReason::WALLET_ERROR_REASON_INVALID_INPUT

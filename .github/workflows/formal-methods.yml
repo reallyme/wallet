@@ -49,6 +49,9 @@ jobs:
               validate_evidence::proofs::lifecycle_transition_requires_evidence_for_the_event_and_failure_origin
               reconcile_retry::proofs::retry_issuance_requires_fresh_evidence_at_or_after_failure
               reconcile_retry::proofs::retry_commit_requires_fresh_evidence_and_reconciliation
+          - package: reallyme-wallet-log
+            harnesses: |-
+              validate::proofs::transaction_log_requires_exact_sequence_and_predecessor
           - package: reallyme-wallet-runtime
             harnesses: |-
               apply_lifecycle_event::proofs::lifecycle_admission_requires_fresh_evidence_and_a_current_clock
@@ -153,6 +156,11 @@ jobs:
           java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
             -metadir "${RUNNER_TEMP}/wallet-tlc-migration" MigrationCutover.tla
 
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc-execution" ExecutionFence.tla
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc-audit" AuditChain.tla
+
           check_counterexample() {
             local model="$1" config="$2" invariant="$3" output="${RUNNER_TEMP}/${2}.log" tlc_exit=0
             java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
@@ -168,3 +176,11 @@ jobs:
           check_counterexample MigrationCutover MigrationCutoverWithoutDestinationGuard.cfg ExclusiveAuthority
           check_counterexample MigrationCutover MigrationCutoverWithoutRevisionCheck.cfg CommitUsesCurrentRevision
           check_counterexample MigrationCutover MigrationCutoverWithoutEvidenceBinding.cfg CommitUsesBoundEvidence
+          check_counterexample ExecutionFence ExecutionFenceWithoutGeneration.cfg ExecutionUsesCurrentGeneration
+          check_counterexample ExecutionFence ExecutionFenceWithoutRetirementGate.cfg ExecutionUsesCurrentGeneration
+          check_counterexample ExecutionFence ExecutionFenceWithoutDurableAudit.cfg AuthorizationDurableBeforeEffect
+          check_counterexample ExecutionFence ExecutionFenceWithoutReplayGuard.cfg SingleUse
+          check_counterexample AuditChain AuditChainWithoutLinkCheck.cfg OnlyAnchoredChainAccepted
+          check_counterexample AuditChain AuditChainWithoutTrustedHead.cfg OnlyAnchoredChainAccepted
+          check_counterexample ExecutionFence ExecutionFenceWithoutCompletedAudit.cfg CompletedAuditRequiresExecution
+          check_counterexample ExecutionFence ExecutionFenceWithoutAuditOnRelease.cfg ReleasedResultHasDurableAudit

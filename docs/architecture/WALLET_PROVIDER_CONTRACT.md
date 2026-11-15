@@ -128,3 +128,19 @@ for a failed retry. Providers must refuse outstanding, completed, unsafe, or
 unavailable reconciliation; they must not interpret an unknown outcome as a
 safe restart. Rust hosts may inject the same capability through
 `WalletLifecycleAuthorityVerifier::reconcile_wallet_lifecycle_retry`.
+
+## Online execution authority for migrating Wallet Units
+
+Route authority-managed P-256 signing and direct-post delivery through the
+same authoritative execution store that commits migration cutover. Read the
+generation there at approval and reserve the exact operation before invoking
+custody or transport. The generation identifies the protected lifecycle head,
+so a restored copy cannot substitute its local revision for that head. A
+provider that cannot reach the authority returns a typed refusal.
+
+Only the trusted execution or reconciliation owner resolves a reservation
+after terminal confirmation for the exact operation. Keep ambiguous effects
+reserved across restart and keep a replay marker after completion. A
+confirmed direct-post result is released after the bound audit entry commits.
+Hosts retain any checkpoint used to detect whole-log rollback independently
+of the transaction-log store.

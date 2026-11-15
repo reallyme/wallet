@@ -63,25 +63,37 @@ pub fn chain_transaction_log_entry(
 /// tail; use `validate_transaction_log_chain_to_head` with the durable head to
 /// detect a shortened chain.
 pub fn validate_transaction_log_chain(entries: &[TransactionLogEntry]) -> WalletLogResult<()> {
-    let mut expected_sequence = 1_u64;
-    let mut previous_hash = [0_u8; TRANSACTION_LOG_HASH_BYTES];
+    let mut head = (0, [0; TRANSACTION_LOG_HASH_BYTES]);
     let mut identifiers = BTreeSet::new();
     for entry in entries {
-        if entry.sequence != expected_sequence
-            || entry.previous_entry_hash != previous_hash
-            || !identifiers.insert(entry.id.as_str())
-        {
-            return Err(WalletLogError::new(
-                WalletLogErrorReason::InvalidTransactionChain,
-            ));
+        validate_transaction_log_successor(head, entry)?;
+        if !identifiers.insert(entry.id.as_str()) {
+            return Err(invalid_chain());
         }
         validate_transaction_log_entry(entry)?;
-        previous_hash = entry.entry_hash;
-        expected_sequence = expected_sequence.checked_add(1).ok_or_else(|| {
-            WalletLogError::new(WalletLogErrorReason::TransactionTranscriptTooLarge)
-        })?;
+        head = (entry.sequence, entry.entry_hash);
     }
     Ok(())
+}
+
+/// Require the exact next sequence and predecessor hash at a trusted append head.
+pub fn validate_transaction_log_successor(
+    head: (u64, [u8; TRANSACTION_LOG_HASH_BYTES]),
+    candidate: &TransactionLogEntry,
+) -> WalletLogResult<()> {
+    if !transaction_log_link_matches(head, candidate.sequence, &candidate.previous_entry_hash) {
+        return Err(invalid_chain());
+    }
+    Ok(())
+}
+
+#[path = "transaction_log_link.rs"]
+mod transaction_log_link;
+
+use transaction_log_link::transaction_log_link_matches;
+
+const fn invalid_chain() -> WalletLogError {
+    WalletLogError::new(WalletLogErrorReason::InvalidTransactionChain)
 }
 
 /// Verify a complete chain and require it to end at the trusted durable head.
@@ -212,3 +224,7 @@ pub fn validate_qtsp_decision_record(record: &QtspDecisionRecord) -> WalletLogRe
 #[cfg(test)]
 #[path = "validate_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "transaction_log_link_proof_tests.rs"]
+mod proofs;

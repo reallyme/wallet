@@ -11,6 +11,7 @@
 mod attest;
 mod attested_sign;
 mod error;
+mod fenced_signing;
 mod model;
 mod sign;
 mod validate_boundary;
@@ -23,6 +24,7 @@ pub use attested_sign::{
     P256PresentationSignatureVerifier, SigningKeyPolicy,
 };
 pub use error::{KeystoreError, KeystoreErrorReason, KeystoreResult};
+pub use fenced_signing::{authorize_fenced_p256_signing, FencedWalletKeystore};
 pub use model::{KeyCustodyKind, KeyHandle, SigningAlgorithm};
 pub use sign::{
     sign_wallet_p256_presentation_digest, Signature, SigningInputKind, SigningPurpose,

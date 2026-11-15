@@ -28,7 +28,9 @@ pub fn capture_issuance_consent(state: IssuanceState) -> FlowResult<IssuanceStat
 /// Advance presentation from request received to DCQL matched.
 pub fn mark_presentation_matched(state: PresentationState) -> FlowResult<PresentationState> {
     match state.0 {
-        PresentationStep::RequestReceived => Ok(PresentationState(PresentationStep::Matched)),
+        PresentationStep::RequestReceived => {
+            Ok(PresentationState(PresentationStep::Matched, state.1))
+        }
         PresentationStep::Matched
         | PresentationStep::ConsentCaptured { .. }
         | PresentationStep::ResponseReady { .. }
@@ -45,11 +47,25 @@ pub fn authorize_presentation_response(
     disclosed_scope: ConsentScope,
     clock: &dyn TrustedConsentClock,
 ) -> FlowResult<PresentationState> {
+    if state.1.is_some() {
+        return Err(FlowError::new(
+            FlowErrorReason::PresentationExecutionRefused,
+        ));
+    }
+    authorize_response_at_scope(state, request, disclosed_scope, clock)
+}
+
+pub(crate) fn authorize_response_at_scope(
+    state: PresentationState,
+    request: &VerifiedWalletRequest,
+    disclosed_scope: ConsentScope,
+    clock: &dyn TrustedConsentClock,
+) -> FlowResult<PresentationState> {
     match state.0 {
         PresentationStep::ConsentCaptured { consent } => consent
             .authorize_final_disclosure(request, disclosed_scope, clock)
             .map(|authorization| {
-                PresentationState(PresentationStep::ResponseReady { authorization })
+                PresentationState(PresentationStep::ResponseReady { authorization }, state.1)
             })
             .map_err(|error| {
                 FlowError::new(match error.reason {

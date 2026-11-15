@@ -35,11 +35,14 @@ native = [
 crypto_core = { workspace = true }
 crypto_hmac = { workspace = true }
 crypto_sha2_256 = { workspace = true }
+reallyme-wallet-lifecycle = { path = "../lifecycle", version = "0.1.2", default-features = false }
+reallyme-wallet-log = { path = "../log", version = "0.1.2", default-features = false }
 reallyme-wallet-storage = { path = "../storage", version = "0.1.2", default-features = false }
 buffa = { workspace = true }
 openid4vci-proto = { workspace = true, features = ["generated"] }
 openid4vci-profiles = { workspace = true }
 reallyme-openid4vci-wallet = { workspace = true }
+reallyme-openid4vp-types = { workspace = true }
 reallyme-openid4vp-wallet = { workspace = true }
 openid4vci-types = { workspace = true }
 reallyme-etsi-eaa-conformance = { workspace = true }

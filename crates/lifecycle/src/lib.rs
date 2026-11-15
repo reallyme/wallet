@@ -12,6 +12,7 @@
 mod authorize_operation;
 mod classify_event_authority;
 mod error;
+mod execution_fence;
 mod migration_cutover;
 mod model;
 mod reconcile_retry;
@@ -25,6 +26,11 @@ mod proofs;
 pub use authorize_operation::ensure_wallet_operation_allowed;
 pub use classify_event_authority::lifecycle_event_requires_verified_authority;
 pub use error::{LifecycleError, LifecycleErrorReason, LifecycleResult};
+pub use execution_fence::{
+    wallet_execution_input_commitment, WalletExecutionAuthorization, WalletExecutionError,
+    WalletExecutionErrorReason, WalletExecutionFence, WalletExecutionGeneration,
+    WalletExecutionKind,
+};
 pub use migration_cutover::{prepare_wallet_migration_cutover, WalletMigrationBinding};
 pub use model::{
     WalletLifecycleEvent, WalletLifecycleEvidenceKind, WalletLifecycleEvidenceRecord,

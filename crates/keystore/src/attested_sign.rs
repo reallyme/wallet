@@ -144,6 +144,7 @@ pub fn sign_attested_wallet_p256_presentation_digest(
 
     let signature = Zeroizing::new(sign_p256_presentation(
         backend,
+        lifecycle.wallet_instance_id(),
         key_handle,
         &request.digest,
         Some(AttestedSigningKey {

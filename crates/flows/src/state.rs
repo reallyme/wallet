@@ -53,7 +53,10 @@ pub enum PresentationStage {
 /// predecessor alone. Callers inspect progress through `stage`. Consent,
 /// authorization, and log entries wipe themselves when dropped.
 #[derive(PartialEq, Eq)]
-pub struct PresentationState(pub(crate) PresentationStep);
+pub struct PresentationState(
+    pub(crate) PresentationStep,
+    pub(crate) Option<crate::presentation_execution::PresentationGeneration>,
+);
 
 // Debug reports only the stage: consent, authorization, and log entries carry
 // relying-party identifiers and disclosed attribute names.
@@ -79,7 +82,7 @@ impl PresentationState {
     /// Start a presentation flow for a request received from a protocol crate.
     #[must_use]
     pub const fn received() -> Self {
-        Self(PresentationStep::RequestReceived)
+        Self(PresentationStep::RequestReceived, None)
     }
 
     /// Return the current stage without exposing its sensitive payload.
@@ -96,8 +99,22 @@ impl PresentationState {
 
     /// Record the captured consent for a matched request.
     pub fn record_consent(self, consent: CapturedConsent) -> crate::FlowResult<Self> {
+        if self.1.is_some() {
+            return Err(crate::FlowError::new(
+                crate::FlowErrorReason::PresentationExecutionRefused,
+            ));
+        }
+        self.record_captured_consent(consent)
+    }
+
+    pub(crate) fn record_captured_consent(
+        self,
+        consent: CapturedConsent,
+    ) -> crate::FlowResult<Self> {
         match self.0 {
-            PresentationStep::Matched => Ok(Self(PresentationStep::ConsentCaptured { consent })),
+            PresentationStep::Matched => {
+                Ok(Self(PresentationStep::ConsentCaptured { consent }, self.1))
+            }
             PresentationStep::RequestReceived
             | PresentationStep::ConsentCaptured { .. }
             | PresentationStep::ResponseReady { .. }
@@ -127,7 +144,7 @@ impl PresentationState {
         match self.0 {
             PresentationStep::ResponseReady { authorization } => {
                 drop(authorization);
-                Ok(Self(PresentationStep::Logged { entry }))
+                Ok(Self(PresentationStep::Logged { entry }, self.1))
             }
             PresentationStep::RequestReceived
             | PresentationStep::Matched
