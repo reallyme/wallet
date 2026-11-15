@@ -13,7 +13,7 @@ use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1 as pb;
 use reallyme_wallet_provider::{
     build_provider_descriptor, validate_provider_descriptor, validate_provider_exchange,
     ProviderContractError, ProviderContractErrorReason, ProviderExecutorId, ProviderInvocationMode,
-    ProviderRequestSequence, ValidatedProviderOutcome,
+    ProviderRequestSequence, ValidatedProviderOutcome, WALLET_PROVIDER_CONTRACT_VERSION,
 };
 
 #[test]
@@ -162,80 +162,71 @@ fn provider_exchange_accepts_only_known_nonzero_error_reasons() -> Result<(), Pr
 }
 
 #[test]
-fn did_and_key_storage_operations_require_exact_provider_results(
-) -> Result<(), ProviderContractError> {
-    use pb::wallet_provider_request::Request;
-    use pb::wallet_provider_result::Result as ProviderResult;
-
-    let exchanges = vec![
-        (
-            Request::from(pb::SaveDidStorageRecordProviderRequest::default()),
-            ProviderResult::from(pb::SaveDidStorageRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::GetDidStorageRecordProviderRequest::default()),
-            ProviderResult::from(pb::GetDidStorageRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::DeleteDidStorageRecordProviderRequest::default()),
-            ProviderResult::from(pb::DeleteDidStorageRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::SavePortableKeyStorageRecordProviderRequest::default()),
-            ProviderResult::from(pb::SavePortableKeyStorageRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::GetPortableKeyStorageRecordProviderRequest::default()),
-            ProviderResult::from(pb::GetPortableKeyStorageRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::DeletePortableKeyStorageRecordProviderRequest::default()),
-            ProviderResult::from(pb::DeletePortableKeyStorageRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::SaveHardwareKeyBindingRecordProviderRequest::default()),
-            ProviderResult::from(pb::SaveHardwareKeyBindingRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::GetHardwareKeyBindingRecordProviderRequest::default()),
-            ProviderResult::from(pb::GetHardwareKeyBindingRecordProviderResponse::default()),
-        ),
-        (
-            Request::from(pb::DeleteHardwareKeyBindingRecordProviderRequest::default()),
-            ProviderResult::from(pb::DeleteHardwareKeyBindingRecordProviderResponse::default()),
-        ),
-    ];
-    let executor_id = ProviderExecutorId::new(43)?;
-    let mut sequence = ProviderRequestSequence::new(executor_id);
-
-    for (request_variant, result_variant) in exchanges {
-        let mut request = pb::WalletProviderRequest::default();
-        request.request = Some(request_variant);
-        sequence.assign(&mut request)?;
-
-        let mut result = pb::WalletProviderResult::default();
-        result.result = Some(result_variant);
-        let mut response = pb::WalletProviderResponse::default();
-        response.contract_version = request.contract_version;
-        response.executor_id = request.executor_id;
-        response.request_id = request.request_id;
-        response.outcome = Some(pb::wallet_provider_response::Outcome::Result(Box::new(
-            result,
-        )));
-
-        assert!(
-            validate_provider_exchange(&request, &response)? == ValidatedProviderOutcome::Success
-        );
-
-        let mut substituted = pb::WalletProviderResult::default();
-        substituted.result = pb::GetCredentialProviderResponse::default().into();
-        response.outcome = Some(pb::wallet_provider_response::Outcome::Result(Box::new(
-            substituted,
-        )));
-        assert!(matches!(
-            validate_provider_exchange(&request, &response),
-            Err(error) if error.reason == ProviderContractErrorReason::ResponseResultMismatch
-        ));
+fn every_provider_method_accepts_only_its_own_result_variant() {
+    // Enumerate the wire catalog independently of the production matcher so
+    // this test catches a swap even when both variants have empty payloads.
+    macro_rules! exchanges {
+        ($($request:ident => $response:ident),+ $(,)?) => {
+            [$((
+                pb::wallet_provider_request::Request::from(pb::$request::default()),
+                pb::wallet_provider_result::Result::from(pb::$response::default()),
+            )),+]
+        };
     }
-    Ok(())
+    let exchanges = exchanges![
+        BeginOperationProviderRequest => BeginOperationProviderResponse,
+        CommitOperationProviderRequest => CommitOperationProviderResponse,
+        ReadTrustedTimeProviderRequest => ReadTrustedTimeProviderResponse,
+        VerifyLifecycleAuthorityProviderRequest => VerifyLifecycleAuthorityProviderResponse,
+        CreateWalletLifecycleProviderRequest => CreateWalletLifecycleProviderResponse,
+        GetWalletLifecycleProviderRequest => GetWalletLifecycleProviderResponse,
+        CompareAndSwapWalletLifecycleProviderRequest => CompareAndSwapWalletLifecycleProviderResponse,
+        AppendWalletLifecycleEvidenceProviderRequest => AppendWalletLifecycleEvidenceProviderResponse,
+        CreateCredentialProviderRequest => CreateCredentialProviderResponse,
+        GetCredentialProviderRequest => GetCredentialProviderResponse,
+        CompareAndSwapCredentialProviderRequest => CompareAndSwapCredentialProviderResponse,
+        DeleteCredentialProviderRequest => DeleteCredentialProviderResponse,
+        ClaimPresentationCopyProviderRequest => ClaimPresentationCopyProviderResponse,
+        SaveDidStorageRecordProviderRequest => SaveDidStorageRecordProviderResponse,
+        GetDidStorageRecordProviderRequest => GetDidStorageRecordProviderResponse,
+        DeleteDidStorageRecordProviderRequest => DeleteDidStorageRecordProviderResponse,
+        SavePortableKeyStorageRecordProviderRequest => SavePortableKeyStorageRecordProviderResponse,
+        GetPortableKeyStorageRecordProviderRequest => GetPortableKeyStorageRecordProviderResponse,
+        DeletePortableKeyStorageRecordProviderRequest => DeletePortableKeyStorageRecordProviderResponse,
+        SaveHardwareKeyBindingRecordProviderRequest => SaveHardwareKeyBindingRecordProviderResponse,
+        GetHardwareKeyBindingRecordProviderRequest => GetHardwareKeyBindingRecordProviderResponse,
+        DeleteHardwareKeyBindingRecordProviderRequest => DeleteHardwareKeyBindingRecordProviderResponse,
+        SaveFlowSnapshotProviderRequest => SaveFlowSnapshotProviderResponse,
+        GetFlowSnapshotProviderRequest => GetFlowSnapshotProviderResponse,
+        AppendTransactionLogProviderRequest => AppendTransactionLogProviderResponse,
+        AppendQtspDecisionProviderRequest => AppendQtspDecisionProviderResponse,
+    ];
+
+    for (request_index, (request_variant, _)) in exchanges.iter().enumerate() {
+        let mut request = pb::WalletProviderRequest::default();
+        request.contract_version = WALLET_PROVIDER_CONTRACT_VERSION;
+        request.executor_id = 43;
+        request.request_id = 1;
+        request.request = Some(request_variant.clone());
+        for (result_index, (_, result_variant)) in exchanges.iter().enumerate() {
+            let mut result = pb::WalletProviderResult::default();
+            result.result = Some(result_variant.clone());
+            let mut response = pb::WalletProviderResponse::default();
+            response.contract_version = request.contract_version;
+            response.executor_id = request.executor_id;
+            response.request_id = request.request_id;
+            response.outcome = Some(pb::wallet_provider_response::Outcome::Result(Box::new(
+                result,
+            )));
+            let actual = validate_provider_exchange(&request, &response);
+            if request_index == result_index {
+                assert!(matches!(actual, Ok(ValidatedProviderOutcome::Success)));
+            } else {
+                assert!(matches!(
+                    actual,
+                    Err(error) if error.reason == ProviderContractErrorReason::ResponseResultMismatch
+                ));
+            }
+        }
+    }
 }

@@ -16,19 +16,9 @@ use super::{
 #[kani::unwind(40)]
 fn live_request_requires_exact_nonce_digest_and_signer() {
     let approved_digest: [u8; CONSENT_REQUEST_DIGEST_BYTES] = kani::any();
-    let other_digest: [u8; CONSENT_REQUEST_DIGEST_BYTES] = kani::any();
-    let live_digest = if kani::any() {
-        &approved_digest
-    } else {
-        &other_digest
-    };
+    let live_digest: [u8; CONSENT_REQUEST_DIGEST_BYTES] = kani::any();
     let approved_fingerprint: [u8; SIGNER_FINGERPRINT_BYTES] = kani::any();
-    let other_fingerprint: [u8; SIGNER_FINGERPRINT_BYTES] = kani::any();
-    let live_fingerprint = if kani::any() {
-        &approved_fingerprint
-    } else {
-        &other_fingerprint
-    };
+    let live_fingerprint: [u8; SIGNER_FINGERPRINT_BYTES] = kani::any();
     let approved_signed: bool = kani::any();
     let live_signed: bool = kani::any();
     let approved_nonce: u8 = kani::any();
@@ -41,12 +31,14 @@ fn live_request_requires_exact_nonce_digest_and_signer() {
     };
     let live = LiveBinding {
         nonce: &live_nonce,
-        request_digest: live_digest,
-        signer_fingerprint: live_signed.then_some(live_fingerprint),
+        request_digest: &live_digest,
+        signer_fingerprint: live_signed.then_some(&live_fingerprint),
     };
-    let digest_matches = &approved_digest == live_digest;
+    // Independent input bytes cover equality and inequality without an
+    // additional aliasing choice for the solver.
+    let digest_matches = approved_digest == live_digest;
     let signer_matches = approved_signed == live_signed
-        && (!approved_signed || &approved_fingerprint == live_fingerprint);
+        && (!approved_signed || approved_fingerprint == live_fingerprint);
     let result = validate_live_binding(approved, live);
 
     assert_eq!(
@@ -80,8 +72,7 @@ fn live_request_requires_exact_nonce_digest_and_signer() {
 #[kani::unwind(40)]
 fn receipt_disclosure_requires_exact_context_within_approved_window() {
     let approved: [u8; CONSENT_REQUEST_DIGEST_BYTES] = kani::any();
-    let other: [u8; CONSENT_REQUEST_DIGEST_BYTES] = kani::any();
-    let live = if kani::any() { &approved } else { &other };
+    let live: [u8; CONSENT_REQUEST_DIGEST_BYTES] = kani::any();
     let timestamp =
         || kani::any_where(|&seconds| (0..=MAX_SAFE_UNIX_TIMESTAMP_SECONDS).contains(&seconds));
     let (now, start, end) = (timestamp(), timestamp(), timestamp());
@@ -94,9 +85,9 @@ fn receipt_disclosure_requires_exact_context_within_approved_window() {
         assert!(false, "invalid proof fixture");
         return;
     };
-    let result = validate_receipt_context(observed, captured, expires, &approved, live);
+    let result = validate_receipt_context(observed, captured, expires, &approved, &live);
 
-    let digest_matches = &approved == live;
+    let digest_matches = approved == live;
     assert_eq!(
         result.is_ok(),
         (start..end).contains(&now) && digest_matches
@@ -111,15 +102,21 @@ fn receipt_disclosure_requires_exact_context_within_approved_window() {
 }
 
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind(5)]
 fn final_disclosure_rejects_unapproved_duplicate_and_hidden_attributes() {
     // Compare symbolic labels to exercise every equality partition without
     // involving the parser or allocator for Wallet's validated attribute type.
     let approved: [u8; 2] = kani::any();
     kani::assume(approved[0] != approved[1]);
     let disclosed: [u8; 3] = kani::any();
-    let count = kani::any_where(|&len: &usize| len <= disclosed.len());
-    let disclosed = &disclosed[..count];
+    // Enumerate each length without a symbolic machine-width slice index.
+    let disclosed = match (kani::any::<bool>(), kani::any::<bool>()) {
+        (false, false) => &disclosed[..0],
+        (false, true) => &disclosed[..1],
+        (true, false) => &disclosed[..2],
+        (true, true) => &disclosed[..],
+    };
+    let count = disclosed.len();
     let action = arbitrary_action();
     let first_mode = arbitrary_derivation_mode();
     let second_mode = arbitrary_derivation_mode();

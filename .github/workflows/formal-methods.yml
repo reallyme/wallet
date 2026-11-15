@@ -36,7 +36,7 @@ jobs:
   kani:
     name: Kani (${{ matrix.package }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -52,10 +52,15 @@ jobs:
           - package: reallyme-wallet-log
             harnesses: |-
               validate::proofs::transaction_log_requires_exact_sequence_and_predecessor
+          - package: reallyme-wallet-provider
+            harnesses: |-
+              allocate_request_id::proofs::provider_request_ids_never_wrap_or_reopen
+              validate_response::proofs::provider_exchange_requires_current_version_executor_and_request
           - package: reallyme-wallet-runtime
             harnesses: |-
               apply_lifecycle_event::proofs::lifecycle_admission_requires_fresh_evidence_and_a_current_clock
               apply_lifecycle_event::proofs::lifecycle_commit_requires_fresh_evidence_and_nondecreasing_observation
+              encode_operation_replay::proofs::replay_response_requires_the_exact_request_digest_and_record_type
               require_active_credential::proofs::presentation_copy_selection_requires_the_exact_active_credential
               require_active_credential::proofs::claimed_copy_requires_the_selected_active_revision
               execute_operation::inventory_proofs::wire_never_admits_a_raw_credential_or_status_claim
@@ -76,6 +81,7 @@ jobs:
           - package: reallyme-wallet-inventory
             harnesses: |-
               check_status_list::proofs::signature_verifier_failure_cannot_become_an_authenticated_status
+              reissue::proofs::reissuance_requires_an_active_predecessor_with_a_distinct_successor
               update_status::proofs::status_evidence_requires_exact_credential_issuer_list_and_index
               update_status::proofs::status_observation_rejects_rollback_staleness_and_remote_deletion
           - package: reallyme-wallet-consent
@@ -118,9 +124,19 @@ jobs:
           WALLET_HARNESSES: ${{ matrix.harnesses }}
         run: |
           cargo metadata --locked --format-version 1 > /dev/null
+          filters=()
+          harness_count=0
           while IFS= read -r harness; do
-            cargo kani --lib --package "${WALLET_PACKAGE}" --exact --harness "${harness}"
+            filters+=(--harness "${harness}")
+            harness_count=$((harness_count + 1))
           done <<< "${WALLET_HARNESSES}"
+          # Compile once per package. Budget each solver run separately so a
+          # timeout is reported against its harness before the runner cancels.
+          output="${RUNNER_TEMP}/kani-${WALLET_PACKAGE}.log"
+          cargo kani --lib --package "${WALLET_PACKAGE}" --exact \
+            -Z unstable-options --harness-timeout 6m "${filters[@]}" 2>&1 | tee "${output}"
+          # A typo or renamed harness must fail the job even if all matches pass.
+          grep -Fq "Complete - ${harness_count} successfully verified harnesses, 0 failures, ${harness_count} total." "${output}"
           git diff --exit-code -- Cargo.lock
 
   tlc:
@@ -135,7 +151,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify consent and lifecycle storage interleavings
+      - name: Verify storage, lifecycle, and flow interleavings
         working-directory: docs/formal-methods
         run: |
           jar="${RUNNER_TEMP}/tla2tools.jar"
@@ -160,6 +176,8 @@ jobs:
             -metadir "${RUNNER_TEMP}/wallet-tlc-execution" ExecutionFence.tla
           java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
             -metadir "${RUNNER_TEMP}/wallet-tlc-audit" AuditChain.tla
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc-flow-submission" FlowSubmission.tla
 
           check_counterexample() {
             local model="$1" config="$2" invariant="$3" output="${RUNNER_TEMP}/${2}.log" tlc_exit=0
@@ -184,3 +202,7 @@ jobs:
           check_counterexample AuditChain AuditChainWithoutTrustedHead.cfg OnlyAnchoredChainAccepted
           check_counterexample ExecutionFence ExecutionFenceWithoutCompletedAudit.cfg CompletedAuditRequiresExecution
           check_counterexample ExecutionFence ExecutionFenceWithoutAuditOnRelease.cfg ReleasedResultHasDurableAudit
+          check_counterexample FlowSubmission FlowSubmissionWithoutRevisionCheck.cfg OneReservation
+          check_counterexample FlowSubmission FlowSubmissionWithoutTimeoutRetention.cfg OneReservation
+          check_counterexample FlowSubmission FlowSubmissionWithoutDeliveryClassification.cfg NoFalseCancellation
+          check_counterexample FlowSubmission FlowSubmissionWithoutDeadline.cfg DeadlineAuthorization

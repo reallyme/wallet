@@ -200,14 +200,19 @@ pub enum ValidatedProviderOutcome {
     Error(pb::WalletProviderErrorReason),
 }
 
-/// Validate response version, executor, request correlation, and result pairing.
-pub fn validate_provider_exchange(
-    request: &pb::WalletProviderRequest,
-    response: &pb::WalletProviderResponse,
-) -> ProviderContractResult<ValidatedProviderOutcome> {
-    let method = ProviderMethod::from_request(request)?;
-    if request.contract_version != WALLET_PROVIDER_CONTRACT_VERSION
-        || response.contract_version != WALLET_PROVIDER_CONTRACT_VERSION
+#[derive(Clone, Copy)]
+struct ProviderExchangeHeader {
+    version: u32,
+    executor_id: u64,
+    request_id: u64,
+}
+
+fn require_correlated_exchange(
+    request: ProviderExchangeHeader,
+    response: ProviderExchangeHeader,
+) -> ProviderContractResult<()> {
+    if request.version != WALLET_PROVIDER_CONTRACT_VERSION
+        || response.version != WALLET_PROVIDER_CONTRACT_VERSION
     {
         return Err(ProviderContractError::new(
             ProviderContractErrorReason::ResponseVersionMismatch,
@@ -223,6 +228,27 @@ pub fn validate_provider_exchange(
             ProviderContractErrorReason::ResponseRequestMismatch,
         ));
     }
+    Ok(())
+}
+
+/// Validate response version, executor, request correlation, and result pairing.
+pub fn validate_provider_exchange(
+    request: &pb::WalletProviderRequest,
+    response: &pb::WalletProviderResponse,
+) -> ProviderContractResult<ValidatedProviderOutcome> {
+    let method = ProviderMethod::from_request(request)?;
+    require_correlated_exchange(
+        ProviderExchangeHeader {
+            version: request.contract_version,
+            executor_id: request.executor_id,
+            request_id: request.request_id,
+        },
+        ProviderExchangeHeader {
+            version: response.contract_version,
+            executor_id: response.executor_id,
+            request_id: response.request_id,
+        },
+    )?;
 
     match response.outcome.as_ref() {
         Some(pb::wallet_provider_response::Outcome::Result(result)) => {
@@ -252,3 +278,7 @@ pub fn validate_provider_exchange(
         )),
     }
 }
+
+#[cfg(kani)]
+#[path = "provider_exchange_proof_tests.rs"]
+mod proofs;

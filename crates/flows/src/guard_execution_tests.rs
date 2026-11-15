@@ -407,3 +407,53 @@ fn delivery_confirmed_after_the_deadline_can_still_complete() -> Result<(), Test
     );
     Ok(())
 }
+
+#[test]
+fn a_missing_reply_at_the_deadline_cannot_free_the_submission_for_retry() -> Result<(), TestError> {
+    let mut store = Store::default();
+    let flow = record()?;
+    let id = flow.id.clone();
+    let deadline = flow.expires_at;
+    create_flow_execution(&mut store, flow)?;
+    let exact_request = vec![3];
+    let reservation = reserve_flow_effect(
+        &mut store,
+        &id,
+        [2; 32],
+        exact_request.clone(),
+        FlowEffectKind::Submission,
+        time(99)?,
+    )?;
+
+    // A transport timeout drops the worker's capability. The store still has
+    // the bytes needed to reconcile even if delivery outlives the deadline.
+    drop(reservation);
+    let (persisted, _) = store.get_execution(&id)?.into_parts();
+    assert_eq!(
+        execution_resume_decision(&persisted, deadline)?,
+        ExecutionResumeDecision::ReconcileOnly
+    );
+    assert_eq!(
+        terminate_flow_execution(&mut store, &id, FlowDisposition::Expired, deadline)?,
+        FlowDisposition::DeliveryUnknown
+    );
+    let (persisted, _) = store.get_execution(&id)?.into_parts();
+    let effect = persisted.effects.last().ok_or(TestError::MissingEffect)?;
+    assert_eq!(effect.request_bytes, exact_request);
+    assert_eq!(
+        effect.state,
+        reallyme_wallet_types::FlowEffectState::Reserved
+    );
+    assert!(matches!(
+        reserve_flow_effect(
+            &mut store,
+            &id,
+            [2; 32],
+            exact_request,
+            FlowEffectKind::Submission,
+            deadline
+        ),
+        Err(error) if error.reason == ExecutionErrorReason::Terminal
+    ));
+    Ok(())
+}

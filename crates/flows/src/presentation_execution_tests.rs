@@ -135,6 +135,54 @@ fn ambiguous_dispatch_keeps_authorization_unresolved() -> FlowResult<()> {
         )),
         Err(expired())
     );
+    assert!(!fence.completed.get());
+    Ok(())
+}
+
+#[test]
+fn expiration_or_clock_rollback_after_reservation_skips_transport() -> FlowResult<()> {
+    struct ClockDuringReservation<'a> {
+        fence: &'a Fence,
+        before: UnixTimestamp,
+        after: UnixTimestamp,
+    }
+
+    impl TrustedConsentClock for ClockDuringReservation<'_> {
+        fn now(&self) -> UnixTimestamp {
+            if self.fence.reserved.get() {
+                self.after
+            } else {
+                self.before
+            }
+        }
+    }
+
+    for after in [time(10)?, time(2)?] {
+        let fence = fence(1)?;
+        let clock = ClockDuringReservation {
+            fence: &fence,
+            before: time(3)?,
+            after,
+        };
+        let transport_called = Cell::new(false);
+        assert_eq!(
+            dispatch_at_generation(
+                &fence,
+                &authorization(1)?,
+                &clock,
+                time(1)?,
+                time(10)?,
+                || {
+                    transport_called.set(true);
+                    Ok(())
+                }
+            ),
+            Err(expired())
+        );
+        assert!(fence.reserved.get());
+        assert!(fence.completed.get());
+        assert!(!transport_called.get());
+    }
     Ok(())
 }
 

@@ -18,6 +18,7 @@ command histories through the public Wallet APIs.
 | Credential import binding | Issuance admits a verifier-produced record only when its metadata issuer, holder key, and receipt time match the issuance session. Each expected proof key can be used by only one record in the batch. The operation wire rejects direct record writes and serialized status claims. | All accepted timestamps and symbolic identifier equality. The key reuse proof exercises two distinct keys. Tests cover verifier refusal, receipt mismatches, duplicate record IDs, and the wire boundary. |
 | Credential status evidence | An update requires the exact credential identifier and its authenticated status source issuer, list identifier, and entry index. Future, expired, and rolled-back observations are refused. A signature verifier failure cannot be treated as authenticated suspension or revocation. | Full-width list identifiers and indices, all accepted timestamps, and all credential statuses. The proofs cover the inventory checks. Signature verification and interpretation of the signed bit belong to the injected verifier and the status-list library. |
 | Inventory selection | A presentation copy can leave the runtime only if the exact parent credential is active at the same inventory revision before and after the claim. An inactive, mismatched, or replaced parent blocks release. | All credential statuses and full-width revisions. Identifier equality uses symbolic labels. Selection consumes the committed status of an authenticated record. Verifier provenance, any provider-specific live status policy, and atomic claim and reuse checks are provider obligations. |
+| Credential retirement | Reissuance requires an active predecessor, an active observation, and a distinct replacement identity. | All predecessor and observation states and both identity comparisons. Tests check that successful reissuance retires the predecessor and that local deletion cannot be reversed by reissuance or a newer authenticated status update. Storage owns durable retirement and copy invalidation. |
 | Attested presentation signing | The attestation-required P-256 entry point checks active lifecycle, the Wallet Unit and enrolled key handle and generation, OpenID4VP presentation purpose, and matching algorithm, custody and authenticated public-key thumbprint before signing. The provider receives the Wallet Unit and thumbprint with the exact prehash. Wallet releases a signature only after verification against that key and digest. | Kani checks the policy and identity guards using all purposes, algorithms, custody outcomes, timestamp values and thumbprint bytes. Lifecycle authorization is covered by the lifecycle operation proof. Tests exercise the signing entry point and injected verifier. |
 | Key attestation binding | Hardware evidence must match the challenged handle and nonzero challenge. Attested signing requires evidence issued after key creation or at the same second, with age at most 300 seconds. Wallet Unit Attestation restore and issuance check the intended key against authenticated evidence. | Full challenge and thumbprint bytes, all accepted timestamps and symbolic identifier equality. The proofs assume trusted time and provider authentication of signed fields. |
 | Consent freshness | Capture requires a current entitlement, a current request and registration when supplied, and approval timestamped at the trusted capture time. | All accepted timestamps and both optional expiry inputs. |
@@ -28,6 +29,8 @@ command histories through the public Wallet APIs.
 | Final receipt context | Receipt-backed disclosure requires the approved context digest and a trusted time from capture up to the exclusive expiry. | All digest bytes and accepted timestamps. Signed-request and reader tests exercise the public entry point. |
 | Final disclosure scope | Only disclosure and derivation approvals can authorize a response. Revealed attributes must be unique and belong to the selected action. Derived attributes require an explicit reveal mode. Oversized scopes fail before inspection. | Two approved attribute labels, zero to three response labels, and all action kinds and derivation modes. Separate checks exercise the size limit and the public signature and seal rejection paths. |
 | Consent store contract | One durable commit and at most one success response per namespace and nonce. A supplied receipt commits with the claim, unsupported receipts leave no claim, and restart preserves the marker during retention. | Two workers and two keys per configuration, with both capture modes and two request digests per key. One configuration varies the nonce and the other varies the namespace. Trusted time closes one shared retention window. Pruning can then remove markers while receipts remain. |
+| Provider response correlation | A response passes the common gate only with the current contract version, nonzero matching executor and request identifiers, and the exact result variant for its request. Request IDs increase through the last representable ID and then fail closed. | Kani checks all version and identifier values on the production correlation and sequence functions. Tests cover every request/result variant pair, typed provider errors, and unavailable trusted time. Provider authenticity and persistence semantics remain provider obligations. |
+| Operation replay envelope | The runtime releases the ordinary replay body only for the expected request digest and record type. | All magic and digest bytes, all truncations through the header, and a one-byte body. Runtime tests exercise full encoded responses and confirm that a successful once-only claim cannot return copy bytes on replay. Durable reservation and replay-record integrity remain provider obligations. |
 
 The [TLA+ model](ConsentCapture.tla) specifies the obligations in
 [`ConsentCaptureStore`](../../crates/storage/src/consent_capture.rs). Concurrent
@@ -78,6 +81,8 @@ cargo kani --lib --package reallyme-wallet-inventory
 cargo kani --lib --package reallyme-wallet-keystore
 cargo kani --lib --package reallyme-wallet-attestation
 cargo kani --lib --package reallyme-wallet-consent
+cargo kani --lib --package reallyme-wallet-log
+cargo kani --lib --package reallyme-wallet-provider
 git diff --exit-code -- Cargo.lock
 ```
 
@@ -263,6 +268,46 @@ cargo kani --lib -p reallyme-wallet-log --exact \
 The Wallet formal-methods workflow checks these models and their expected
 counterexamples. The VaultWallet workspace runs `migration_cutover_tests`
 and `anchored_audit_chain_tests` against its SQLite adapter.
+
+## Flow submission under timeout
+
+[FlowSubmission.tla](FlowSubmission.tla) models two workers racing to reserve
+one exact submission. The worker acquires permission through a durable
+compare-and-swap. A timeout or process exit can erase the worker's knowledge
+of delivery while the durable reservation remains. A subsequently expired or
+cancelled flow with possible delivery records `DeliveryUnknown`. A reply that
+confirms delivery can still complete the flow after the deadline if the flow
+has remained active. TLC finds a counterexample when the revision,
+reservation retention, delivery classification, or deadline check is
+removed.
+
+The Rust regression tests exercise the [flow journal](../../crates/flows/src/guard_execution.rs)
+through the `FlowExecutionStore` contract and the fenced direct-post path at the
+transport boundary. The journal requires a backing store implementing durable
+compare-and-swap. A host timeout only bounds how long the caller waits. Safe
+resolution after an ambiguous dispatch requires authoritative evidence about
+that exact operation. The execution fence keeps retirement blocked until the
+operation is reconciled. A synchronous host callback controls its own I/O
+deadline.
+
+## Verification limits and time budgets
+
+CI compiles once per Kani package and sets a six-minute solver limit per
+harness and a thirty-minute package job limit. It checks that every listed
+harness verified. TLC has a fifteen-minute limit for its suite and each
+deliberately weakened configuration must produce its named invariant failure.
+A timeout, missing harness, tool failure, or interrupted run leaves the
+affected property unverified. The checked Rust values and model bounds are
+listed with their respective properties.
+
+Wallet uses fuzzing for generated protobuf decoding and longer state-machine
+histories. Its formal checks target the authority granted after decoding, such
+as runtime refusal of serialized credential and status claims. Cryptographic
+authenticity belongs to the upstream verifiers. The QTSP log accepts a
+caller-supplied artifact digest, decision kind, and outcome. Its validation
+checks record shape, lifecycle permission and timestamp skew. Independent
+proof of the underlying trust decision would require a verifier-issued
+receipt and an API that binds it to the logged decision.
 
 [kani]: https://model-checking.github.io/kani/
 [tlc]: https://docs.tlapl.us/using:tlc:start

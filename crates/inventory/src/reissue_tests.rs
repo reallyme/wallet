@@ -72,6 +72,26 @@ fn evidence() -> Result<CredentialStatusEvidence, WalletTypesError> {
 }
 
 #[test]
+fn a_deleted_record_cannot_be_restored_by_reissuance_or_new_status_evidence(
+) -> Result<(), WalletTypesError> {
+    let mut current = record("credential-1", "issuer-1", CredentialStatus::Active)?;
+    let replacement = record("credential-2", "issuer-1", CredentialStatus::Active)?;
+    let _ = crate::delete_credential_record(&mut current);
+    let now = timestamp(15)?;
+    let result = reissue_credential_record(&mut current, replacement, &evidence()?, now);
+    assert!(matches!(
+        result,
+        Err(error) if error.reason == InventoryErrorReason::CredentialDeleted
+    ));
+
+    assert!(current
+        .commit_authenticated_status(CredentialStatus::Active, now, now)
+        .is_err());
+    assert_eq!(current.status(), CredentialStatus::Deleted);
+    Ok(())
+}
+
+#[test]
 fn reissues_to_same_issuer_replacement() -> Result<(), WalletTypesError> {
     let mut current = record("credential-1", "issuer-1", CredentialStatus::Active)?;
     let replacement = record("credential-2", "issuer-1", CredentialStatus::Active)?;

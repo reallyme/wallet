@@ -31,35 +31,11 @@ pub fn reissue_credential_record(
     evidence: &CredentialStatusEvidence,
     now: UnixTimestamp,
 ) -> InventoryResult<CredentialRecord> {
-    // Reissuance replaces an active credential with an active successor. A
-    // suspended, revoked, or deleted credential must not become active again
-    // through this path; lifting a suspension needs authenticated status.
-    match current.status() {
-        CredentialStatus::Active => {}
-        CredentialStatus::Revoked => {
-            return Err(InventoryError::new(InventoryErrorReason::CredentialRevoked));
-        }
-        CredentialStatus::Deleted => {
-            return Err(InventoryError::new(InventoryErrorReason::CredentialDeleted));
-        }
-        CredentialStatus::Suspended => {
-            return Err(InventoryError::new(
-                InventoryErrorReason::InvalidRefreshEvidence,
-            ));
-        }
-    }
-    if evidence.observed_status != CredentialStatus::Active {
-        return Err(InventoryError::new(
-            InventoryErrorReason::InvalidRefreshEvidence,
-        ));
-    }
-    // A replacement must have a separate identity so retiring the old record
-    // cannot also delete its replacement or revive its consumed copy history.
-    if current.id == replacement.id {
-        return Err(InventoryError::new(
-            InventoryErrorReason::InvalidRefreshEvidence,
-        ));
-    }
+    require_reissuable_status(
+        current.status(),
+        evidence.observed_status,
+        current.id == replacement.id,
+    )?;
     if current.signed_issuer.is_none()
         || current.signed_issuer != replacement.signed_issuer
         || current.issuer_id != replacement.issuer_id
@@ -83,6 +59,67 @@ pub fn reissue_credential_record(
     Ok(replacement)
 }
 
+fn require_reissuable_status(
+    current: CredentialStatus,
+    observed: CredentialStatus,
+    same_identity: bool,
+) -> InventoryResult<()> {
+    // Reissuance replaces an active credential with an active successor. A
+    // suspended, revoked, or deleted credential must not become active again
+    // through this path; lifting a suspension needs authenticated status.
+    match current {
+        CredentialStatus::Active => {}
+        CredentialStatus::Revoked => {
+            return Err(InventoryError::new(InventoryErrorReason::CredentialRevoked));
+        }
+        CredentialStatus::Deleted => {
+            return Err(InventoryError::new(InventoryErrorReason::CredentialDeleted));
+        }
+        CredentialStatus::Suspended => {
+            return Err(InventoryError::new(
+                InventoryErrorReason::InvalidRefreshEvidence,
+            ));
+        }
+    }
+    // A replacement must have a separate identity so retiring the old record
+    // cannot also delete its replacement or revive its consumed copy history.
+    if observed != CredentialStatus::Active || same_identity {
+        return Err(InventoryError::new(
+            InventoryErrorReason::InvalidRefreshEvidence,
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "reissue_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+mod proofs {
+    use super::{require_reissuable_status, CredentialStatus};
+
+    #[kani::proof]
+    fn reissuance_requires_an_active_predecessor_with_a_distinct_successor() {
+        let (current, observed): (CredentialStatus, CredentialStatus) = kani::any();
+        let same_identity: bool = kani::any();
+        let allowed = require_reissuable_status(current, observed, same_identity).is_ok();
+        assert_eq!(
+            allowed,
+            current == CredentialStatus::Active
+                && observed == CredentialStatus::Active
+                && !same_identity
+        );
+        kani::cover!(allowed);
+        kani::cover!(
+            current == CredentialStatus::Deleted
+                && observed == CredentialStatus::Active
+                && !same_identity
+        );
+        kani::cover!(
+            current == CredentialStatus::Active
+                && observed == CredentialStatus::Active
+                && same_identity
+        );
+    }
+}
