@@ -2929,11 +2929,14 @@ dependencies = [
  "reallyme-openid4vci-proto",
  "reallyme-openid4vci-types",
  "reallyme-openid4vci-wallet",
+ "reallyme-openid4vp-types",
  "reallyme-openid4vp-wallet",
  "reallyme-wallet-attestation",
  "reallyme-wallet-consent",
  "reallyme-wallet-inventory",
  "reallyme-wallet-keystore",
+ "reallyme-wallet-lifecycle",
+ "reallyme-wallet-log",
  "reallyme-wallet-storage",
  "reallyme-wallet-types",
  "secrecy",
@@ -2966,6 +2969,8 @@ dependencies = [
 name = "reallyme-wallet-lifecycle"
 version = "0.1.2"
 dependencies = [
+ "reallyme-codec",
+ "reallyme-crypto-sha2-256",
  "reallyme-wallet-types",
  "thiserror",
  "zeroize",
