@@ -4,6 +4,7 @@
 
 //! Lifecycle transition helpers.
 
+use crate::migration_cutover::{incoming_migration, incoming_migration_start};
 use crate::validate_evidence::{
     failure_evidence_kind_for_state, validate_transition_evidence, EvidenceBinding,
     TransitionBinding,
@@ -123,10 +124,11 @@ fn validate_restored_record(record: &WalletLifecycleRecord) -> LifecycleResult<(
         }
         WalletLifecycleState::MigrationPending => {
             record.last_event == Some(WalletLifecycleEvent::BeginMigration)
-                && matches!(
-                    record.resume_state,
-                    Some(WalletLifecycleState::Active | WalletLifecycleState::Suspended)
-                )
+                && (incoming_migration(record)
+                    || matches!(
+                        record.resume_state,
+                        Some(WalletLifecycleState::Active | WalletLifecycleState::Suspended)
+                    ))
                 && record.failed_from.is_none()
         }
         WalletLifecycleState::WithdrawalPending => {
@@ -234,14 +236,29 @@ fn apply_event(
         }),
     )?;
     let prior_state = record.state;
-    let next = next_state(
-        prior_state,
-        record.resume_state,
-        record.failed_from,
-        event,
-        retry_authorized,
-    )?;
-    record.resume_state = next_resume_state(&record, prior_state, event);
+    let reserve_destination = incoming_migration_start(prior_state, event, evidence);
+    let next = if reserve_destination {
+        WalletLifecycleState::MigrationPending
+    } else {
+        // A reserved destination carries its binding in the last evidence. It
+        // can retry the atomic cutover or enter retirement, keeping activation
+        // closed to single-unit completion and failure recovery.
+        if incoming_migration(&record) && event == WalletLifecycleEvent::MarkFailed {
+            return Err(LifecycleError::new(LifecycleErrorReason::InvalidTransition));
+        }
+        next_state(
+            prior_state,
+            record.resume_state,
+            record.failed_from,
+            event,
+            retry_authorized,
+        )?
+    };
+    record.resume_state = if reserve_destination {
+        None
+    } else {
+        next_resume_state(&record, prior_state, event)
+    };
     record.failed_from = next_failed_from(&record, prior_state, event);
     record.state = next;
     record.updated_at = updated_at;

@@ -184,6 +184,8 @@ pub trait WalletLifecycleStore {
     /// fails, both state and history retain their prior values. `evidence`
     /// must equal `record`'s last evidence, and an evidence identifier already
     /// in the Wallet Unit's history must be rejected rather than appended again.
+    /// Validate the ordinary lifecycle successor before committing. Activation
+    /// of a reserved migration destination requires the paired cutover contract.
     fn compare_and_swap_wallet_lifecycle(
         &mut self,
         expected_revision: RecordRevision,

@@ -148,9 +148,57 @@ enrollment retries, and checkpoint selection. The Vault control-state
 transaction and the freshness of the enrollment anchor are inputs to the
 model.
 
+## Wallet Unit migration cutover
+
+A fresh destination enters `MigrationPending` using authenticated portability
+import evidence. Its reservation has no state to resume. The ordinary
+lifecycle transition and storage paths cannot activate that destination.
+The migration binding commits the ordered source and destination Wallet
+Unit identifiers and the attempt nonce. The reservation, source withdrawal,
+and destination activation must reference that same binding and authority.
+
+The Wallet Store compares both observed lifecycle revisions and commits
+the source's `WithdrawalPending` state, the destination's `Active` state,
+and both evidence records in one SQLite transaction. A lost response
+can be recovered by retrying the exact committed pair while those records
+are current. Once cutover commits, the source can only continue retirement
+or remain closed to regulated work.
+
+The model checks one authoritative store and models competing lifecycle
+writes, crashes during each buffered write, and a retry after commit.
+It checks mutually exclusive lifecycle admission for issuance, presentation,
+wallet-key signing, and attestation renewal. The negative controls expose
+a partial commit, allow ordinary destination activation, omit the revision
+check, or omit evidence binding. SQLite tests terminate a child process
+before or after commit, reopen the database, and inject failures at every
+row in the transaction. They also cover competing cutovers at one source
+revision.
+
+Operation admission must read current state from the same authoritative
+store. The proof takes provider authentication and freshness of the
+cutover evidence as inputs. An offline copy or a capability issued before
+cutover requires separate fencing at the operation's execution boundary.
+
+```sh
+(
+  cd docs/formal-methods
+  java -jar "${TLC_JAR:?set the full path to tla2tools.jar}" -workers 2 \
+    -metadir ../../target/tlc-migration MigrationCutover.tla
+)
+cargo test --locked -p reallyme-wallet-lifecycle migration_cutover
+```
+
+Run the SQLite regressions from the VaultWallet workspace with the paired
+Wallet branch available at its sibling dependency path.
+
+```sh
+cargo test --locked -p reallyme-wallet-store --test migration_cutover_tests
+```
+
 ## Further proof obligations
 
-1. Model migration exclusivity across the source and destination Wallet Units.
+1. Fence stale replicas and in-flight signing or presentation capabilities
+   across a migration cutover.
 2. Check audit-chain linkage and authorization-to-audit ordering. Detecting
    truncation requires a trusted checkpoint outside the chain.
 

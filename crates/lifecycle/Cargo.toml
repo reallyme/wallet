@@ -19,6 +19,8 @@ native = ["reallyme-wallet-types/native"]
 wasm = ["reallyme-wallet-types/wasm"]
 
 [dependencies]
+crypto_sha2_256.workspace = true
+reallyme-codec.workspace = true
 reallyme-wallet-types = { path = "../types", version = "0.1.2", default-features = false }
 thiserror.workspace = true
 zeroize = { workspace = true }

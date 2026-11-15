@@ -8,6 +8,7 @@ mod consent_capture;
 mod credential_dispatch;
 mod error;
 mod journal;
+mod migration_store;
 mod store;
 #[cfg(feature = "zk")]
 mod zk_artifact_store;
@@ -21,6 +22,7 @@ pub use journal::{
     OperationIdempotencyKey, OperationJournal, OperationReplayDecision, OperationRequestDigest,
     OperationReservation, OPERATION_IDEMPOTENCY_KEY_LENGTH,
 };
+pub use migration_store::{WalletMigrationCutover, WalletMigrationRevisions, WalletMigrationStore};
 pub use store::{
     CredentialRecordStore, FlowSnapshotStore, OpenId4VciIssuanceCommitResult,
     OpenId4VciIssuanceCommitStore, PreparedZkPresentationCopyStore, PresentationCopyClaimPolicy,

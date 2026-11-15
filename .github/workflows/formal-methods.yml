@@ -150,14 +150,21 @@ jobs:
           java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
             -metadir "${RUNNER_TEMP}/wallet-tlc-checkpoint" LifecycleCheckpoint.tla
 
+          java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
+            -metadir "${RUNNER_TEMP}/wallet-tlc-migration" MigrationCutover.tla
+
           check_counterexample() {
-            local config="$1" invariant="$2" output="${RUNNER_TEMP}/${1}.log" tlc_exit=0
+            local model="$1" config="$2" invariant="$3" output="${RUNNER_TEMP}/${2}.log" tlc_exit=0
             java -XX:+UseParallelGC -Xmx1g -jar "${jar}" -workers 2 \
-              -metadir "${RUNNER_TEMP}/${config%.cfg}" -config "${config}" LifecycleCheckpoint.tla \
+              -metadir "${RUNNER_TEMP}/${config%.cfg}" -config "${config}" "${model}.tla" \
               > "${output}" 2>&1 || tlc_exit=$?
             cat "${output}"
             test "${tlc_exit}" -eq 12
             grep -Fq "Invariant ${invariant} is violated." "${output}"
           }
-          check_counterexample LifecycleCheckpointWithoutHistoryGuard.cfg NoEvidenceReuse
-          check_counterexample LifecycleCheckpointWithoutActivationGuard.cfg NoLifecycleRollback
+          check_counterexample LifecycleCheckpoint LifecycleCheckpointWithoutHistoryGuard.cfg NoEvidenceReuse
+          check_counterexample LifecycleCheckpoint LifecycleCheckpointWithoutActivationGuard.cfg NoLifecycleRollback
+          check_counterexample MigrationCutover MigrationCutoverWithoutAtomicity.cfg NoPartialCommit
+          check_counterexample MigrationCutover MigrationCutoverWithoutDestinationGuard.cfg ExclusiveAuthority
+          check_counterexample MigrationCutover MigrationCutoverWithoutRevisionCheck.cfg CommitUsesCurrentRevision
+          check_counterexample MigrationCutover MigrationCutoverWithoutEvidenceBinding.cfg CommitUsesBoundEvidence

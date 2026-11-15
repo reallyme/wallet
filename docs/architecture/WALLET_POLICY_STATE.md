@@ -106,6 +106,23 @@ remote delivery reconciliation stays with that provider. Providers answering
 `WalletLifecycleRetryReconciliation` for retries; an ordinary empty approval
 cannot authorize them.
 
+## Cross-unit migration cutover
+
+A native host reserves a fresh destination with `BeginMigration` and
+authenticated `PortabilityImport` evidence. That destination carries no
+resume state and can activate only through `WalletMigrationStore`. The
+host authenticates and checks the freshness of both cutover evidence
+records before making the storage call. The exact binding, authority,
+pair of Wallet Units, and observed revisions must agree with the
+destination reservation.
+
+The store changes the active source to `WithdrawalPending` and the
+reserved destination to `Active` together with both unique evidence
+records. A failed write rolls back the entire cutover. Admission for
+either unit reads the current authoritative lifecycle record. Authority
+issued before cutover and offline replicas need fencing wherever their
+regulated effects execute.
+
 ## Issuer nonce state
 
 Wallet retains the digest of an authenticated nonce observation, its trusted

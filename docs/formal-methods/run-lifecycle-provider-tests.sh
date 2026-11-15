@@ -118,7 +118,14 @@ entry = ('name = "reallyme-wallet-keystore"\nversion = "0.1.2"\ndependencies = [
 if text.count(entry) != 1:
     raise SystemExit("unexpected provider Wallet keystore lock entry")
 if entry + ' "subtle",\n' not in text:
-    lock.write_text(text.replace(entry, entry + ' "subtle",\n'))
+    text = text.replace(entry, entry + ' "subtle",\n')
+lifecycle = 'name = "reallyme-wallet-lifecycle"\nversion = "0.1.2"\ndependencies = [\n'
+if text.count(lifecycle) != 1:
+    raise SystemExit("unexpected provider Wallet lifecycle lock entry")
+bindings = ' "reallyme-codec",\n "reallyme-crypto-sha2-256",\n'
+if lifecycle + bindings not in text:
+    text = text.replace(lifecycle, lifecycle + bindings)
+lock.write_text(text)
 PY
 
 if [[ "$mode" == --checkpoint-control ]]; then
@@ -133,6 +140,10 @@ cargo test --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-st
   --test "$checkpoint_suite" --test vaultwallet_r02_recovery_tests
 cargo clippy --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-store \
   --test formal_lifecycle_storage_tests --test "$checkpoint_suite" -- -D warnings
+if [[ -f "$provider/crates/wallet-store/tests/migration_cutover_tests.rs" ]]; then
+  cargo test --locked --manifest-path "$provider/Cargo.toml" -p reallyme-wallet-store \
+    --test migration_cutover_tests
+fi
 if [[ "$native_checkpoint" == true ]]; then
   cargo test --locked --manifest-path "$provider/Cargo.toml" -p reallyme-vaultwallet-sqlite-vaultkit \
     --test checkpoint_retirement_tests
