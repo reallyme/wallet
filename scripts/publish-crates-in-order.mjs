@@ -514,6 +514,18 @@ function inspectPackage(pkg) {
   }
 
   const dryRunArgs = ["publish", "-p", pkg.name, "--dry-run", "--locked"];
+  if (patchArgs.length !== 0) {
+    // Cargo's dry-run verifier resolves sibling crates from the registry.
+    // Build this extracted archive with the exact earlier workspace archives
+    // so default-feature verification exercises the source being reviewed.
+    const buildResult = run("cargo", [
+      "build", "--manifest-path", manifestPath, "--locked", "--offline", ...patchArgs,
+    ]);
+    if (buildResult.status !== 0) {
+      process.exit(buildResult.status ?? 1);
+    }
+    dryRunArgs.push("--no-verify");
+  }
   if (allowDirty) {
     dryRunArgs.push("--allow-dirty");
   }
