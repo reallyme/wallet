@@ -1,7 +1,7 @@
-# Manual EU Conformance
+# Manual Wallet Core Conformance Tests
 
-[EU Conformance](../.github/workflows/eudi-wallet-conformance.yml)
-is a manual conformance-test lane that runs entirely on standard
+[Wallet Core Conformance Tests](../.github/workflows/eudi-wallet-conformance.yml)
+is a manual Wallet core test lane that runs entirely on standard
 GitHub-hosted Linux runners. It requires no separate machine, deployment
 secret, preinstalled release files, or crates.io publishing token. Release
 preparation and framework execution both use Ubuntu 26.04.
@@ -18,7 +18,7 @@ execution, and result validation.
 
 ## Run
 
-In GitHub Actions, select **EU Conformance**, choose **Run workflow**,
+In GitHub Actions, select **Wallet Core Conformance Tests**, choose **Run workflow**,
 and select `main`. Select the framework release, or enter its exact `vX.Y.Z`
 tag in **framework_release_override**. For `code` (the default), enter the
 full Wallet SHA in **target_commit** and its exact retained signed package
@@ -56,28 +56,25 @@ required CLI contract and are not advertised as menu choices.
 
 ## Run names and badges
 
-Runs identify the framework explicitly, for example
-**Identity-Conformance v0.3.3 - Wallet**. GitHub's status icon supplies the outcome.
+Run titles identify the Wallet core profile and the selected Identity Conformance
+version. GitHub's status icon supplies the outcome.
 The successful summary and evidence artifact name use the authenticated framework
 release tag and include the Wallet target version. Full framework, target, and
 dispatcher commits remain in the statement and result.
 
-The README's **EU Conformance** badge reports the latest manual run's outcome.
-**Identity-Conformance Passed** shows the framework version from the most recent
-successful manual run on `main`, for example **v0.3.3 - Wallet**. It reads live
-GitHub workflow history and links to successful runs and their retained evidence.
-A later failure remains visible in the EU status badge. Shields and GitHub image
-caching can delay refreshes.
+The README's **Identity-Conformance Passed** badge links directly to the passing
+Wallet core test run. The README names the tested Wallet version, full source
+commit, and framework release. Update the badge and its evidence reference
+together when recording a new passing result.
 
-**OIDF Conformance** remains pending until the composed OpenID4VCI and OpenID4VP
-Wallet suite has a completed passing result for the selected code. The EU test
-result does not supply an OIDF result. See the [OIDF Wallet harness](README.md#oidf-wallet-harness)
-for that separate runner boundary.
-
-The badges report conformance-test results for the linked profile and code.
-They do not claim an external certification decision. The internal `candidate`
-and `published` target modes record whether release publication was verified;
-they are not included in the public run title or badge.
+**EU Conformance** and **OIDF Conformance** remain pending until each complete
+named profile has a passing statement eligible for the badge for the exact
+Wallet release and commit. A passing badge links directly to its supporting run
+or immutable evidence, with the Wallet version and commit shown alongside it.
+The Wallet core run records incomplete requirements, non-executable cases, and
+partial normative coverage. External suites were outside its scope. See the
+[OIDF Wallet harness](README.md#oidf-wallet-harness) for the composed OpenID4VCI
+and OpenID4VP runner boundary.
 
 ## Verified package preparation
 

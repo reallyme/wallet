@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 
 export const MANUAL_EUDI_WORKFLOW_PATH = ".github/workflows/eudi-wallet-conformance.yml";
 const MAX_WORKFLOW_CHARACTERS = 32_768;
-const REVIEWED_WORKFLOW_SHA256 = "9d38cc393866bf1b603c8758aafb8605a088873162fec86b3022e3018fbf1d01";
+const REVIEWED_WORKFLOW_SHA256 = "0cef463b93afb8e976851f372208d7fc138cbd9fbb946b9bc997bc5d66f84015";
 
 export class ManualEudiWorkflowError extends Error {
   constructor() {

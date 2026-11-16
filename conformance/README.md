@@ -4,9 +4,9 @@ This directory contains executable contracts for Wallet's part of an EUDI
 wallet: pinned standards inputs, requirement mappings, feature manifests,
 synthetic fixtures, shared-vector checks, and tests.
 
-These are engineering evidence, not a certification claim. Passing local tests
-does not establish OIDF approval, certification-body acceptance, or end-to-end
-application readiness.
+Local results document coverage of the Wallet core. OIDF approval,
+certification-body acceptance, and end-to-end application readiness require
+separate evidence.
 
 ## Contents
 
@@ -61,9 +61,9 @@ Identity Conformance or Identity Taxonomy. Taxonomy ledger regeneration is a
 separate producer operation. ZK integration tests exercise the public API and
 Wallet's injected-provider boundary without reading a ZK source checkout.
 
-The separate [manual EUDI Wallet workflow](MANUAL_EUDI_RUN.md) calls a pinned
-Identity Conformance revision on a standard GitHub-hosted Linux runner. The caller
-selects the exact Wallet candidate, release artifact, and component attestation.
+The separate [manual Wallet Core Conformance Tests workflow](MANUAL_EUDI_RUN.md) calls a
+pinned Identity Conformance revision on a standard GitHub-hosted Linux runner.
+The caller selects the exact Wallet commit or release and its package evidence.
 It does not run on pushes, pull requests, schedules, or release publication.
 
 [`external-readiness.json`](reports/external-readiness.json) and

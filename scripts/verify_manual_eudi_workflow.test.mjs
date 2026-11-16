@@ -37,7 +37,7 @@ for (const [name, before, after] of [
   ["publishing token", "${{ github.token }}", "${{ secrets.CARGO_REGISTRY_TOKEN }}"],
   ["dedicated machine", "runs-on: ubuntu-26.04", "runs-on: self-hosted"],
   ["missing bootstrap", "node scripts/resolve_eudi_framework.mjs", "true"],
-  ["unverified candidate", "node scripts/prepare_eudi_release_inputs.mjs", "true"],
+  ["unverified target", "node scripts/prepare_eudi_release_inputs.mjs", "true"],
   ["missing provenance", "python3 identity-conformance/scripts/verify_wallet_package_preflight.py", "true"],
   ["missing package signatures", "gh attestation verify", "echo"],
   ["wrong source", "ref: ${{ steps.prepare.outputs.target_commit }}", "ref: ${{ github.sha }}"],
@@ -70,34 +70,43 @@ test("invalid and oversized input has a fixed domain error", () => {
   }
 });
 
-test("README framework indicator uses successful manual main runs without hard-coded version claims", () => {
+test("README distinguishes the verified framework result from pending complete profiles", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  const indicator = /\[!\[Identity-Conformance Passed\]\(([^)]+)\)\]\(([^)]+)\)/u.exec(readme);
-  assert.notEqual(indicator, null);
-  const badge = new URL(indicator[1]);
-  assert.equal(badge.origin, "https://img.shields.io");
-  assert.equal(badge.pathname, "/badge/dynamic/regex");
-  const api = new URL(badge.searchParams.get("url"));
-  assert.equal(api.origin, "https://api.github.com");
-  assert.equal(api.pathname, "/repos/reallyme/wallet/actions/workflows/eudi-wallet-conformance.yml/runs");
-  assert.deepEqual(Object.fromEntries(api.searchParams), {
-    status: "success", event: "workflow_dispatch", branch: "main", per_page: "1",
-  });
-  assert.equal(badge.searchParams.get("label"), "Identity-Conformance Passed");
-  assert.equal(badge.searchParams.get("replace"), "$1 - Wallet");
-  const extraction = new RegExp(badge.searchParams.get("search"), "u");
-  for (const title of ["Identity Conformance v0.3.3 · Wallet candidate", "Identity-Conformance v0.3.4 - Wallet"]) {
-    const captured = extraction.exec(JSON.stringify({ display_title: title }));
-    assert.notEqual(captured, null);
-    assert.match(captured[1], /^v[0-9]+\.[0-9]+\.[0-9]+$/u);
-  }
-  assert.equal(extraction.exec(JSON.stringify({ display_title: "Unrelated v0.3.3" })), null);
-  const history = new URL(indicator[2]);
-  assert.equal(history.origin, "https://github.com");
-  assert.equal(history.pathname, "/reallyme/wallet/actions/workflows/eudi-wallet-conformance.yml");
-  assert.equal(history.searchParams.get("query"), "event:workflow_dispatch branch:main is:success");
-  assert.ok(readme.indexOf("[![EU Conformance]") < indicator.index);
-  assert.match(readme, /\[!\[OIDF Conformance\]\(https:\/\/img\.shields\.io\/badge\/OIDF_Conformance-pending-yellow\)/u);
-  assert.doesNotMatch(readme, /last successful engineering run|Wallet candidate/iu);
-  assert.doesNotMatch(indicator[0], /v[0-9]+\.[0-9]+\.[0-9]+/u);
+  const runId = "43433075565";
+  const runUrl = `https://github.com/reallyme/wallet/actions/runs/${runId}`;
+  const walletCommit = "63739fc31999ee59594baf8cf5d3c47f67289494";
+  const frameworkTag = "v0.3.3";
+
+  assert.ok(readme.includes(
+    "[![EU Conformance — Pending](https://img.shields.io/badge/EU_Conformance-Pending-yellow)](conformance/MANUAL_EUDI_RUN.md#run-names-and-badges)",
+  ));
+  assert.ok(readme.includes(
+    `[![Identity-Conformance Passed: ${frameworkTag} — Wallet](https://img.shields.io/badge/Identity--Conformance_Passed-${frameworkTag}_%E2%80%94_Wallet-brightgreen)](${runUrl})`,
+  ));
+  assert.ok(readme.includes(
+    `[Run ${runId}](${runUrl})\ntested Wallet \`0.1.2\` at commit \`${walletCommit}\` using\nIdentity-Conformance \`${frameworkTag}\`.`,
+  ));
+  assert.ok(readme.includes(
+    "[![OIDF Conformance — Pending](https://img.shields.io/badge/OIDF_Conformance-Pending-yellow)](conformance/README.md#oidf-wallet-harness)",
+  ));
+  assert.match(
+    readme,
+    /Wallet core profile only, with incomplete\s+requirements, non-executable cases, partial normative coverage, and external\s+suites outside the run\./u,
+  );
+  assert.doesNotMatch(readme, /\[!\[(?:EU|OIDF) Conformance\b(?! — Pending\])/iu);
+  assert.doesNotMatch(readme, /engineering run|\bcandidate\b/iu);
+});
+
+test("workflow output identifies the Wallet core test scope", () => {
+  assert.match(source, /^name: Wallet Core Conformance Tests$/mu);
+  assert.match(source, /^run-name: Wallet Core Conformance Tests · Identity-Conformance /mu);
+  assert.match(source, /^    name: Wallet Core Conformance Tests · Identity-Conformance /mu);
+  assert.match(source, /## Wallet Core Conformance Tests — Passing/u);
+  assert.match(source, /Identity-Conformance Passed: \*\*%s — Wallet\*\*/u);
+  assert.ok(source.includes("Wallet core conformance tests: **%s/%s passed**"));
+  assert.match(source, /This result covers the Wallet core profile only\./u);
+  assert.match(source, /'- EU Conformance: Pending'/u);
+  assert.match(source, /'- OIDF Conformance: Pending'/u);
+  assert.match(source, /^          name: wallet-core-conformance-tests-/mu);
+  assert.doesNotMatch(source, /(?:EU|OIDF) Conformance(?::| —)? (?:passed|passing)|EU Wallet Core Tests|engineering run|Wallet candidate/iu);
 });

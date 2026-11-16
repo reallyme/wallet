@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
-name: EU Conformance
-run-name: Identity-Conformance ${{ inputs.framework_release_override || inputs.framework_release }} - Wallet
+name: Wallet Core Conformance Tests
+run-name: Wallet Core Conformance Tests · Identity-Conformance ${{ inputs.framework_release_override || inputs.framework_release }} — Wallet
 
 on:
   workflow_dispatch:
@@ -54,7 +54,7 @@ concurrency:
 
 jobs:
   conformance:
-    name: EU Conformance · Identity-Conformance ${{ inputs.framework_release_override || inputs.framework_release }}
+    name: Wallet Core Conformance Tests · Identity-Conformance ${{ inputs.framework_release_override || inputs.framework_release }}
     if: github.repository == 'reallyme/wallet' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 150
@@ -331,14 +331,18 @@ jobs:
             --output "${statement}"
           discovered="$(jq -er '.test_execution.discovered_test_count' "${result}")"
           passed="$(jq -er '.test_execution.passed_test_count' "${result}")"
-          printf '## EU Conformance passed — Identity-Conformance %s\n\nTarget: **Wallet %s @ %s**\n\nFramework commit: **%s**\n\nWorkspace tests: **%s/%s**\n' \
-            "${FRAMEWORK_RELEASE_TAG}" "${TARGET_VERSION}" "${TARGET_COMMIT}" \
-            "${FRAMEWORK_COMMIT}" "${passed}" "${discovered}" >> "${GITHUB_STEP_SUMMARY}"
+          {
+            printf '## Wallet Core Conformance Tests — Passing\n\nIdentity-Conformance Passed: **%s — Wallet**\n\nTarget: **Wallet %s @ %s**\n\nFramework commit: **%s**\n\nWallet core conformance tests: **%s/%s passed**\n' \
+              "${FRAMEWORK_RELEASE_TAG}" "${TARGET_VERSION}" "${TARGET_COMMIT}" \
+              "${FRAMEWORK_COMMIT}" "${passed}" "${discovered}"
+            printf '\nThis count covers the Wallet workspace tests in the core profile. Framework probes are reported in the evidence artifact.\n\nThis result covers the Wallet core profile only.\n\n'
+            printf '%s\n' '- EU Conformance: Pending' '- OIDF Conformance: Pending'
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload Wallet conformance evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wallet-eu-conformance-identity-conformance-${{ steps.framework.outputs.tag }}-wallet-${{ steps.prepare.outputs.target_version }}-${{ steps.prepare.outputs.target_commit }}-${{ github.run_id }}
+          name: wallet-core-conformance-tests-${{ steps.framework.outputs.tag }}-wallet-${{ steps.prepare.outputs.target_version }}-${{ steps.prepare.outputs.target_commit }}-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/eudi-wallet-conformance-result.json
             ${{ runner.temp }}/wallet-conformance-statement.json

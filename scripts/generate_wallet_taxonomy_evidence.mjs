@@ -32,7 +32,7 @@ const object = (value) =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-/** Disposition the exact assigned inventory without claiming platform implementation. */
+/** Disposition the exact assigned inventory without claiming absent implementation. */
 export function buildWalletLedger(inventory, sourceRevision) {
   if (
     !object(inventory) ||
@@ -78,8 +78,8 @@ export function buildWalletLedger(inventory, sourceRevision) {
     rows.push({
       requirement_id: requirement.requirement_id,
       requirement_sha256: requirement.requirement_sha256,
-      status: "not_applicable",
-      reason_code: "capability_not_selected",
+      status: "blocked",
+      reason_code: "implementation_not_found_after_review",
       evidence: [],
     });
   }

@@ -22,10 +22,14 @@ const inventory = () => ({
     },
   ],
 });
-test("platform delegation never becomes implementation evidence", () => {
+test("missing conditional implementation is explicit rather than silently not applicable", () => {
   const ledger = buildWalletLedger(inventory(), revision);
   assert.equal(ledger.requirements.length, 1);
-  assert.equal(ledger.requirements[0].status, "not_applicable");
+  assert.equal(ledger.requirements[0].status, "blocked");
+  assert.equal(
+    ledger.requirements[0].reason_code,
+    "implementation_not_found_after_review",
+  );
   assert.deepEqual(ledger.requirements[0].evidence, []);
 });
 test("new requirements, duplicate identities and tampered hashes fail closed", () => {

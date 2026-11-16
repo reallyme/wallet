@@ -18,8 +18,8 @@ on:
   push:
     branches:
       - main
-    # Release preflight requires successful exact-commit evidence. Manually
-    # dispatch this workflow when a Markdown-only HEAD is a release candidate.
+    # Release preflight requires a successful CI run for the exact release
+    # commit. Dispatch this workflow manually if that commit only changes Markdown.
     paths-ignore:
       - "**/*.md"
 
