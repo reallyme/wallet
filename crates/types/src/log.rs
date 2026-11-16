@@ -51,6 +51,9 @@ pub struct TransactionLogEntry {
     pub entry_hash: [u8; TRANSACTION_LOG_HASH_BYTES],
 }
 
+/// Maximum encoded receipt admitted to the Wallet QTSP trust boundary.
+pub const MAX_QTSP_DECISION_RECEIPT_BYTES: usize = 16 * 1024;
+
 /// Audit outcome for trust, status, and QTSP decisions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum DecisionOutcome {

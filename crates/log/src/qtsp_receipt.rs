@@ -6,15 +6,13 @@
 
 use reallyme_wallet_types::{
     DecisionOutcome, NonEmptyIdentifier, QtspDecisionKind, QtspDecisionRecord, UnixTimestamp,
-    TRANSACTION_LOG_HASH_BYTES,
+    MAX_QTSP_DECISION_RECEIPT_BYTES, TRANSACTION_LOG_HASH_BYTES,
 };
 use secrecy::{ExposeSecret, SecretBox};
 use thiserror::Error;
 use zeroize::ZeroizeOnDrop;
 
 use crate::{validate::qtsp_artifact_digest, WalletLogErrorReason, WalletLogResult};
-
-const MAX_DECISION_RECEIPT_BYTES: usize = 16 * 1024;
 
 /// Result of binding a verifier-issued receipt to a Wallet audit decision.
 pub type QtspDecisionReceiptResult<T> = Result<T, QtspDecisionReceiptError>;
@@ -87,7 +85,7 @@ impl QtspDecisionReceipt {
     /// Accept an owned encoded receipt. Trust is established by the verifier at use.
     pub fn new(encoded: SecretBox<[u8]>) -> QtspDecisionReceiptResult<Self> {
         let bytes = encoded.expose_secret();
-        if bytes.is_empty() || bytes.len() > MAX_DECISION_RECEIPT_BYTES {
+        if bytes.is_empty() || bytes.len() > MAX_QTSP_DECISION_RECEIPT_BYTES {
             return Err(QtspDecisionReceiptError::new(
                 QtspDecisionReceiptErrorReason::InvalidReceiptSize,
             ));

@@ -30,7 +30,7 @@ fn encode_message<M: Message>(message: &M) -> ProtoResult<Zeroizing<Vec<u8>>> {
     encode_message_with_limit(message, MAX_WALLET_PROTO_MESSAGE_BYTES)
 }
 
-fn encode_message_with_limit<M: Message>(
+pub(crate) fn encode_message_with_limit<M: Message>(
     message: &M,
     max_bytes: usize,
 ) -> ProtoResult<Zeroizing<Vec<u8>>> {

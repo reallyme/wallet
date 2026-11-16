@@ -55,6 +55,8 @@ pub mod __buffa {
         reg.register_json_any(super::__DISCLOSED_ATTRIBUTE_JSON_ANY);
         reg.register_json_any(super::__TRANSACTION_LOG_ENTRY_JSON_ANY);
         reg.register_json_any(super::__QTSP_DECISION_RECORD_JSON_ANY);
+        reg.register_json_any(super::__QTSP_DECISION_AUDIT_KEY_JSON_ANY);
+        reg.register_json_any(super::__QTSP_DECISION_AUDIT_RECORD_JSON_ANY);
         reg.register_json_any(super::__FLOW_SNAPSHOT_JSON_ANY);
         reg.register_json_any(super::__WALLET_LIFECYCLE_RECORD_JSON_ANY);
         reg.register_json_any(super::__WALLET_LIFECYCLE_EVIDENCE_RECORD_JSON_ANY);

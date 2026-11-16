@@ -12,6 +12,7 @@ mod codec;
 mod execution;
 #[path = "policy_records/history.rs"]
 mod history;
+mod qtsp_audit;
 #[path = "policy_records/receipt.rs"]
 mod receipt;
 #[path = "policy_records/reuse.rs"]
@@ -28,3 +29,8 @@ mod tests;
 
 /// Maximum canonical policy persistence record before provider encryption.
 pub const MAX_POLICY_RECORD_BYTES: usize = 4_194_304;
+
+pub use qtsp_audit::{
+    decode_qtsp_decision_audit_record, encode_qtsp_decision_audit_key,
+    encode_qtsp_decision_audit_record, qtsp_decision_audit_key,
+};

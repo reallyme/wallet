@@ -479,6 +479,27 @@ message QtspDecisionRecord {
   UnixTimestamp decided_at = 4;
 }
 
+// QtspDecisionAuditKey identifies one decision in one Wallet Unit. Outcome,
+// policy, evidence and receipt bytes are deliberately outside the key.
+// reallyme.security: sensitive-owner
+message QtspDecisionAuditKey {
+  string wallet_instance_id = 1;
+  QtspDecisionKind kind = 2;
+  string input_sha256_b64url = 3;
+  UnixTimestamp decided_at = 4;
+}
+
+// QtspDecisionAuditRecord is the protected, receipt-backed persistence record.
+// Its presence does not authenticate the receipt. Reverify it before use.
+// reallyme.security: sensitive-owner
+message QtspDecisionAuditRecord {
+  QtspDecisionRecord decision = 1;
+  string wallet_instance_id = 2;
+  bytes policy_sha256 = 3;
+  bytes evidence_sha256 = 4;
+  bytes signed_receipt = 5;
+}
+
 // FlowSnapshot is a proto-first resumable flow state envelope. The state bytes
 // are encoded by wallet-core, not JSON.
 message FlowSnapshot {

@@ -35,7 +35,10 @@ fn decode_message<M: Message>(bytes: &[u8]) -> ProtoResult<M> {
     decode_message_with_limit(bytes, MAX_WALLET_PROTO_MESSAGE_BYTES)
 }
 
-fn decode_message_with_limit<M: Message>(bytes: &[u8], max_bytes: usize) -> ProtoResult<M> {
+pub(crate) fn decode_message_with_limit<M: Message>(
+    bytes: &[u8],
+    max_bytes: usize,
+) -> ProtoResult<M> {
     if bytes.len() > max_bytes {
         return Err(ProtoError::new(ProtoErrorReason::MessageTooLarge));
     }

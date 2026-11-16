@@ -11408,6 +11408,603 @@ pub const __QTSP_DECISION_RECORD_JSON_ANY: ::buffa::type_registry::JsonAnyEntry 
     from_json: ::buffa::type_registry::any_from_json::<QtspDecisionRecord>,
     is_wkt: false,
 };
+/// QtspDecisionAuditKey identifies one decision in one Wallet Unit. Outcome,
+/// policy, evidence and receipt bytes are deliberately outside the key.
+/// reallyme.security: sensitive-owner
+#[derive(Clone, PartialEq, Default)]
+#[derive(::serde::Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct QtspDecisionAuditKey {
+    /// Field 1: `wallet_instance_id`
+    #[serde(
+        rename = "walletInstanceId",
+        alias = "wallet_instance_id",
+        with = "::buffa::json_helpers::proto_string",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+    )]
+    pub wallet_instance_id: ::buffa::alloc::string::String,
+    /// Field 2: `kind`
+    #[serde(
+        rename = "kind",
+        with = "::buffa::json_helpers::proto_enum",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_default_enum_value"
+    )]
+    pub kind: ::buffa::EnumValue<QtspDecisionKind>,
+    /// Field 3: `input_sha256_b64url`
+    #[serde(
+        rename = "inputSha256B64url",
+        alias = "input_sha256_b64url",
+        with = "::buffa::json_helpers::proto_string",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+    )]
+    pub input_sha256_b64url: ::buffa::alloc::string::String,
+    /// Field 4: `decided_at`
+    #[serde(
+        rename = "decidedAt",
+        alias = "decided_at",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_unset_message_field"
+    )]
+    pub decided_at: ::buffa::MessageField<UnixTimestamp, ::buffa::Inline<UnixTimestamp>>,
+    #[serde(skip)]
+    #[doc(hidden)]
+    pub __buffa_unknown_fields: ::buffa::UnknownFields,
+}
+impl ::core::fmt::Debug for QtspDecisionAuditKey {
+    fn fmt(&self, formatter: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        formatter.write_str("QtspDecisionAuditKey(<redacted>)")
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for QtspDecisionAuditKey {
+    fn deserialize<D>(deserializer: D) -> ::core::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        fn deserialize_zeroizing_string<'de, D>(
+            deserializer: D,
+        ) -> ::core::result::Result<::zeroize::Zeroizing<::buffa::alloc::string::String>, D::Error>
+        where
+            D: ::serde::Deserializer<'de>,
+        {
+            ::buffa::json_helpers::proto_string::deserialize(deserializer)
+                .map(::zeroize::Zeroizing::new)
+        }
+
+        #[derive(Default, ::serde::Deserialize)]
+        #[serde(default, deny_unknown_fields)]
+        struct Wire {
+#[serde(
+rename = "walletInstanceId",
+alias = "wallet_instance_id",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+, deserialize_with = "deserialize_zeroizing_string")]
+            wallet_instance_id: ::zeroize::Zeroizing<::buffa::alloc::string::String>,
+#[serde(
+rename = "kind",
+with = "::buffa::json_helpers::proto_enum",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_default_enum_value"
+)]
+            kind: ::buffa::EnumValue<QtspDecisionKind>,
+#[serde(
+rename = "inputSha256B64url",
+alias = "input_sha256_b64url",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+, deserialize_with = "deserialize_zeroizing_string")]
+            input_sha256_b64url: ::zeroize::Zeroizing<::buffa::alloc::string::String>,
+#[serde(
+rename = "decidedAt",
+alias = "decided_at",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_unset_message_field"
+)]
+            decided_at: ::buffa::MessageField<UnixTimestamp, ::buffa::Inline<UnixTimestamp>>,
+        }
+
+        let mut wire = Wire::deserialize(deserializer)?;
+        ::core::result::Result::Ok(Self {
+            wallet_instance_id: ::core::mem::take(&mut *wire.wallet_instance_id),
+            kind: wire.kind,
+            input_sha256_b64url: ::core::mem::take(&mut *wire.input_sha256_b64url),
+            decided_at: wire.decided_at,
+            __buffa_unknown_fields: ::core::default::Default::default(),
+        })
+    }
+}
+impl ::core::ops::Drop for QtspDecisionAuditKey {
+    fn drop(&mut self) {
+        ::zeroize::Zeroize::zeroize(&mut self.wallet_instance_id);
+        ::zeroize::Zeroize::zeroize(&mut self.input_sha256_b64url);
+        __reallyme_zeroize_unknown_fields(&mut self.__buffa_unknown_fields);
+    }
+}
+impl ::zeroize::ZeroizeOnDrop for QtspDecisionAuditKey {}
+impl QtspDecisionAuditKey {
+    /// Protobuf type URL for this message, for use with `Any::pack` and
+    /// `Any::unpack_if`.
+    ///
+    /// Format: `type.googleapis.com/<fully.qualified.TypeName>`
+    pub const TYPE_URL: &'static str = "type.googleapis.com/reallyme.wallet.v1.QtspDecisionAuditKey";
+}
+::buffa::impl_default_instance!(QtspDecisionAuditKey);
+impl ::buffa::MessageName for QtspDecisionAuditKey {
+    const PACKAGE: &'static str = "reallyme.wallet.v1";
+    const NAME: &'static str = "QtspDecisionAuditKey";
+    const FULL_NAME: &'static str = "reallyme.wallet.v1.QtspDecisionAuditKey";
+    const TYPE_URL: &'static str = "type.googleapis.com/reallyme.wallet.v1.QtspDecisionAuditKey";
+}
+impl ::buffa::Message for QtspDecisionAuditKey {
+    /// Returns the total encoded size in bytes.
+    ///
+    /// Accumulates in `u64` (which cannot overflow for in-memory
+    /// data) and saturates to `u32` at return, so a message whose
+    /// encoded size exceeds the 2 GiB protobuf limit yields a value
+    /// above [`::buffa::MAX_MESSAGE_BYTES`] that the encode entry
+    /// points reject, never a silently wrapped size.
+    #[allow(clippy::let_and_return)]
+    fn compute_size(&self, __cache: &mut ::buffa::SizeCache) -> u32 {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        let mut size = 0u64;
+        if !self.wallet_instance_id.is_empty() {
+            size
+                += 1u64
+                    + ::buffa::types::string_encoded_len(&self.wallet_instance_id)
+                        as u64;
+        }
+        {
+            let val = self.kind.to_i32();
+            if val != 0 {
+                size += 1u64 + ::buffa::types::int32_encoded_len(val) as u64;
+            }
+        }
+        if !self.input_sha256_b64url.is_empty() {
+            size
+                += 1u64
+                    + ::buffa::types::string_encoded_len(&self.input_sha256_b64url)
+                        as u64;
+        }
+        if self.decided_at.is_set() {
+            let __slot = __cache.reserve();
+            let inner_size = self.decided_at.compute_size(__cache);
+            __cache.set(__slot, inner_size);
+            size
+                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
+                    + inner_size as u64;
+        }
+        size += self.__buffa_unknown_fields.encoded_len() as u64;
+        ::buffa::saturate_size(size)
+    }
+    fn write_to(
+        &self,
+        __cache: &mut ::buffa::SizeCache,
+        buf: &mut impl ::buffa::EncodeSink,
+    ) {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        if !self.wallet_instance_id.is_empty() {
+            ::buffa::types::put_string_field(1u32, &self.wallet_instance_id, buf);
+        }
+        {
+            let val = self.kind.to_i32();
+            if val != 0 {
+                ::buffa::types::put_int32_field(2u32, val, buf);
+            }
+        }
+        if !self.input_sha256_b64url.is_empty() {
+            ::buffa::types::put_string_field(3u32, &self.input_sha256_b64url, buf);
+        }
+        if self.decided_at.is_set() {
+            ::buffa::types::put_len_delimited_header(
+                4u32,
+                u64::from(__cache.consume_next()),
+                buf,
+            );
+            self.decided_at.write_to(__cache, buf);
+        }
+        self.__buffa_unknown_fields.write_to(buf);
+    }
+    fn merge_field(
+        &mut self,
+        tag: ::buffa::encoding::Tag,
+        buf: &mut impl ::buffa::bytes::Buf,
+        ctx: ::buffa::DecodeContext<'_>,
+    ) -> ::core::result::Result<(), ::buffa::DecodeError> {
+        #[allow(unused_imports)]
+        use ::buffa::bytes::Buf as _;
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        match tag.field_number() {
+            1u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.wallet_instance_id, buf)?;
+            }
+            2u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::Varint,
+                )?;
+                self.kind = ::buffa::EnumValue::from(::buffa::types::decode_int32(buf)?);
+            }
+            3u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.input_sha256_b64url, buf)?;
+            }
+            4u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::Message::merge_length_delimited(
+                    self.decided_at.get_or_insert_default(),
+                    buf,
+                    ctx,
+                )?;
+            }
+            _ => {
+                self.__buffa_unknown_fields
+                    .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
+            }
+        }
+        ::core::result::Result::Ok(())
+    }
+    fn clear(&mut self) {
+        ::zeroize::Zeroize::zeroize(&mut self.wallet_instance_id);
+        self.kind = ::buffa::EnumValue::from(0);
+        ::zeroize::Zeroize::zeroize(&mut self.input_sha256_b64url);
+        self.decided_at = ::buffa::MessageField::none();
+        __reallyme_zeroize_unknown_fields(&mut self.__buffa_unknown_fields);
+    }
+}
+impl ::buffa::ExtensionSet for QtspDecisionAuditKey {
+    const PROTO_FQN: &'static str = "reallyme.wallet.v1.QtspDecisionAuditKey";
+    fn unknown_fields(&self) -> &::buffa::UnknownFields {
+        &self.__buffa_unknown_fields
+    }
+    fn unknown_fields_mut(&mut self) -> &mut ::buffa::UnknownFields {
+        &mut self.__buffa_unknown_fields
+    }
+}
+impl ::buffa::json_helpers::ProtoElemJson for QtspDecisionAuditKey {
+    fn serialize_proto_json<S: ::serde::Serializer>(
+        v: &Self,
+        s: S,
+    ) -> ::core::result::Result<S::Ok, S::Error> {
+        ::serde::Serialize::serialize(v, s)
+    }
+    fn deserialize_proto_json<'de, D: ::serde::Deserializer<'de>>(
+        d: D,
+    ) -> ::core::result::Result<Self, D::Error> {
+        <Self as ::serde::Deserialize>::deserialize(d)
+    }
+}
+#[doc(hidden)]
+pub const __QTSP_DECISION_AUDIT_KEY_JSON_ANY: ::buffa::type_registry::JsonAnyEntry = ::buffa::type_registry::JsonAnyEntry {
+    type_url: "type.googleapis.com/reallyme.wallet.v1.QtspDecisionAuditKey",
+    to_json: ::buffa::type_registry::any_to_json::<QtspDecisionAuditKey>,
+    from_json: ::buffa::type_registry::any_from_json::<QtspDecisionAuditKey>,
+    is_wkt: false,
+};
+/// QtspDecisionAuditRecord is the protected, receipt-backed persistence record.
+/// Its presence does not authenticate the receipt. Reverify it before use.
+/// reallyme.security: sensitive-owner
+#[derive(Clone, PartialEq, Default)]
+#[derive(::serde::Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct QtspDecisionAuditRecord {
+    /// Field 1: `decision`
+    #[serde(
+        rename = "decision",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_unset_message_field"
+    )]
+    pub decision: ::buffa::MessageField<
+        QtspDecisionRecord,
+        ::buffa::Inline<QtspDecisionRecord>,
+    >,
+    /// Field 2: `wallet_instance_id`
+    #[serde(
+        rename = "walletInstanceId",
+        alias = "wallet_instance_id",
+        with = "::buffa::json_helpers::proto_string",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+    )]
+    pub wallet_instance_id: ::buffa::alloc::string::String,
+    /// Field 3: `policy_sha256`
+    #[serde(
+        rename = "policySha256",
+        alias = "policy_sha256",
+        with = "::buffa::json_helpers::bytes",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_bytes"
+    )]
+    pub policy_sha256: ::buffa::alloc::vec::Vec<u8>,
+    /// Field 4: `evidence_sha256`
+    #[serde(
+        rename = "evidenceSha256",
+        alias = "evidence_sha256",
+        with = "::buffa::json_helpers::bytes",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_bytes"
+    )]
+    pub evidence_sha256: ::buffa::alloc::vec::Vec<u8>,
+    /// Field 5: `signed_receipt`
+    #[serde(
+        rename = "signedReceipt",
+        alias = "signed_receipt",
+        with = "::buffa::json_helpers::bytes",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_bytes"
+    )]
+    pub signed_receipt: ::buffa::alloc::vec::Vec<u8>,
+    #[serde(skip)]
+    #[doc(hidden)]
+    pub __buffa_unknown_fields: ::buffa::UnknownFields,
+}
+impl ::core::fmt::Debug for QtspDecisionAuditRecord {
+    fn fmt(&self, formatter: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        formatter.write_str("QtspDecisionAuditRecord(<redacted>)")
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for QtspDecisionAuditRecord {
+    fn deserialize<D>(deserializer: D) -> ::core::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        fn deserialize_zeroizing_string<'de, D>(
+            deserializer: D,
+        ) -> ::core::result::Result<::zeroize::Zeroizing<::buffa::alloc::string::String>, D::Error>
+        where
+            D: ::serde::Deserializer<'de>,
+        {
+            ::buffa::json_helpers::proto_string::deserialize(deserializer)
+                .map(::zeroize::Zeroizing::new)
+        }
+
+        fn deserialize_zeroizing_bytes<'de, D>(
+            deserializer: D,
+        ) -> ::core::result::Result<::zeroize::Zeroizing<::buffa::alloc::vec::Vec<u8>>, D::Error>
+        where
+            D: ::serde::Deserializer<'de>,
+        {
+            ::buffa::json_helpers::bytes::deserialize(deserializer)
+                .map(::zeroize::Zeroizing::new)
+        }
+
+        #[derive(Default, ::serde::Deserialize)]
+        #[serde(default, deny_unknown_fields)]
+        struct Wire {
+#[serde(
+rename = "decision",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_unset_message_field"
+)]
+            decision: ::buffa::MessageField< QtspDecisionRecord, ::buffa::Inline<QtspDecisionRecord>, >,
+#[serde(
+rename = "walletInstanceId",
+alias = "wallet_instance_id",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+, deserialize_with = "deserialize_zeroizing_string")]
+            wallet_instance_id: ::zeroize::Zeroizing<::buffa::alloc::string::String>,
+#[serde(
+rename = "policySha256",
+alias = "policy_sha256",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_bytes"
+, deserialize_with = "deserialize_zeroizing_bytes")]
+            policy_sha256: ::zeroize::Zeroizing<::buffa::alloc::vec::Vec<u8>>,
+#[serde(
+rename = "evidenceSha256",
+alias = "evidence_sha256",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_bytes"
+, deserialize_with = "deserialize_zeroizing_bytes")]
+            evidence_sha256: ::zeroize::Zeroizing<::buffa::alloc::vec::Vec<u8>>,
+#[serde(
+rename = "signedReceipt",
+alias = "signed_receipt",
+skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_bytes"
+, deserialize_with = "deserialize_zeroizing_bytes")]
+            signed_receipt: ::zeroize::Zeroizing<::buffa::alloc::vec::Vec<u8>>,
+        }
+
+        let mut wire = Wire::deserialize(deserializer)?;
+        ::core::result::Result::Ok(Self {
+            decision: wire.decision,
+            wallet_instance_id: ::core::mem::take(&mut *wire.wallet_instance_id),
+            policy_sha256: ::core::mem::take(&mut *wire.policy_sha256),
+            evidence_sha256: ::core::mem::take(&mut *wire.evidence_sha256),
+            signed_receipt: ::core::mem::take(&mut *wire.signed_receipt),
+            __buffa_unknown_fields: ::core::default::Default::default(),
+        })
+    }
+}
+impl ::core::ops::Drop for QtspDecisionAuditRecord {
+    fn drop(&mut self) {
+        ::zeroize::Zeroize::zeroize(&mut self.wallet_instance_id);
+        ::zeroize::Zeroize::zeroize(&mut self.policy_sha256);
+        ::zeroize::Zeroize::zeroize(&mut self.evidence_sha256);
+        ::zeroize::Zeroize::zeroize(&mut self.signed_receipt);
+        __reallyme_zeroize_unknown_fields(&mut self.__buffa_unknown_fields);
+    }
+}
+impl ::zeroize::ZeroizeOnDrop for QtspDecisionAuditRecord {}
+impl QtspDecisionAuditRecord {
+    /// Protobuf type URL for this message, for use with `Any::pack` and
+    /// `Any::unpack_if`.
+    ///
+    /// Format: `type.googleapis.com/<fully.qualified.TypeName>`
+    pub const TYPE_URL: &'static str = "type.googleapis.com/reallyme.wallet.v1.QtspDecisionAuditRecord";
+}
+::buffa::impl_default_instance!(QtspDecisionAuditRecord);
+impl ::buffa::MessageName for QtspDecisionAuditRecord {
+    const PACKAGE: &'static str = "reallyme.wallet.v1";
+    const NAME: &'static str = "QtspDecisionAuditRecord";
+    const FULL_NAME: &'static str = "reallyme.wallet.v1.QtspDecisionAuditRecord";
+    const TYPE_URL: &'static str = "type.googleapis.com/reallyme.wallet.v1.QtspDecisionAuditRecord";
+}
+impl ::buffa::Message for QtspDecisionAuditRecord {
+    /// Returns the total encoded size in bytes.
+    ///
+    /// Accumulates in `u64` (which cannot overflow for in-memory
+    /// data) and saturates to `u32` at return, so a message whose
+    /// encoded size exceeds the 2 GiB protobuf limit yields a value
+    /// above [`::buffa::MAX_MESSAGE_BYTES`] that the encode entry
+    /// points reject, never a silently wrapped size.
+    #[allow(clippy::let_and_return)]
+    fn compute_size(&self, __cache: &mut ::buffa::SizeCache) -> u32 {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        let mut size = 0u64;
+        if self.decision.is_set() {
+            let __slot = __cache.reserve();
+            let inner_size = self.decision.compute_size(__cache);
+            __cache.set(__slot, inner_size);
+            size
+                += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
+                    + inner_size as u64;
+        }
+        if !self.wallet_instance_id.is_empty() {
+            size
+                += 1u64
+                    + ::buffa::types::string_encoded_len(&self.wallet_instance_id)
+                        as u64;
+        }
+        if !self.policy_sha256.is_empty() {
+            size += 1u64 + ::buffa::types::bytes_encoded_len(&self.policy_sha256) as u64;
+        }
+        if !self.evidence_sha256.is_empty() {
+            size
+                += 1u64
+                    + ::buffa::types::bytes_encoded_len(&self.evidence_sha256) as u64;
+        }
+        if !self.signed_receipt.is_empty() {
+            size
+                += 1u64 + ::buffa::types::bytes_encoded_len(&self.signed_receipt) as u64;
+        }
+        size += self.__buffa_unknown_fields.encoded_len() as u64;
+        ::buffa::saturate_size(size)
+    }
+    fn write_to(
+        &self,
+        __cache: &mut ::buffa::SizeCache,
+        buf: &mut impl ::buffa::EncodeSink,
+    ) {
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        if self.decision.is_set() {
+            ::buffa::types::put_len_delimited_header(
+                1u32,
+                u64::from(__cache.consume_next()),
+                buf,
+            );
+            self.decision.write_to(__cache, buf);
+        }
+        if !self.wallet_instance_id.is_empty() {
+            ::buffa::types::put_string_field(2u32, &self.wallet_instance_id, buf);
+        }
+        if !self.policy_sha256.is_empty() {
+            ::buffa::types::put_shared_bytes_field(3u32, &self.policy_sha256, buf);
+        }
+        if !self.evidence_sha256.is_empty() {
+            ::buffa::types::put_shared_bytes_field(4u32, &self.evidence_sha256, buf);
+        }
+        if !self.signed_receipt.is_empty() {
+            ::buffa::types::put_shared_bytes_field(5u32, &self.signed_receipt, buf);
+        }
+        self.__buffa_unknown_fields.write_to(buf);
+    }
+    fn merge_field(
+        &mut self,
+        tag: ::buffa::encoding::Tag,
+        buf: &mut impl ::buffa::bytes::Buf,
+        ctx: ::buffa::DecodeContext<'_>,
+    ) -> ::core::result::Result<(), ::buffa::DecodeError> {
+        #[allow(unused_imports)]
+        use ::buffa::bytes::Buf as _;
+        #[allow(unused_imports)]
+        use ::buffa::Enumeration as _;
+        match tag.field_number() {
+            1u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::Message::merge_length_delimited(
+                    self.decision.get_or_insert_default(),
+                    buf,
+                    ctx,
+                )?;
+            }
+            2u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.wallet_instance_id, buf)?;
+            }
+            3u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_bytes(&mut self.policy_sha256, buf)?;
+            }
+            4u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_bytes(&mut self.evidence_sha256, buf)?;
+            }
+            5u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_bytes(&mut self.signed_receipt, buf)?;
+            }
+            _ => {
+                self.__buffa_unknown_fields
+                    .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
+            }
+        }
+        ::core::result::Result::Ok(())
+    }
+    fn clear(&mut self) {
+        self.decision = ::buffa::MessageField::none();
+        ::zeroize::Zeroize::zeroize(&mut self.wallet_instance_id);
+        ::zeroize::Zeroize::zeroize(&mut self.policy_sha256);
+        ::zeroize::Zeroize::zeroize(&mut self.evidence_sha256);
+        ::zeroize::Zeroize::zeroize(&mut self.signed_receipt);
+        __reallyme_zeroize_unknown_fields(&mut self.__buffa_unknown_fields);
+    }
+}
+impl ::buffa::ExtensionSet for QtspDecisionAuditRecord {
+    const PROTO_FQN: &'static str = "reallyme.wallet.v1.QtspDecisionAuditRecord";
+    fn unknown_fields(&self) -> &::buffa::UnknownFields {
+        &self.__buffa_unknown_fields
+    }
+    fn unknown_fields_mut(&mut self) -> &mut ::buffa::UnknownFields {
+        &mut self.__buffa_unknown_fields
+    }
+}
+impl ::buffa::json_helpers::ProtoElemJson for QtspDecisionAuditRecord {
+    fn serialize_proto_json<S: ::serde::Serializer>(
+        v: &Self,
+        s: S,
+    ) -> ::core::result::Result<S::Ok, S::Error> {
+        ::serde::Serialize::serialize(v, s)
+    }
+    fn deserialize_proto_json<'de, D: ::serde::Deserializer<'de>>(
+        d: D,
+    ) -> ::core::result::Result<Self, D::Error> {
+        <Self as ::serde::Deserialize>::deserialize(d)
+    }
+}
+#[doc(hidden)]
+pub const __QTSP_DECISION_AUDIT_RECORD_JSON_ANY: ::buffa::type_registry::JsonAnyEntry = ::buffa::type_registry::JsonAnyEntry {
+    type_url: "type.googleapis.com/reallyme.wallet.v1.QtspDecisionAuditRecord",
+    to_json: ::buffa::type_registry::any_to_json::<QtspDecisionAuditRecord>,
+    from_json: ::buffa::type_registry::any_from_json::<QtspDecisionAuditRecord>,
+    is_wkt: false,
+};
 /// FlowSnapshot is a proto-first resumable flow state envelope. The state bytes
 /// are encoded by wallet-core, not JSON.
 #[derive(Clone, PartialEq, Default)]

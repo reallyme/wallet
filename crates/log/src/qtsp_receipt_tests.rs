@@ -8,7 +8,7 @@ use secrecy::SecretBox;
 use super::{
     verify_qtsp_decision, QtspDecisionContext, QtspDecisionReceipt, QtspDecisionReceiptClaims,
     QtspDecisionReceiptError, QtspDecisionReceiptErrorReason as Reason, QtspDecisionReceiptResult,
-    QtspDecisionReceiptVerifier, QtspDecisionRecord, MAX_DECISION_RECEIPT_BYTES,
+    QtspDecisionReceiptVerifier, QtspDecisionRecord, MAX_QTSP_DECISION_RECEIPT_BYTES,
 };
 
 const RECEIPT: &[u8] = b"test verifier envelope";
@@ -120,7 +120,7 @@ fn rejects_a_signed_but_unrelated_receipt_and_an_unauthenticated_envelope(
 
 #[test]
 fn rejects_empty_and_oversized_receipts() {
-    for length in [0, MAX_DECISION_RECEIPT_BYTES + 1] {
+    for length in [0, MAX_QTSP_DECISION_RECEIPT_BYTES + 1] {
         let result = QtspDecisionReceipt::new(SecretBox::new(vec![0; length].into_boxed_slice()));
         assert!(matches!(result, Err(error) if error.reason == Reason::InvalidReceiptSize));
     }

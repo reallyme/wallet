@@ -52,7 +52,7 @@ pub use issuance::{
 pub use issuer_metadata_profile::OpenId4VciIssuerMetadataProfile;
 pub use log::{
     DecisionOutcome, DisclosedAttribute, QtspDecisionKind, QtspDecisionRecord, TransactionLogEntry,
-    TransactionPurpose, TRANSACTION_LOG_HASH_BYTES,
+    TransactionPurpose, MAX_QTSP_DECISION_RECEIPT_BYTES, TRANSACTION_LOG_HASH_BYTES,
 };
 pub use revision::{RecordRevision, Versioned};
 pub use storage::{
