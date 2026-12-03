@@ -15,7 +15,7 @@ const source = readFileSync(new URL(`../${MANUAL_EUDI_WORKFLOW_PATH}`, import.me
 
 test("manual dispatcher selects a published release through its authenticated bootstrap", () => {
   const result = verifyManualEudiWorkflow(source);
-  assert.equal(result.frameworkRelease, "v0.3.5");
+  assert.equal(result.frameworkRelease, "v0.3.6");
   assert.deepEqual(verifyManualEudiWorkflow(source.replaceAll("\n", "\r\n")), result);
   assert.doesNotMatch(source, /runs-on: self-hosted|secrets:|\/protected-inputs/u);
   assert.ok(source.indexOf("Authenticate published framework before executing it") <
@@ -59,7 +59,7 @@ for (const [name, before, after] of [
 }
 
 test("unreviewed default release and mutable checkout substitutions are rejected", () => {
-  for (const [before, after] of [["default: v0.3.5", "default: latest"],
+  for (const [before, after] of [["default: v0.3.6", "default: latest"],
     ["ref: ${{ steps.framework.outputs.commit }}", "ref: main"]]) {
     assert.throws(() => verifyManualEudiWorkflow(source.replace(before, after)), ManualEudiWorkflowError);
   }
@@ -74,10 +74,10 @@ test("invalid and oversized input has a fixed domain error", () => {
 
 test("README distinguishes the verified framework result from pending complete profiles", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  const runId = "43433075565";
+  const runId = "47192282757";
   const runUrl = `https://github.com/reallyme/wallet/actions/runs/${runId}`;
-  const walletCommit = "63739fc31999ee59594baf8cf5d3c47f67289494";
-  const frameworkTag = "v0.3.3";
+  const walletCommit = "ab5a8785b53beceee42598984f7452c2d17f5076";
+  const frameworkTag = "v0.3.6";
 
   assert.ok(readme.includes(
     "[![EU Conformance — Pending](https://img.shields.io/badge/EU_Conformance-Pending-yellow)](conformance/MANUAL_EUDI_RUN.md#run-names-and-badges)",
@@ -86,7 +86,7 @@ test("README distinguishes the verified framework result from pending complete p
     `[![Identity-Conformance Passed: ${frameworkTag} — Wallet](https://img.shields.io/badge/Identity--Conformance_Passed-${frameworkTag}_%E2%80%94_Wallet-brightgreen)](${runUrl})`,
   ));
   assert.ok(readme.includes(
-    `[Run ${runId}](${runUrl})\ntested Wallet \`0.1.2\` at commit \`${walletCommit}\` using\nIdentity-Conformance \`${frameworkTag}\`.`,
+    `[Run ${runId}](${runUrl})\ntested Wallet \`0.3.0\` at commit \`${walletCommit}\` using\nIdentity-Conformance \`${frameworkTag}\`.`,
   ));
   assert.ok(readme.includes(
     "[![OIDF Conformance — Pending](https://img.shields.io/badge/OIDF_Conformance-Pending-yellow)](conformance/README.md#oidf-wallet-harness)",

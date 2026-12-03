@@ -7,13 +7,13 @@
 [![CI](https://github.com/reallyme/wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/reallyme/wallet/actions/workflows/ci.yml)
 [![EU Conformance — Pending](https://img.shields.io/badge/EU_Conformance-Pending-yellow)](conformance/MANUAL_EUDI_RUN.md#run-names-and-badges)
 [![OIDF Conformance — Pending](https://img.shields.io/badge/OIDF_Conformance-Pending-yellow)](conformance/README.md#oidf-wallet-harness)
-[![Identity-Conformance Passed: v0.3.3 — Wallet](https://img.shields.io/badge/Identity--Conformance_Passed-v0.3.3_%E2%80%94_Wallet-brightgreen)](https://github.com/reallyme/wallet/actions/runs/43433075565)
+[![Identity-Conformance Passed: v0.3.6 — Wallet](https://img.shields.io/badge/Identity--Conformance_Passed-v0.3.6_%E2%80%94_Wallet-brightgreen)](https://github.com/reallyme/wallet/actions/runs/47192282757)
 [![crates.io](https://img.shields.io/crates/v/reallyme-wallet.svg)](https://crates.io/crates/reallyme-wallet)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
-[Run 43433075565](https://github.com/reallyme/wallet/actions/runs/43433075565)
-tested Wallet `0.1.2` at commit `63739fc31999ee59594baf8cf5d3c47f67289494` using
-Identity-Conformance `v0.3.3`.
+[Run 47192282757](https://github.com/reallyme/wallet/actions/runs/47192282757)
+tested Wallet `0.3.0` at commit `ab5a8785b53beceee42598984f7452c2d17f5076` using
+Identity-Conformance `v0.3.6`.
 The passing result covers the Wallet core profile only, with incomplete
 requirements, non-executable cases, partial normative coverage, and external
 suites outside the run.

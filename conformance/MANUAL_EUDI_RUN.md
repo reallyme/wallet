@@ -7,7 +7,7 @@ secret, preinstalled release files, or crates.io publishing token. Release
 preparation and framework execution both use Ubuntu 26.04.
 
 The workflow accepts an explicitly selected published Identity Conformance
-release. Its menu defaults to `v0.3.5` and retains earlier releases with the
+release. Its menu defaults to `v0.3.6` and retains earlier releases with the
 required CLI contract. The optional release-tag override selects another version
 without a Wallet commit. GitHub Actions requires a static menu. The override is
 validated against the live published release.
