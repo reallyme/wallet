@@ -15,7 +15,7 @@ const source = readFileSync(new URL(`../${MANUAL_EUDI_WORKFLOW_PATH}`, import.me
 
 test("manual dispatcher selects a published release through its authenticated bootstrap", () => {
   const result = verifyManualEudiWorkflow(source);
-  assert.equal(result.frameworkRelease, "v0.3.3");
+  assert.equal(result.frameworkRelease, "v0.3.5");
   assert.deepEqual(verifyManualEudiWorkflow(source.replaceAll("\n", "\r\n")), result);
   assert.doesNotMatch(source, /runs-on: self-hosted|secrets:|\/protected-inputs/u);
   assert.ok(source.indexOf("Authenticate published framework before executing it") <
@@ -40,6 +40,8 @@ for (const [name, before, after] of [
   ["unverified target", "node scripts/prepare_eudi_release_inputs.mjs", "true"],
   ["missing provenance", "python3 identity-conformance/scripts/verify_wallet_package_preflight.py", "true"],
   ["missing package signatures", "gh attestation verify", "echo"],
+  ["anonymous registry request", "--user-agent 'ReallyMe-Wallet-Conformance/1.0'", ""],
+  ["unpaced registry requests", "            sleep 1\n", ""],
   ["wrong source", "ref: ${{ steps.prepare.outputs.target_commit }}", "ref: ${{ github.sha }}"],
   ["wrong workflow identity", "--workflow-revision \"${GITHUB_SHA}\"", "--workflow-revision \"${FRAMEWORK_COMMIT}\""],
   ["credential persistence", "persist-credentials: false", "persist-credentials: true"],
@@ -57,7 +59,7 @@ for (const [name, before, after] of [
 }
 
 test("unreviewed default release and mutable checkout substitutions are rejected", () => {
-  for (const [before, after] of [["default: v0.3.3", "default: latest"],
+  for (const [before, after] of [["default: v0.3.5", "default: latest"],
     ["ref: ${{ steps.framework.outputs.commit }}", "ref: main"]]) {
     assert.throws(() => verifyManualEudiWorkflow(source.replace(before, after)), ManualEudiWorkflowError);
   }
