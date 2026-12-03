@@ -339,7 +339,7 @@ jobs:
             --draft \
             --target "$RELEASE_SHA" \
             --title "$RELEASE_TAG" \
-            --notes $'- initial crates.io release of the ReallyMe Wallet Rust crate graph'
+            --notes "See the [${RELEASE_VERSION} changelog](https://github.com/${GITHUB_REPOSITORY}/blob/${RELEASE_SHA}/CHANGELOG.md) for changes and compatibility notes."
 
   finalize:
     name: Finalize GitHub release

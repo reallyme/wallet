@@ -40,6 +40,10 @@ for (const path of readdirSync(".github/workflows")) {
   if (!/\.ya?ml$/u.test(path)) continue;
   const workflowPath = `.github/workflows/${path}`;
   const source = readFileSync(workflowPath, "utf8");
+  for (const match of source.matchAll(/^ +PUBLICATION_PATH: ([^\r\n]+)$/gmu)) {
+    const literal = match[1].replace(/\$\{\{[^\r\n}]+\}\}/gu, "");
+    if (/[*?\[\]{}]/u.test(literal)) fail("public CI must use literal publication files or directories");
+  }
   if (workflowPath === MANUAL_EUDI_WORKFLOW_PATH) {
     try {
       verifyManualEudiWorkflow(source);
@@ -217,7 +221,7 @@ requireText(
 );
 requireText(
   workflows.preflight,
-  "target/package/*.crate",
+  "jq -er '.crates[].file' release-attestation/crates-preflight.json",
   "release preflight must preserve the exact reviewed crate archives",
 );
 requireText(

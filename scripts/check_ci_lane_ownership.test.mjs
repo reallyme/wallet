@@ -51,6 +51,13 @@ test("CI rejects evidence dependencies outside the reviewed manual caller", () =
     assert.equal(shallow.status, 1);
     assert.match(shallow.stderr, /package inspection needs complete history/u);
     writeFileSync(rustPath, rustSource);
+    const preflightPath = resolve(snapshot, ".github/workflows/crates-package-preflight.yml");
+    const preflightSource = readFileSync(preflightPath, "utf8");
+    writeFileSync(preflightPath, preflightSource + "\n          PUBLICATION_PATH: target/package/*.crate\n");
+    const wildcard = run();
+    assert.equal(wildcard.status, 1);
+    assert.match(wildcard.stderr, /literal publication files or directories/u);
+    writeFileSync(preflightPath, preflightSource);
     for (const name of workflows) {
       const path = resolve(snapshot, ".github/workflows", name);
       const source = readFileSync(path, "utf8");
@@ -167,6 +174,41 @@ printf '%s\\n' "$@" > "\${WALLET_TEST_RESULTS:?}/${target}.args"
     assert.equal(run({ WALLET_FUZZ_BINARY_DIRECTORY: undefined }).status, 1);
     rmSync(resolve(snapshot, directory, targets[0]));
     assert.equal(run().status, 66);
+  } finally {
+    rmSync(snapshot, { recursive: true, force: true });
+  }
+});
+
+
+test("release staging copies only manifest-listed archives and rejects escaping paths", () => {
+  const snapshot = mkdtempSync(resolve(tmpdir(), "wallet-archive-handoff-"));
+  try {
+    const workflow = readFileSync(resolve(root, ".github/workflows/crates-package-preflight.yml"), "utf8");
+    const staging = /      - name: Stage reviewed crate archives\n        shell: bash\n        run: \|\n((?:          [^\n]*\n)+)/u.exec(workflow)?.[1];
+    assert.ok(staging);
+    for (const path of ["target/package", "release-attestation", "runner-temp"]) {
+      mkdirSync(resolve(snapshot, path), { recursive: true });
+    }
+    const names = ["reallyme-wallet-0.2.0.crate", "reallyme-wallet-proto-0.2.0.crate"];
+    for (const name of [...names, "unreviewed.crate"]) writeFileSync(resolve(snapshot, "target/package", name), name);
+    const manifest = resolve(snapshot, "release-attestation/crates-preflight.json");
+    const directory = resolve(snapshot, "runner-temp/wallet-crate-archives");
+    const writeManifest = (files) => writeFileSync(manifest, JSON.stringify({ crates: files.map((file) => ({ file })) }));
+    const run = () => spawnSync("bash", ["-e", "-o", "pipefail", "-c", staging.replace(/^ {10}/gmu, "")], {
+      cwd: snapshot, env: { ...process.env, RUNNER_TEMP: resolve(snapshot, "runner-temp") },
+      encoding: "utf8", timeout: 15_000,
+    });
+    writeManifest(names);
+    const valid = run();
+    assert.equal(valid.status, 0, valid.stderr);
+    assert.deepEqual(readdirSync(directory).sort(), names.sort());
+    for (const name of names) assert.equal(readFileSync(resolve(directory, name), "utf8"), name);
+    for (const invalid of ["../private.crate", "missing.crate", "private.txt"]) {
+      rmSync(directory, { recursive: true, force: true });
+      writeManifest([invalid]);
+      assert.notEqual(run().status, 0);
+      assert.deepEqual(readdirSync(directory), []);
+    }
   } finally {
     rmSync(snapshot, { recursive: true, force: true });
   }

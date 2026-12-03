@@ -188,7 +188,7 @@ Before release-sensitive changes, run the repository gate:
 scripts/check_security_gates.sh
 ```
 
-It requires Node.js, npm, Buf, `cargo-audit`, `cargo-deny`, `cargo-fuzz`, and the
+It requires Node.js, npm, jq, Buf, `cargo-audit`, `cargo-deny`, `cargo-fuzz`, and the
 pinned fuzz nightly in addition to Rust. It runs schema linting, boundary and
 package policy checks, formatting, Clippy, tests, the composed Wasm check,
 dependency audits, release-readiness checks, and fuzz-target builds. Individual

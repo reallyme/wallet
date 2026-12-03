@@ -276,17 +276,27 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Stage reviewed crate archives
+        shell: bash
+        run: |
+          archive_directory="$RUNNER_TEMP/wallet-crate-archives"
+          mkdir -- "$archive_directory"
+          jq -er '.crates[].file' release-attestation/crates-preflight.json | while IFS= read -r archive; do
+            [[ "$archive" != */* && "$archive" == *.crate ]]
+            cp -- "target/package/$archive" "$archive_directory/$archive"
+          done
+
       - name: Verify publication privacy
         shell: bash
         env:
-          PUBLICATION_PATH: target/package/*.crate
+          PUBLICATION_PATH: ${{ runner.temp }}/wallet-crate-archives
         run: node .release-readiness/scripts/repository-privacy.mjs --artifact "$PUBLICATION_PATH"
 
       - name: Upload reviewed crate archives
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reallyme-wallet-crate-archives-${{ inputs.version }}-${{ github.sha }}
-          path: target/package/*.crate
+          path: ${{ runner.temp }}/wallet-crate-archives
           if-no-files-found: error
           retention-days: 30
 
