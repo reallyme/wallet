@@ -117,6 +117,7 @@ for (const command of [
   requireText(workflows.protobuf, command, `protobuf CI is missing ${command}`);
   rejectText(workflows.rust, command, `Rust CI duplicates protobuf-owned command: ${command}`);
 }
+requireText(workflows.protobuf, "github_token: ${{ github.token }}", "Buf setup must use the scoped read token to avoid shared anonymous rate limits");
 for (const command of ["cargo check", "cargo test", "cargo clippy", "cargo build"]) {
   rejectText(
     workflows.protobuf,
