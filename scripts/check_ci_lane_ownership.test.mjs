@@ -112,3 +112,53 @@ test("registry provenance needs no ZK checkout and retained source pins must sti
     rmSync(snapshot, { recursive: true, force: true });
   }
 });
+
+
+test("the reusable fuzz lane stages and executes all smoke targets", () => {
+  const snapshot = mkdtempSync(resolve(tmpdir(), "wallet-fuzz-handoff-"));
+  const targets = ["wallet_proto_decode", "wallet_proto_json", "wallet_identifier", "wallet_state_machine"];
+  try {
+    const workflow = readFileSync(resolve(root, ".github/workflows/fuzz-checks.yml"), "utf8");
+    const staging = /      - name: Stage fuzz executables\n        run: \|\n((?:          [^\n]*\n)+)/u.exec(workflow)?.[1];
+    const directory = /WALLET_FUZZ_BINARY_DIRECTORY: ([a-z-]+)/u.exec(workflow)?.[1];
+    assert.ok(staging);
+    assert.equal(directory, "fuzz-binaries");
+    assert.ok(workflow.indexOf("name: Stage fuzz executables") < workflow.indexOf("name: Run bounded fuzz smoke corpus"));
+    const tools = resolve(snapshot, "tools");
+    const results = resolve(snapshot, "results");
+    const compiled = resolve(snapshot, "fuzz/target/reviewed-test-host/release");
+    for (const path of [tools, results, compiled]) mkdirSync(path, { recursive: true });
+    writeFileSync(resolve(tools, "rustc"), "#!/bin/sh\nprintf 'host: reviewed-test-host\\n'\n", { mode: 0o755 });
+    writeFileSync(resolve(tools, "cargo"), `#!/bin/sh
+[ "$*" = '+nightly-2026-11-16 fuzz list' ] || exit 64
+printf '%s\\n' ${targets.join(" ")}
+`, { mode: 0o755 });
+    for (const target of targets) {
+      writeFileSync(resolve(compiled, target), `#!/bin/sh
+printf '%s\\n' "$@" > "\${WALLET_TEST_RESULTS:?}/${target}.args"
+`, { mode: 0o755 });
+    }
+    const env = { ...process.env, PATH: `${tools}:${process.env.PATH ?? ""}`,
+      WALLET_TEST_RESULTS: results, WALLET_FUZZ_BINARY_DIRECTORY: directory,
+      WALLET_FUZZ_RUNS: "16", WALLET_FUZZ_TARGET: "" };
+    const staged = spawnSync("bash", ["-e", "-o", "pipefail", "-c", staging.replace(/^ {10}/gmu, "")], {
+      cwd: snapshot, env, encoding: "utf8", timeout: 15_000,
+    });
+    assert.equal(staged.status, 0, staged.stderr);
+    const run = (overrides = {}) => spawnSync("bash", [resolve(root, "scripts/run-fuzz-smoke.sh")], {
+      cwd: snapshot, env: { ...env, ...overrides }, encoding: "utf8", timeout: 15_000,
+    });
+    const completed = run();
+    assert.equal(completed.status, 0, completed.stderr);
+    for (const target of targets) {
+      assert.deepEqual(readFileSync(resolve(results, `${target}.args`), "utf8").trim().split("\n"), [
+        "-runs=16", "-rss_limit_mb=4096", `-artifact_prefix=fuzz/artifacts/${target}/`, `fuzz/corpus/${target}`,
+      ]);
+    }
+    assert.equal(run({ WALLET_FUZZ_BINARY_DIRECTORY: undefined }).status, 1);
+    rmSync(resolve(snapshot, directory, targets[0]));
+    assert.equal(run().status, 66);
+  } finally {
+    rmSync(snapshot, { recursive: true, force: true });
+  }
+});

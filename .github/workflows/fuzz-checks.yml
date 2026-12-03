@@ -40,7 +40,17 @@ jobs:
         run: |
           cargo +nightly-2026-11-16 metadata --locked --manifest-path fuzz/Cargo.toml --format-version 1
           cargo +nightly-2026-11-16 fuzz build
+      - name: Stage fuzz executables
+        run: |
+          host_target="$(rustc +nightly-2026-11-16 -vV | sed -n 's/^host: //p')"
+          test -n "$host_target"
+          mkdir -p fuzz-binaries
+          while IFS= read -r fuzz_target; do
+            test -n "$fuzz_target"
+            cp "fuzz/target/${host_target}/release/${fuzz_target}" "fuzz-binaries/${fuzz_target}"
+          done < <(cargo +nightly-2026-11-16 fuzz list)
       - name: Run bounded fuzz smoke corpus
         env:
+          WALLET_FUZZ_BINARY_DIRECTORY: fuzz-binaries
           WALLET_FUZZ_RUNS: "16"
         run: scripts/run-fuzz-smoke.sh

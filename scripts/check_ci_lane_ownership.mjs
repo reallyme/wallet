@@ -128,6 +128,8 @@ for (const command of ["cargo check", "cargo test", "cargo clippy", "cargo build
 
 requireText(workflows.ci, "Required CI", "canonical CI must expose its fail-closed required gate");
 requireText(workflows.fuzzChecks, "Verify fuzz lockfile is current", "the smoke lane must validate its lockfile");
+requireText(workflows.fuzzChecks, "WALLET_FUZZ_BINARY_DIRECTORY: fuzz-binaries", "the smoke runner must receive its staged executable directory");
+requireText(workflows.fuzzChecks, 'cp "fuzz/target/${host_target}/release/${fuzz_target}" "fuzz-binaries/${fuzz_target}"', "the smoke lane must stage the compiled fuzz targets before execution");
 requireText(workflows.fuzz, "workflow_dispatch:", "release fuzz campaigns must remain manually dispatchable");
 requireCount(
   workflows.fuzz,
