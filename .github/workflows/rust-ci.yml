@@ -80,10 +80,10 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
       - name: Install cargo-deny
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
-        with:
-          tool: cargo-deny@0.22.3
-          fallback: none
+        run: |
+          cargo install cargo-deny --version '=0.22.3' --locked --root "$RUNNER_TEMP/cargo-deny" --target-dir "$RUNNER_TEMP/cargo-deny-target"
+          test "$("$RUNNER_TEMP/cargo-deny/bin/cargo-deny" --version)" = 'cargo-deny 0.22.3'
+          printf '%s\n' "$RUNNER_TEMP/cargo-deny/bin" >> "$GITHUB_PATH"
       - name: Install cargo-audit
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
