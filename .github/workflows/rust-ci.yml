@@ -4,11 +4,6 @@
 
 name: Rust CI
 
-env:
-  CARGO_AUDIT_VERSION: 0.23.0
-  CARGO_NEXTEST_VERSION: 0.9.152
-  CARGO_SEMVER_CHECKS_VERSION: 0.52.0
-
 on:
   workflow_call:
     outputs:
@@ -29,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: 1.100.1
       - name: Install Node
@@ -44,7 +39,7 @@ jobs:
       - name: Install cargo-semver-checks
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-semver-checks@${{ env.CARGO_SEMVER_CHECKS_VERSION }}
+          tool: cargo-semver-checks@0.52.0
       - name: Check public crate versions against crates.io
         run: node scripts/check-published-semver.mjs
 
@@ -66,7 +61,7 @@ jobs:
           path: .release-readiness
           persist-credentials: false
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: 1.100.1
           components: rustfmt, clippy
@@ -83,7 +78,7 @@ jobs:
       - name: Install nextest
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-nextest@${{ env.CARGO_NEXTEST_VERSION }}
+          tool: cargo-nextest@0.9.152
       - name: Install cargo-deny
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -92,7 +87,7 @@ jobs:
       - name: Install cargo-audit
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-audit@${{ env.CARGO_AUDIT_VERSION }}
+          tool: cargo-audit@0.23.0
       - name: Check CI lane ownership
         run: node scripts/check_ci_lane_ownership.mjs
       - name: Format
@@ -138,7 +133,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install minimum supported Rust toolchain
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: 1.100.0
       - name: Install Node
@@ -194,9 +189,10 @@ jobs:
       - name: Checkout wallet
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: 1.100.1
       - name: Install Node

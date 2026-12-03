@@ -98,11 +98,14 @@ for (const required of [
 ]) {
   requireCount(workflows.rust, required, 1, `Rust CI must own ${required} exactly once`);
 }
+const packageJob = /^ {2}package-archives:\n(?:(?!^ {2}[A-Za-z_][\w-]*:)[\s\S])*/mu.exec(workflows.rust)?.[0];
+if (packageJob === undefined) fail("Rust CI must inspect normalized crate archives");
+requireText(packageJob, "fetch-depth: 0", "package inspection needs complete history for the strict privacy gate");
 requireText(workflows.rust, "RUSTFLAGS: -Dwarnings", "Rust CI must deny compiler warnings");
 requireText(workflows.rust, "RUSTDOCFLAGS: -Dwarnings", "Rust CI must deny rustdoc warnings");
 requireText(
   workflows.rust,
-  "tool: cargo-nextest@${{ env.CARGO_NEXTEST_VERSION }}",
+  "tool: cargo-nextest@0.9.152",
   "Rust CI must install its pinned nextest version",
 );
 

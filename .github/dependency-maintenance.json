@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "exceptions": [
+    {
+      "kind": "crate",
+      "path": "Cargo.lock",
+      "name": "slh-dsa",
+      "current": "0.2.0-rc.5",
+      "latest": "0.1.0",
+      "reason": "reallyme-crypto-slh-dsa 0.5.1 requires exactly 0.2.0-rc.5; stable 0.1.0 is an incompatible downgrade. Await a compatible stable release and an updated Crypto adapter. Advisory and yank checks remain mandatory.",
+      "expires": "2026-12-17"
+    },
+    {
+      "kind": "crate",
+      "path": "fuzz/Cargo.lock",
+      "name": "slh-dsa",
+      "current": "0.2.0-rc.5",
+      "latest": "0.1.0",
+      "reason": "reallyme-crypto-slh-dsa 0.5.1 requires exactly 0.2.0-rc.5; stable 0.1.0 is an incompatible downgrade. Await a compatible stable release and an updated Crypto adapter. Advisory and yank checks remain mandatory.",
+      "expires": "2026-12-17"
+    }
+  ]
+}

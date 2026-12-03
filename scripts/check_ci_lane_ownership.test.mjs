@@ -41,6 +41,16 @@ test("CI rejects evidence dependencies outside the reviewed manual caller", () =
       encoding: "utf8",
     });
     assert.equal(run().status, 0);
+    const rustPath = resolve(snapshot, ".github/workflows/rust-ci.yml");
+    const rustSource = readFileSync(rustPath, "utf8");
+    const packageStart = rustSource.indexOf("  package-archives:");
+    assert.ok(packageStart > 0);
+    writeFileSync(rustPath, rustSource.slice(0, packageStart) +
+      rustSource.slice(packageStart).replace("fetch-depth: 0", "fetch-depth: 1"));
+    const shallow = run();
+    assert.equal(shallow.status, 1);
+    assert.match(shallow.stderr, /package inspection needs complete history/u);
+    writeFileSync(rustPath, rustSource);
     for (const name of workflows) {
       const path = resolve(snapshot, ".github/workflows", name);
       const source = readFileSync(path, "utf8");
@@ -112,7 +122,6 @@ test("registry provenance needs no ZK checkout and retained source pins must sti
     rmSync(snapshot, { recursive: true, force: true });
   }
 });
-
 
 test("the reusable fuzz lane stages and executes all smoke targets", () => {
   const snapshot = mkdtempSync(resolve(tmpdir(), "wallet-fuzz-handoff-"));
