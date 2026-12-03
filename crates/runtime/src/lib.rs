@@ -18,6 +18,7 @@ mod execute_operation;
 mod handle;
 #[cfg(test)]
 mod handle_tests;
+mod import_credential;
 mod require_active_credential;
 mod take_proto_text;
 mod validate_replay;
@@ -32,6 +33,7 @@ pub use error::{
 };
 pub use execute_operation::WalletOperationExecutor;
 pub use handle::WalletCoreRuntime;
+pub use import_credential::CredentialImportVerifier;
 pub use reallyme_wallet_storage::{
     OperationIdempotencyKey, OperationReplayDecision, OperationRequestDigest, OperationReservation,
     PresentationCopyClaimPolicy, OPERATION_IDEMPOTENCY_KEY_LENGTH,

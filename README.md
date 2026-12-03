@@ -141,7 +141,13 @@ Credential import requires receipt verification through the credential format
 layer. Constructing a protobuf record does not authenticate its issuer, trust,
 validity, or holder binding. The v1 operation runtime rejects raw credential
 writes, raw status claims, self-asserted verifier entitlements, and standalone
-lifecycle-evidence appends. Public issuer refresh remains unavailable until a
+lifecycle-evidence appends. `ImportCredential` admits signed credentials through
+`WalletCoreRuntime::with_credential_import_verifier`; the host must configure
+issuer trust, format verification, holder-key possession, current status, and
+encryption of the verified credential and private material. Receipt bindings,
+trusted time, lifecycle authorization, atomic creation, and durable idempotency
+are enforced by the runtime. HTTP hosts pass the configured runtime to
+`AxumWalletState::with_runtime`. Public issuer refresh remains unavailable until a
 verified issuer-response interface is provided.
 
 Storage providers must preserve atomic claims, compare-and-swap revisions, and
@@ -249,7 +255,7 @@ tokens, or production wallet, issuer, or verifier data in reports.
 ## Versioning
 
 Wallet is in pre-1.0 development. The seventeen Rust crates in the approved
-release set use version `0.2.1` and declare Rust 1.100 as their minimum supported
+release set use version `0.3.0` and declare Rust 1.100 as their minimum supported
 version. Conformance tooling is not published. Publication requires matching
 registry dependencies, packaged-source tests, and release preflight; the
 package manifest alone does not establish release readiness.

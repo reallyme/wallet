@@ -70,6 +70,8 @@ struct MemoryBackend {
     lifecycle_authority_checks: usize,
     allow_retry_reconciliation: bool,
     bound_wallet_override: Option<&'static str>,
+    authorization_checks: usize,
+    deny_authorization_after_first: bool,
 }
 
 impl WalletRuntimeBackend for MemoryBackend {
@@ -77,6 +79,10 @@ impl WalletRuntimeBackend for MemoryBackend {
         &mut self,
         operation: lifecycle::WalletOperation,
     ) -> Result<(), RuntimeError> {
+        self.authorization_checks = self.authorization_checks.saturating_add(1);
+        if self.deny_authorization_after_first && self.authorization_checks > 1 {
+            return Err(RuntimeError::new(RuntimeErrorReason::LifecyclePolicyDenied));
+        }
         let record = self
             .lifecycles
             .get("wallet-unit-1")
@@ -747,6 +753,9 @@ fn wallet_lifecycle_evidence_record(
         evidence_digest: vec![1, 2, 3, 4],
     })
 }
+
+#[path = "import_credential_tests.rs"]
+mod import_tests;
 
 #[path = "handle_authority_tests.rs"]
 mod authority_tests;

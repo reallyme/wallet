@@ -25,6 +25,11 @@ pub(crate) fn replay_answers_operation(
         Some(pb::wallet_operation_response::Outcome::Result(result)) => result.result.as_ref(),
         None => return false,
     };
+    if let (Request::ImportCredential(request), Some(Result_::ImportCredential(response))) =
+        (operation, result)
+    {
+        return request.credential_id == response.credential_id;
+    }
     matches!(
         (operation, result),
         (

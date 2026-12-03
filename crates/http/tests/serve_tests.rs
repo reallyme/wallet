@@ -359,6 +359,9 @@ async fn protobuf_request_can_negotiate_json_response() -> Result<(), RouteTestE
     Ok(())
 }
 
+#[path = "serve/import.rs"]
+mod import_tests;
+
 #[path = "serve/boundary.rs"]
 mod boundary_tests;
 

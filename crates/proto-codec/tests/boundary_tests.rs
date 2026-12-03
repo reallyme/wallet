@@ -342,3 +342,28 @@ fn repeated_empty_submessages_cannot_amplify_decode_memory() {
         Err(error) if error.reason == ProtoErrorReason::MessageTooLarge
     ));
 }
+
+#[test]
+fn import_cannot_assert_verification_or_supply_a_serialized_receipt() {
+    for input in [
+        r#"{"importCredential":{"verified":true}}"#,
+        r#"{"importCredential":{"receipt":{"record":{}}}}"#,
+        r#"{"importCredential":{"format":"CREDENTIAL_FORMAT_UNTRUSTED"}}"#,
+        r#"{"importCredential":{"encodedCredential":"AQ==","nativeCredential":{}}}"#,
+    ] {
+        assert!(
+            matches!(wallet_proto_from_json::<WalletOperationRequest>(input),
+            Err(error) if error.reason == ProtoErrorReason::JsonDeserialize)
+        );
+    }
+}
+
+#[test]
+fn unknown_nested_import_wire_fields_fail_closed() {
+    // Operation tag 2006 contains field 99, which is not an admission input.
+    const UNKNOWN_IMPORT_FIELD: &[u8] = &[0xb2, 0x7d, 0x03, 0x98, 0x06, 0x00];
+    assert!(
+        matches!(reallyme_wallet_proto_codec::decode::decode_wallet_operation_request(UNKNOWN_IMPORT_FIELD),
+        Err(error) if error.reason == ProtoErrorReason::UnknownFieldLimitExceeded)
+    );
+}

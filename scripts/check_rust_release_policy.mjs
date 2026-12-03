@@ -52,7 +52,7 @@ try {
 if (
   policy?.schema_version !== 1
   || policy.policy_id !== "reallyme.wallet.package-policy.v1"
-  || policy.release_version !== "0.2.1"
+  || policy.release_version !== "0.3.0"
   || policy.maintainer_rust_toolchain !== "1.100.1"
   || policy.public_crate_msrv !== "1.100"
   || !Array.isArray(policy.authorized_public_packages)

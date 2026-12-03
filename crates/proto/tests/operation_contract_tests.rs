@@ -19,9 +19,10 @@ use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1::{
     EvaluateVerifierEntitlementRequest, EvaluateVerifierEntitlementResponse,
     GetCredentialRecordRequest, GetCredentialRecordResponse, GetFlowSnapshotRequest,
     GetFlowSnapshotResponse, GetWalletLifecycleRecordRequest, GetWalletLifecycleRecordResponse,
-    PutCredentialRecordRequest, PutCredentialRecordResponse, PutWalletLifecycleRecordRequest,
-    PutWalletLifecycleRecordResponse, SaveFlowSnapshotRequest, SaveFlowSnapshotResponse,
-    WalletOperationRequest, WalletOperationResponse, WalletOperationResult,
+    ImportCredentialRequest, ImportCredentialResponse, PutCredentialRecordRequest,
+    PutCredentialRecordResponse, PutWalletLifecycleRecordRequest, PutWalletLifecycleRecordResponse,
+    SaveFlowSnapshotRequest, SaveFlowSnapshotResponse, WalletOperationRequest,
+    WalletOperationResponse, WalletOperationResult,
 };
 
 const WIRE_TYPE_LENGTH_DELIMITED: u32 = 2;
@@ -57,6 +58,7 @@ fn request_variants() -> Vec<(u32, wallet_operation_request::Operation)> {
         (2003, ApplyCredentialStatusEvidenceRequest::default().into()),
         (2004, DeleteCredentialRecordRequest::default().into()),
         (2005, ClaimPresentationCopyRequest::default().into()),
+        (2006, ImportCredentialRequest::default().into()),
         (3001, EvaluateVerifierEntitlementRequest::default().into()),
         (5001, SaveFlowSnapshotRequest::default().into()),
         (5002, GetFlowSnapshotRequest::default().into()),
@@ -82,6 +84,7 @@ fn result_variants() -> Vec<(u32, wallet_operation_result::Result)> {
         ),
         (2004, DeleteCredentialRecordResponse::default().into()),
         (2005, ClaimPresentationCopyResponse::default().into()),
+        (2006, ImportCredentialResponse::default().into()),
         (3001, EvaluateVerifierEntitlementResponse::default().into()),
         (5001, SaveFlowSnapshotResponse::default().into()),
         (5002, GetFlowSnapshotResponse::default().into()),

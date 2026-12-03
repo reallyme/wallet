@@ -97,7 +97,7 @@
     {
       "name": "put_credential_record",
       "field_number": 2001,
-      "authority": "disabled_pending_verified_credential_receipt",
+      "authority": "disabled_unverified_credential_record",
       "domain": "inventory",
       "mutability": "mutating",
       "idempotency": "required",
@@ -151,6 +151,20 @@
       "provider_calls": [
         "get_credential_record",
         "claim_presentation_copy"
+      ],
+      "security_class": "secret_bearing"
+    },
+    {
+      "name": "import_credential",
+      "field_number": 2006,
+      "authority": "live_credential_import_verifier",
+      "domain": "inventory",
+      "mutability": "mutating",
+      "idempotency": "required",
+      "atomicity": "atomic_create",
+      "provider_calls": [
+        "trusted_now",
+        "create_credential_record"
       ],
       "security_class": "secret_bearing"
     },

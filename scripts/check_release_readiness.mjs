@@ -910,7 +910,7 @@ assertContains(
 );
 assertContains(
   "conformance/features/identity-wallet-handoff-v1.json",
-  '"sha2_256": "7ce2cd70fde0946ed812277ab06daafaae77e88fac8e9727e6207be571a0a4a4"',
+  '"sha2_256": "93d1d1b84cc760621e7e893d74fc8f66b0e8d3ea8e20c8310dad0410cc96ed21"',
 );
 assertContains(
   "conformance/features/identity-wallet-handoff-v1.json",

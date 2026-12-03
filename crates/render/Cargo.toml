@@ -4,7 +4,7 @@
 
 [package]
 name = "reallyme-wallet-render"
-version = "0.2.1"
+version = "0.3.0"
 description = "Feature-gated wallet distribution render boundary."
 edition.workspace = true
 rust-version.workspace = true
@@ -22,7 +22,7 @@ png = "0.18.1"
 reallyme-codec = { workspace = true, features = ["hex", "json"] }
 reallyme-codec-proto = { workspace = true, features = ["generated"] }
 reallyme-jose = { workspace = true, features = ["native"] }
-reallyme-wallet-types = { path = "../types", version = "0.2.1", default-features = false }
+reallyme-wallet-types = { path = "../types", version = "0.3.0", default-features = false }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha1 = "0.11.0"

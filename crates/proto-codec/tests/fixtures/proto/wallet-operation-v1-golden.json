@@ -26,6 +26,18 @@
       "message_type": "WalletOperationResponse",
       "protobuf_hex": "0a03a27d00",
       "protojson": "{\"result\":{\"deleteCredentialRecord\":{}}}"
+    },
+    {
+      "id": "import-credential-idempotent-request",
+      "message_type": "WalletOperationRequest",
+      "protobuf_hex": "0a20a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5b27d690a0d77616c6c65742d756e69742d31121363726564656e7469616c2d676f6c64656e2d331a0f6973737565722d676f6c64656e2d31221668747470733a2f2f6973737565722e6578616d706c652a13686f6c6465722d6b65792d676f6c64656e2d3130024203010203",
+      "protojson": "{\"idempotencyKey\":\"paWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaU=\",\"importCredential\":{\"walletInstanceId\":\"wallet-unit-1\",\"credentialId\":\"credential-golden-3\",\"issuerId\":\"issuer-golden-1\",\"signedIssuer\":\"https://issuer.example\",\"holderKeyHandleId\":\"holder-key-golden-1\",\"format\":\"CREDENTIAL_FORMAT_DC_SD_JWT\",\"encodedCredential\":\"AQID\"}}"
+    },
+    {
+      "id": "import-credential-success-response",
+      "message_type": "WalletOperationResponse",
+      "protobuf_hex": "0a18b27d150a1363726564656e7469616c2d676f6c64656e2d33",
+      "protojson": "{\"result\":{\"importCredential\":{\"credentialId\":\"credential-golden-3\"}}}"
     }
   ]
 }

@@ -103,6 +103,14 @@ const EXPECTED_OPERATIONS: &[ExpectedOperation] = &[
         provider_calls: &["get_credential_record", "claim_presentation_copy"],
     },
     ExpectedOperation {
+        name: "import_credential",
+        rust_variant: "ImportCredential",
+        field_number: 2006,
+        mutability: "mutating",
+        atomicity: "atomic_create",
+        provider_calls: &["trusted_now", "create_credential_record"],
+    },
+    ExpectedOperation {
         name: "evaluate_verifier_entitlement",
         rust_variant: "EvaluateVerifierEntitlement",
         field_number: 3001,
@@ -195,8 +203,12 @@ fn capability_manifest_is_exhaustive_and_matches_dispatch() -> Result<(), Capabi
             return Err(CapabilityTestError::OperationPolicyMismatch);
         }
         if expected.name == "put_credential_record"
-            && field(capability, "authority")
-                != Some("disabled_pending_verified_credential_receipt")
+            && field(capability, "authority") != Some("disabled_unverified_credential_record")
+        {
+            return Err(CapabilityTestError::OperationPolicyMismatch);
+        }
+        if expected.name == "import_credential"
+            && field(capability, "authority") != Some("live_credential_import_verifier")
         {
             return Err(CapabilityTestError::OperationPolicyMismatch);
         }

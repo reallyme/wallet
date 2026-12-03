@@ -1,6 +1,6 @@
 # Rust dependency maintenance
 
-The Wallet 0.2.1 release candidate uses Rust 1.100.1 for maintainer builds and
+The Wallet 0.3.0 release candidate uses Rust 1.100.1 for maintainer builds and
 retains Rust 1.100 as its public MSRV. CI tests every public crate with Rust
 1.100.0 and tests the complete workspace with Rust 1.100.1. Registry versions
 and constraints below were checked on 2 December 2026.

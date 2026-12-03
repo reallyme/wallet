@@ -2,6 +2,18 @@
 
 All notable changes to the Wallet Rust crates and wire contract are recorded here.
 
+## 0.3.0
+
+### Added
+
+- Add the protobuf `ImportCredential` operation and an explicitly configured live verification capability for issuer and holder binding before encrypted credential admission. Raw record writes remain disabled.
+- Bind import receipts to exact request bytes, the Wallet Unit, credential identifiers, holder key, format, and trusted verification time; preserve lifecycle checks and durable idempotency across retries.
+- Allow HTTP hosts to supply a configured Wallet runtime.
+
+### Changed
+
+- Generated operation and result enums have a new import variant. Rust consumers with exhaustive matches must handle it.
+
 ## 0.2.1
 
 ### Security

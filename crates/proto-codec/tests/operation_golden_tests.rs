@@ -143,7 +143,7 @@ fn operation_golden_fixtures_match_protobuf_and_protojson() -> Result<(), Fixtur
     if fixtures.schema_version != 1 || fixtures.protobuf_package != "reallyme.wallet.v1" {
         return Err(FixtureError::Contract);
     }
-    if fixtures.cases.len() != 4 {
+    if fixtures.cases.len() != 6 {
         return Err(FixtureError::Contract);
     }
 
@@ -215,6 +215,44 @@ fn operation_golden_fixtures_match_protobuf_and_protojson() -> Result<(), Fixtur
                     wallet_proto_from_json::<WalletOperationResponse>(&fixture.protojson)
                         .map_err(|_| FixtureError::Codec)?;
                 if decoded != message || decoded_json != message {
+                    return Err(FixtureError::Contract);
+                }
+            }
+            ("import-credential-idempotent-request", "WalletOperationRequest") => {
+                let decoded = decode_wallet_operation_request(&expected_bytes)
+                    .map_err(|_| FixtureError::Codec)?;
+                let from_json =
+                    wallet_proto_from_json::<WalletOperationRequest>(&fixture.protojson)
+                        .map_err(|_| FixtureError::Codec)?;
+                if decoded != from_json
+                    || encode_wallet_operation_request(&decoded)
+                        .map_err(|_| FixtureError::Codec)?
+                        .as_slice()
+                        != expected_bytes
+                    || wallet_proto_to_json(&decoded)
+                        .map_err(|_| FixtureError::Codec)?
+                        .as_str()
+                        != fixture.protojson
+                {
+                    return Err(FixtureError::Contract);
+                }
+            }
+            ("import-credential-success-response", "WalletOperationResponse") => {
+                let decoded = decode_wallet_operation_response(&expected_bytes)
+                    .map_err(|_| FixtureError::Codec)?;
+                let from_json =
+                    wallet_proto_from_json::<WalletOperationResponse>(&fixture.protojson)
+                        .map_err(|_| FixtureError::Codec)?;
+                if decoded != from_json
+                    || encode_wallet_operation_response(&decoded)
+                        .map_err(|_| FixtureError::Codec)?
+                        .as_slice()
+                        != expected_bytes
+                    || wallet_proto_to_json(&decoded)
+                        .map_err(|_| FixtureError::Codec)?
+                        .as_str()
+                        != fixture.protojson
+                {
                     return Err(FixtureError::Contract);
                 }
             }

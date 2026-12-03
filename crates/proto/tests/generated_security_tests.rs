@@ -90,6 +90,11 @@ fn sensitive_clear_zeroizes_declared_buffers_before_reuse() {
 fn sensitive_messages_advertise_zeroize_on_drop() {
     fn assert_zeroize_on_drop<T: ZeroizeOnDrop>() {}
 
+    use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1 as pb;
+    assert_zeroize_on_drop::<pb::ImportCredentialRequest>();
+    assert_zeroize_on_drop::<pb::NativeCredentialImport>();
+    assert_zeroize_on_drop::<pb::CredentialImportVerificationContext>();
+    assert_zeroize_on_drop::<pb::CredentialImportReceipt>();
     assert_zeroize_on_drop::<EncryptedRecord>();
     assert_zeroize_on_drop::<CredentialRecord>();
     assert_zeroize_on_drop::<ConsentDerivationInput>();

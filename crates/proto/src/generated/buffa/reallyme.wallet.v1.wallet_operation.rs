@@ -78,6 +78,7 @@ const _: fn() = || {
     __requires_wipe_owner::<ApplyCredentialStatusEvidenceRequest>();
     __requires_wipe_owner::<DeleteCredentialRecordRequest>();
     __requires_wipe_owner::<ClaimPresentationCopyRequest>();
+    __requires_wipe_owner::<ImportCredentialRequest>();
     __requires_wipe_owner::<EvaluateVerifierEntitlementRequest>();
     __requires_wipe_owner::<SaveFlowSnapshotRequest>();
     __requires_wipe_owner::<GetFlowSnapshotRequest>();
@@ -202,6 +203,16 @@ impl ::buffa::Message for WalletOperationRequest {
                             + inner as u64;
                 }
                 __buffa::oneof::wallet_operation_request::Operation::ClaimPresentationCopy(
+                    x,
+                ) => {
+                    let __slot = __cache.reserve();
+                    let inner = x.compute_size(__cache);
+                    __cache.set(__slot, inner);
+                    size
+                        += 2u64 + ::buffa::encoding::varint_len(inner as u64) as u64
+                            + inner as u64;
+                }
+                __buffa::oneof::wallet_operation_request::Operation::ImportCredential(
                     x,
                 ) => {
                     let __slot = __cache.reserve();
@@ -358,6 +369,16 @@ impl ::buffa::Message for WalletOperationRequest {
                 ) => {
                     ::buffa::types::put_len_delimited_header(
                         2005u32,
+                        u64::from(__cache.consume_next()),
+                        buf,
+                    );
+                    x.write_to(__cache, buf);
+                }
+                __buffa::oneof::wallet_operation_request::Operation::ImportCredential(
+                    x,
+                ) => {
+                    ::buffa::types::put_len_delimited_header(
+                        2006u32,
                         u64::from(__cache.consume_next()),
                         buf,
                     );
@@ -627,6 +648,28 @@ impl ::buffa::Message for WalletOperationRequest {
                     ::buffa::Message::merge_length_delimited(&mut val, buf, ctx)?;
                     self.operation = ::core::option::Option::Some(
                         __buffa::oneof::wallet_operation_request::Operation::ClaimPresentationCopy(
+                            ::buffa::alloc::boxed::Box::new(val),
+                        ),
+                    );
+                }
+            }
+            2006u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                if let ::core::option::Option::Some(
+                    __buffa::oneof::wallet_operation_request::Operation::ImportCredential(
+                        ref mut existing,
+                    ),
+                ) = self.operation
+                {
+                    ::buffa::Message::merge_length_delimited(&mut **existing, buf, ctx)?;
+                } else {
+                    let mut val = ::core::default::Default::default();
+                    ::buffa::Message::merge_length_delimited(&mut val, buf, ctx)?;
+                    self.operation = ::core::option::Option::Some(
+                        __buffa::oneof::wallet_operation_request::Operation::ImportCredential(
                             ::buffa::alloc::boxed::Box::new(val),
                         ),
                     );
@@ -999,6 +1042,25 @@ impl<'de> ::serde::Deserialize<'de> for WalletOperationRequest {
                                 __r.operation = Some(__variant);
                             }
                         }
+                        "importCredential" | "import_credential" => {
+                            let v: ::core::option::Option<ImportCredentialRequest> = map
+                                .next_value_seed(::buffa::json_helpers::NullableDeserializeSeed(
+                                    ::buffa::json_helpers::DefaultDeserializeSeed::<
+                                        ImportCredentialRequest,
+                                    >::new(),
+                                ))?;
+                            if let Some(v) = v {
+                                let __variant = __buffa::oneof::wallet_operation_request::Operation::ImportCredential(
+                                    ::buffa::alloc::boxed::Box::new(v),
+                                );
+                                if __r.operation.is_some() {
+                                    return Err(::serde::de::Error::custom(
+                                        "multiple oneof fields set for 'operation'",
+                                    ));
+                                }
+                                __r.operation = Some(__variant);
+                            }
+                        }
                         "evaluateVerifierEntitlement" | "evaluate_verifier_entitlement" => {
                             let v: ::core::option::Option<EvaluateVerifierEntitlementRequest> = map
                                 .next_value_seed(::buffa::json_helpers::NullableDeserializeSeed(
@@ -1188,6 +1250,7 @@ const _: fn() = || {
     __requires_wipe_owner::<ApplyCredentialStatusEvidenceResponse>();
     __requires_wipe_owner::<DeleteCredentialRecordResponse>();
     __requires_wipe_owner::<ClaimPresentationCopyResponse>();
+    __requires_wipe_owner::<ImportCredentialResponse>();
     __requires_wipe_owner::<EvaluateVerifierEntitlementResponse>();
     __requires_wipe_owner::<SaveFlowSnapshotResponse>();
     __requires_wipe_owner::<GetFlowSnapshotResponse>();
@@ -1288,6 +1351,13 @@ impl ::buffa::Message for WalletOperationResult {
                         2u64 + ::buffa::encoding::varint_len(inner as u64) as u64 + inner as u64;
                 }
                 __buffa::oneof::wallet_operation_result::Result::ClaimPresentationCopy(x) => {
+                    let __slot = __cache.reserve();
+                    let inner = x.compute_size(__cache);
+                    __cache.set(__slot, inner);
+                    size +=
+                        2u64 + ::buffa::encoding::varint_len(inner as u64) as u64 + inner as u64;
+                }
+                __buffa::oneof::wallet_operation_result::Result::ImportCredential(x) => {
                     let __slot = __cache.reserve();
                     let inner = x.compute_size(__cache);
                     __cache.set(__slot, inner);
@@ -1409,6 +1479,14 @@ impl ::buffa::Message for WalletOperationResult {
                 __buffa::oneof::wallet_operation_result::Result::ClaimPresentationCopy(x) => {
                     ::buffa::types::put_len_delimited_header(
                         2005u32,
+                        u64::from(__cache.consume_next()),
+                        buf,
+                    );
+                    x.write_to(__cache, buf);
+                }
+                __buffa::oneof::wallet_operation_result::Result::ImportCredential(x) => {
+                    ::buffa::types::put_len_delimited_header(
+                        2006u32,
                         u64::from(__cache.consume_next()),
                         buf,
                     );
@@ -1661,6 +1739,28 @@ impl ::buffa::Message for WalletOperationResult {
                     ::buffa::Message::merge_length_delimited(&mut val, buf, ctx)?;
                     self.result = ::core::option::Option::Some(
                         __buffa::oneof::wallet_operation_result::Result::ClaimPresentationCopy(
+                            ::buffa::alloc::boxed::Box::new(val),
+                        ),
+                    );
+                }
+            }
+            2006u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                if let ::core::option::Option::Some(
+                    __buffa::oneof::wallet_operation_result::Result::ImportCredential(
+                        ref mut existing,
+                    ),
+                ) = self.result
+                {
+                    ::buffa::Message::merge_length_delimited(&mut **existing, buf, ctx)?;
+                } else {
+                    let mut val = ::core::default::Default::default();
+                    ::buffa::Message::merge_length_delimited(&mut val, buf, ctx)?;
+                    self.result = ::core::option::Option::Some(
+                        __buffa::oneof::wallet_operation_result::Result::ImportCredential(
                             ::buffa::alloc::boxed::Box::new(val),
                         ),
                     );
@@ -2004,6 +2104,25 @@ impl<'de> ::serde::Deserialize<'de> for WalletOperationResult {
                                 ))?;
                             if let Some(v) = v {
                                 let __variant = __buffa::oneof::wallet_operation_result::Result::ClaimPresentationCopy(
+                                    ::buffa::alloc::boxed::Box::new(v),
+                                );
+                                if __r.result.is_some() {
+                                    return Err(::serde::de::Error::custom(
+                                        "multiple oneof fields set for 'result'",
+                                    ));
+                                }
+                                __r.result = Some(__variant);
+                            }
+                        }
+                        "importCredential" | "import_credential" => {
+                            let v: ::core::option::Option<ImportCredentialResponse> = map
+                                .next_value_seed(::buffa::json_helpers::NullableDeserializeSeed(
+                                    ::buffa::json_helpers::DefaultDeserializeSeed::<
+                                        ImportCredentialResponse,
+                                    >::new(),
+                                ))?;
+                            if let Some(v) = v {
+                                let __variant = __buffa::oneof::wallet_operation_result::Result::ImportCredential(
                                     ::buffa::alloc::boxed::Box::new(v),
                                 );
                                 if __r.result.is_some() {

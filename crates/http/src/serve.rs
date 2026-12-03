@@ -98,6 +98,24 @@ where
     where
         A: WalletHttpRequestAuthorizer + 'static,
     {
+        Self::with_runtime(
+            WalletCoreRuntime::new(backend),
+            max_body_bytes,
+            request_timeout,
+            authorizer,
+        )
+    }
+
+    /// Use a runtime with explicitly configured verification capabilities.
+    pub fn with_runtime<A>(
+        runtime: WalletCoreRuntime<B>,
+        max_body_bytes: usize,
+        request_timeout: Duration,
+        authorizer: A,
+    ) -> Result<Self, AxumWalletError>
+    where
+        A: WalletHttpRequestAuthorizer + 'static,
+    {
         if max_body_bytes == 0 || max_body_bytes > MAX_WALLET_PROTO_JSON_BYTES {
             return Err(AxumWalletError::InvalidBodyLimit);
         }
@@ -106,7 +124,7 @@ where
         }
 
         Ok(Self {
-            runtime: Arc::new(Mutex::new(WalletCoreRuntime::new(backend))),
+            runtime: Arc::new(Mutex::new(runtime)),
             max_body_bytes,
             request_timeout,
             authorizer: Arc::new(authorizer),

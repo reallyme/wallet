@@ -33,6 +33,7 @@ use crate::{
 /// Runtime engine core for generated Wallet operation DTOs.
 pub struct WalletCoreRuntime<B> {
     backend: B,
+    pub(crate) credential_import_verifier: Option<Box<dyn crate::CredentialImportVerifier>>,
 }
 
 impl<B> WalletCoreRuntime<B>
@@ -42,7 +43,10 @@ where
     /// Create a runtime around an injected backend.
     #[must_use]
     pub const fn new(backend: B) -> Self {
-        Self { backend }
+        Self {
+            backend,
+            credential_import_verifier: None,
+        }
     }
 
     /// Borrow the backend.

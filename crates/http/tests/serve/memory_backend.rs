@@ -46,11 +46,16 @@ pub(crate) struct MemoryBackend {
 impl WalletRuntimeBackend for MemoryBackend {
     fn authorize_wallet_operation(
         &mut self,
-        _operation: reallyme_wallet_lifecycle::WalletOperation,
+        operation: reallyme_wallet_lifecycle::WalletOperation,
     ) -> Result<(), RuntimeError> {
-        Err(RuntimeError::new(
-            RuntimeErrorReason::LifecycleStoreRejected,
-        ))
+        let record = self
+            .lifecycles
+            .get("wallet-unit-1")
+            .ok_or(RuntimeError::new(
+                RuntimeErrorReason::LifecycleStoreRejected,
+            ))?;
+        lifecycle::ensure_wallet_operation_allowed(record, operation)
+            .map_err(|_| RuntimeError::new(RuntimeErrorReason::LifecyclePolicyDenied))
     }
 
     fn bound_wallet_instance_id(&self) -> Option<wallet::NonEmptyIdentifier> {

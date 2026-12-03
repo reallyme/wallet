@@ -4,7 +4,7 @@
 
 [package]
 name = "reallyme-wallet-types"
-version = "0.2.1"
+version = "0.3.0"
 description = "Validated EUDI wallet core domain types."
 edition.workspace = true
 rust-version.workspace = true

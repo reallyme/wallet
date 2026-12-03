@@ -58,3 +58,22 @@ fn replay_never_releases_a_successful_copy_claim() {
     let response = result_response(pb::ClaimPresentationCopyResponse::default().into());
     assert!(!replay_answers_operation(&request, &response));
 }
+
+#[test]
+fn replay_import_cannot_substitute_the_credential_identifier() {
+    let mut import = pb::ImportCredentialRequest::default();
+    import.credential_id = "intended-record".into();
+    let request = import.into();
+    for id in ["intended-record", "other-record"] {
+        let result = result_response(
+            pb::ImportCredentialResponse {
+                credential_id: id.into(),
+            }
+            .into(),
+        );
+        assert_eq!(
+            replay_answers_operation(&request, &result),
+            id == "intended-record"
+        );
+    }
+}

@@ -33,12 +33,12 @@ registry release before it can be published.
 ## Publication gate
 
 The seventeen Wallet Rust crates in the approved release graph are authorized
-by package policy for version `0.2.1`, with `rust-version = "1.100"`.
+by package policy for version `0.3.0`, with `rust-version = "1.100"`.
 Development and release checks use the pinned Rust 1.100.1 toolchain. This policy
 classification does not establish that dependencies or packages are ready to
 publish.
 
-Wallet 0.2.1 targets Crypto 0.5.1, Codec 0.4.7, SSI and JOSE 0.8.0,
+Wallet 0.3.0 targets Crypto 0.5.1, Codec 0.4.7, SSI and JOSE 0.8.0,
 COSE 0.5.1, ZK 0.4.1, native ReallyMe Buffa 0.1.3, and OpenID4VCI/OpenID4VP
 0.4.0. Both Cargo lockfiles resolve external dependencies from crates.io.
 The [dependency maintenance guide](DEPENDENCY_MAINTENANCE.md) records the

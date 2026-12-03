@@ -34,6 +34,7 @@ pub mod wallet_operation_request {
         ClaimPresentationCopy(
             ::buffa::alloc::boxed::Box<super::super::super::ClaimPresentationCopyRequest>,
         ),
+        ImportCredential(::buffa::alloc::boxed::Box<super::super::super::ImportCredentialRequest>),
         EvaluateVerifierEntitlement(
             ::buffa::alloc::boxed::Box<super::super::super::EvaluateVerifierEntitlementRequest>,
         ),
@@ -81,6 +82,7 @@ pub mod wallet_operation_request {
                 Self::ClaimPresentationCopy(value) => {
                     ::buffa::sensitive::Zeroize::zeroize(&mut **value)
                 }
+                Self::ImportCredential(value) => ::buffa::sensitive::Zeroize::zeroize(&mut **value),
                 Self::EvaluateVerifierEntitlement(value) => {
                     ::buffa::sensitive::Zeroize::zeroize(&mut **value)
                 }
@@ -214,6 +216,18 @@ pub mod wallet_operation_request {
             Self::Some(Operation::from(v))
         }
     }
+    impl ::core::convert::From<super::super::super::ImportCredentialRequest> for Operation {
+        fn from(v: super::super::super::ImportCredentialRequest) -> Self {
+            Self::ImportCredential(::buffa::alloc::boxed::Box::new(v))
+        }
+    }
+    impl ::core::convert::From<super::super::super::ImportCredentialRequest>
+        for ::core::option::Option<Operation>
+    {
+        fn from(v: super::super::super::ImportCredentialRequest) -> Self {
+            Self::Some(Operation::from(v))
+        }
+    }
     impl ::core::convert::From<super::super::super::EvaluateVerifierEntitlementRequest> for Operation {
         fn from(v: super::super::super::EvaluateVerifierEntitlementRequest) -> Self {
             Self::EvaluateVerifierEntitlement(::buffa::alloc::boxed::Box::new(v))
@@ -309,6 +323,9 @@ pub mod wallet_operation_request {
                 Self::ClaimPresentationCopy(v) => {
                     map.serialize_entry("claimPresentationCopy", &**v)?;
                 }
+                Self::ImportCredential(v) => {
+                    map.serialize_entry("importCredential", &**v)?;
+                }
                 Self::EvaluateVerifierEntitlement(v) => {
                     map.serialize_entry("evaluateVerifierEntitlement", &**v)?;
                 }
@@ -361,6 +378,7 @@ pub mod wallet_operation_result {
         ClaimPresentationCopy(
             ::buffa::alloc::boxed::Box<super::super::super::ClaimPresentationCopyResponse>,
         ),
+        ImportCredential(::buffa::alloc::boxed::Box<super::super::super::ImportCredentialResponse>),
         EvaluateVerifierEntitlement(
             ::buffa::alloc::boxed::Box<super::super::super::EvaluateVerifierEntitlementResponse>,
         ),
@@ -408,6 +426,7 @@ pub mod wallet_operation_result {
                 Self::ClaimPresentationCopy(value) => {
                     ::buffa::sensitive::Zeroize::zeroize(&mut **value)
                 }
+                Self::ImportCredential(value) => ::buffa::sensitive::Zeroize::zeroize(&mut **value),
                 Self::EvaluateVerifierEntitlement(value) => {
                     ::buffa::sensitive::Zeroize::zeroize(&mut **value)
                 }
@@ -537,6 +556,18 @@ pub mod wallet_operation_result {
             Self::Some(Result::from(v))
         }
     }
+    impl ::core::convert::From<super::super::super::ImportCredentialResponse> for Result {
+        fn from(v: super::super::super::ImportCredentialResponse) -> Self {
+            Self::ImportCredential(::buffa::alloc::boxed::Box::new(v))
+        }
+    }
+    impl ::core::convert::From<super::super::super::ImportCredentialResponse>
+        for ::core::option::Option<Result>
+    {
+        fn from(v: super::super::super::ImportCredentialResponse) -> Self {
+            Self::Some(Result::from(v))
+        }
+    }
     impl ::core::convert::From<super::super::super::EvaluateVerifierEntitlementResponse> for Result {
         fn from(v: super::super::super::EvaluateVerifierEntitlementResponse) -> Self {
             Self::EvaluateVerifierEntitlement(::buffa::alloc::boxed::Box::new(v))
@@ -631,6 +662,9 @@ pub mod wallet_operation_result {
                 }
                 Self::ClaimPresentationCopy(v) => {
                     map.serialize_entry("claimPresentationCopy", &**v)?;
+                }
+                Self::ImportCredential(v) => {
+                    map.serialize_entry("importCredential", &**v)?;
                 }
                 Self::EvaluateVerifierEntitlement(v) => {
                     map.serialize_entry("evaluateVerifierEntitlement", &**v)?;

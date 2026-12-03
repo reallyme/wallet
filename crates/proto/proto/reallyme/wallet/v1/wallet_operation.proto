@@ -6,6 +6,7 @@ syntax = "proto3";
 
 package reallyme.wallet.v1;
 
+import "reallyme/wallet/v1/credential_import.proto";
 import "reallyme/wallet/v1/errors.proto";
 import "reallyme/wallet/v1/wallet.proto";
 
@@ -36,6 +37,7 @@ message WalletOperationRequest {
     ApplyCredentialStatusEvidenceRequest apply_credential_status_evidence = 2003;
     DeleteCredentialRecordRequest delete_credential_record = 2004;
     ClaimPresentationCopyRequest claim_presentation_copy = 2005;
+    ImportCredentialRequest import_credential = 2006;
 
     EvaluateVerifierEntitlementRequest evaluate_verifier_entitlement = 3001;
 
@@ -63,6 +65,7 @@ message WalletOperationResult {
     ApplyCredentialStatusEvidenceResponse apply_credential_status_evidence = 2003;
     DeleteCredentialRecordResponse delete_credential_record = 2004;
     ClaimPresentationCopyResponse claim_presentation_copy = 2005;
+    ImportCredentialResponse import_credential = 2006;
 
     EvaluateVerifierEntitlementResponse evaluate_verifier_entitlement = 3001;
 

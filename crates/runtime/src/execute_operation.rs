@@ -290,6 +290,10 @@ where
                 .as_option()
                 .map(|record| record.wallet_instance_id.as_str())
                 .ok_or(RuntimeError::new(RuntimeErrorReason::InvalidRequest))?,
+            Operation::ImportCredential(import) => {
+                self.validate_import_capability(import)?;
+                &import.wallet_instance_id
+            }
             Operation::GetWalletLifecycleRecord(request) => &request.wallet_instance_id,
             Operation::ApplyWalletLifecycleEvent(request) => &request.wallet_instance_id,
             _ => return Ok(()),
@@ -320,6 +324,9 @@ where
                 .map(pb::wallet_operation_result::Result::from),
             Operation::PutCredentialRecord(request) => self
                 .put_credential_record(core::mem::take(request.as_mut()))
+                .map(pb::wallet_operation_result::Result::from),
+            Operation::ImportCredential(request) => self
+                .import_credential(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::GetCredentialRecord(request) => self
                 .get_credential_record(core::mem::take(request.as_mut()))
@@ -361,6 +368,7 @@ fn operation_is_mutating(operation: &pb::wallet_operation_request::Operation) ->
             | Operation::ApplyWalletLifecycleEvent(_)
             | Operation::AppendWalletLifecycleEvidence(_)
             | Operation::PutCredentialRecord(_)
+            | Operation::ImportCredential(_)
             | Operation::ApplyCredentialStatusEvidence(_)
             | Operation::DeleteCredentialRecord(_)
             | Operation::ClaimPresentationCopy(_)
@@ -397,6 +405,7 @@ fn regulated_operation(
         Operation::GetCredentialRecord(_) | Operation::GetFlowSnapshot(_) => {
             Ok(Some(WalletOperation::ReadWalletRecords))
         }
+        Operation::ImportCredential(_) => Ok(Some(WalletOperation::BeginIssuance)),
         Operation::DeleteCredentialRecord(_) => Ok(Some(WalletOperation::DeleteWallet)),
         Operation::ClaimPresentationCopy(_) => Ok(Some(WalletOperation::PresentCredential)),
         Operation::AppendQtspDecision(_) => Ok(Some(WalletOperation::SignWithWalletKey)),
