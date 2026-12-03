@@ -59,7 +59,7 @@ pub fn disclosed_attribute_to_proto(
     attribute: &wallet::DisclosedAttribute,
 ) -> pb::DisclosedAttribute {
     let mut result = pb::DisclosedAttribute::default();
-    result.name = attribute.name.as_str().to_owned();
+    result.name = attribute.name.as_str().to_owned().into();
     result
 }
 
@@ -68,7 +68,7 @@ pub fn disclosed_attribute_from_proto(
     attribute: &pb::DisclosedAttribute,
 ) -> ConvertResult<wallet::DisclosedAttribute> {
     Ok(wallet::DisclosedAttribute {
-        name: wallet::AttributeName::new(attribute.name.clone())?,
+        name: wallet::AttributeName::new(attribute.name.as_str().to_owned())?,
     })
 }
 
@@ -78,12 +78,13 @@ pub fn transaction_log_entry_to_proto(
     entry: &wallet::TransactionLogEntry,
 ) -> pb::TransactionLogEntry {
     let mut result = pb::TransactionLogEntry::default();
-    result.id = entry.id.as_str().to_owned();
+    result.id = entry.id.as_str().to_owned().into();
     result.purpose = EnumValue::from(transaction_purpose_to_proto(entry.purpose));
     result.relying_party_id = entry
         .relying_party_id
         .as_ref()
-        .map_or_else(String::new, |id| id.as_str().to_owned());
+        .map_or_else(String::new, |id| id.as_str().to_owned())
+        .into();
     result.disclosed_attributes = entry
         .disclosed_attributes
         .iter()
@@ -91,8 +92,8 @@ pub fn transaction_log_entry_to_proto(
         .collect();
     result.occurred_at = MessageField::some(unix_timestamp_to_proto(entry.occurred_at));
     result.sequence = entry.sequence;
-    result.previous_entry_hash = entry.previous_entry_hash.to_vec();
-    result.entry_hash = entry.entry_hash.to_vec();
+    result.previous_entry_hash = entry.previous_entry_hash.to_vec().into();
+    result.entry_hash = entry.entry_hash.to_vec().into();
     result
 }
 
@@ -108,7 +109,9 @@ pub fn transaction_log_entry_from_proto(
     let relying_party_id = if entry.relying_party_id.is_empty() {
         None
     } else {
-        Some(wallet::RelyingPartyId::new(entry.relying_party_id.clone())?)
+        Some(wallet::RelyingPartyId::new(
+            entry.relying_party_id.as_str().to_owned(),
+        )?)
     };
     let mut disclosed_attributes = Vec::with_capacity(entry.disclosed_attributes.len());
     for attribute in &entry.disclosed_attributes {
@@ -123,7 +126,7 @@ pub fn transaction_log_entry_from_proto(
             .map_err(|_| ConvertError::new(ConvertErrorReason::IntegerOutOfRange))?;
 
     Ok(wallet::TransactionLogEntry {
-        id: wallet::TransactionLogEntryId::new(entry.id.clone())?,
+        id: wallet::TransactionLogEntryId::new(entry.id.as_str().to_owned())?,
         purpose: transaction_purpose_from_proto(known_enum(entry.purpose)?)?,
         relying_party_id,
         disclosed_attributes,
@@ -212,7 +215,7 @@ pub fn qtsp_decision_record_to_proto(
     let mut result = pb::QtspDecisionRecord::default();
     result.kind = EnumValue::from(qtsp_decision_kind_to_proto(record.kind));
     result.outcome = EnumValue::from(decision_outcome_to_proto(record.outcome));
-    result.input_sha256_b64url = record.input_sha256_b64url.clone();
+    result.input_sha256_b64url = record.input_sha256_b64url.clone().into();
     result.decided_at = MessageField::some(unix_timestamp_to_proto(record.decided_at));
     result
 }
@@ -230,7 +233,7 @@ pub fn qtsp_decision_record_from_proto(
     Ok(wallet::QtspDecisionRecord {
         kind: qtsp_decision_kind_from_proto(known_enum(record.kind)?)?,
         outcome: decision_outcome_from_proto(known_enum(record.outcome)?)?,
-        input_sha256_b64url: record.input_sha256_b64url.clone(),
+        input_sha256_b64url: record.input_sha256_b64url.as_str().to_owned(),
         decided_at,
     })
 }

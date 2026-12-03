@@ -123,6 +123,9 @@ impl_wallet_proto_json!(
     pb::WalletOperationRequest,
     pb::WalletOperationResult,
     pb::WalletOperationResponse,
+    pb::OidfHarnessHealthResponse,
+    pb::OidfHarnessLaunchRecord,
+    pb::OidfHarnessProblemResponse,
 );
 
 fn ensure_message_size<M: Message>(message: &M) -> ProtoResult<()> {

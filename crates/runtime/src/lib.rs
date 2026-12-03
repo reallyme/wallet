@@ -19,6 +19,7 @@ mod handle;
 #[cfg(test)]
 mod handle_tests;
 mod require_active_credential;
+mod take_proto_text;
 mod validate_replay;
 
 pub use backend::{

@@ -68,7 +68,7 @@ const listedWorkflowRun = (overrides = {}) => ({
   conclusion: "success",
   run_attempt: 1,
   path: ".github/workflows/crates-package-preflight.yml",
-  display_title: `Crates package preflight ${expected.releaseVersion} @ ${releaseSha}`,
+  display_title: `Preflight crates ${expected.releaseVersion} ${releaseSha}`,
   ...overrides,
 });
 
@@ -200,7 +200,7 @@ test("newer failed, running, wrong-version, and rerun preflights fail closed", (
     listedWorkflowRun({ id: 124, conclusion: null, status: "in_progress" }),
     listedWorkflowRun({
       id: 124,
-      display_title: `Crates package preflight 0.2.1 @ ${releaseSha}`,
+      display_title: `Preflight crates 0.2.1 ${releaseSha}`,
     }),
     listedWorkflowRun({ id: 124, run_attempt: 2 }),
   ];

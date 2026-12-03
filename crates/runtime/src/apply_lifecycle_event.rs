@@ -27,9 +27,10 @@ impl<B: WalletRuntimeBackend> WalletCoreRuntime<B> {
         &mut self,
         mut request: pb::ApplyWalletLifecycleEventRequest,
     ) -> RuntimeResult<pb::ApplyWalletLifecycleEventResponse> {
-        let wallet_instance_id =
-            NonEmptyIdentifier::new(core::mem::take(&mut request.wallet_instance_id))
-                .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
+        let wallet_instance_id = NonEmptyIdentifier::new(crate::take_proto_text::take_proto_text(
+            &mut request.wallet_instance_id,
+        ))
+        .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
         self.require_bound_wallet(&wallet_instance_id)?;
         let event = wallet_lifecycle_event_from_proto(
             request
@@ -110,7 +111,6 @@ impl<B: WalletRuntimeBackend> WalletCoreRuntime<B> {
 
         Ok(pb::ApplyWalletLifecycleEventResponse {
             record: MessageField::some(wallet_lifecycle_record_to_proto(&successor)),
-            ..Default::default()
         })
     }
 

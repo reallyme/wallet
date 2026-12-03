@@ -470,6 +470,19 @@ message TransactionLogEntry {
   bytes entry_hash = 8;
 }
 
+// PresentationReconciliationRecord is the protected journal entry for one
+// fenced direct post. It contains an unchained audit entry and no response body.
+// Restore it only from authenticated storage. Peer acceptance is a separate check.
+// reallyme.security: sensitive-owner
+message PresentationReconciliationRecord {
+  string wallet_instance_id = 1;
+  bytes execution_generation = 2;
+  bytes operation_id = 3;
+  bytes input_commitment = 4;
+  string response_uri = 5;
+  TransactionLogEntry audit_entry = 6;
+}
+
 // QtspDecisionRecord records qualified trust and QTSP decisions with digests of
 // sensitive inputs, not raw evidence.
 message QtspDecisionRecord {

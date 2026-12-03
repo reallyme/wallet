@@ -88,7 +88,7 @@ cp.spawnSync = (program,args,options) => {
   }
   const endpoint=args[1];
   if(endpoint.includes("releases/tags/")) return answer({id:1,tag_name:"reallyme-wallet-v${targetPolicy.release_version}",draft:scenario==="draft-release",prerelease:false});
-  if(endpoint.includes("actions/workflows/") && endpoint.includes("/runs?")) return answer({workflow_runs:[{id:42,workflow_id:5,display_title:"Crates package preflight ${targetPolicy.release_version} @ "+sha,event:"workflow_dispatch",head_branch:"main",head_sha:sha,path:".github/workflows/crates-package-preflight.yml",status:"completed",conclusion:"success",run_attempt:1}]});
+  if(endpoint.includes("actions/workflows/") && endpoint.includes("/runs?")) return answer({workflow_runs:[{id:42,workflow_id:5,display_title:"Preflight crates ${targetPolicy.release_version} "+sha,event:"workflow_dispatch",head_branch:"main",head_sha:sha,path:".github/workflows/crates-package-preflight.yml",status:"completed",conclusion:"success",run_attempt:1}]});
   if(endpoint.includes("actions/workflows")) return answer({id:5});
   if(endpoint.includes("/jobs?")) return answer({total_count:1,jobs:[{id:9,run_id:42,run_attempt:1,head_sha:sha,name:"Review crates.io packages",status:"completed",conclusion:"success",steps:["Check formatting","Clippy","Test all features","Check protobuf boundaries and generated source","Check dependency policy","Security advisory audit","Inspect normalized crate tarballs and dry-run publication","Check Identity Wasm participant lane"].map((name,index)=>({name,number:index+1,status:"completed",conclusion:scenario==="failed-step" && index===0 ? "failure":"success"}))}]});
   if(endpoint.includes("actions/runs")) return answer({id:42,workflow_id:5,event:"workflow_dispatch",head_branch:"main",head_sha:scenario==="wrong-preflight-commit" ? "f".repeat(40):sha,status:"completed",conclusion:"success",run_attempt:1,path:".github/workflows/crates-package-preflight.yml"});
@@ -96,7 +96,7 @@ cp.spawnSync = (program,args,options) => {
   if(endpoint.includes("git/ref/heads/main")) return answer({object:{sha}});
   if(endpoint.includes("contents/conformance/features/wallet-package-policy-v1.json")) return answer({encoding:"base64",content:Buffer.from(policySource).toString("base64"),size:Buffer.byteLength(policySource)});
   if(endpoint.includes("contents/rust-toolchain.toml")) {
-    const text=scenario==="historical-toolchain" ? toolchainSource.replaceAll("1.100.0","1.99.0") : scenario==="floating-toolchain" ? toolchainSource.replace("1.100.0","stable") : toolchainSource;
+    const text=scenario==="historical-toolchain" ? toolchainSource.replaceAll("1.100.1","1.99.0") : scenario==="floating-toolchain" ? toolchainSource.replace("1.100.1","stable") : toolchainSource;
     const source={encoding:"base64",content:Buffer.from(text).toString("base64"),size:Buffer.byteLength(text)};
     if(scenario==="invalid-source-encoding") source.content+="!";
     if(scenario==="invalid-source-size") source.size+=1;
@@ -105,7 +105,7 @@ cp.spawnSync = (program,args,options) => {
     return answer(source);
   }
   if(endpoint.includes("contents/.github/workflows/crates-package-preflight.yml")) {
-    const text=scenario==="historical-toolchain" || scenario==="mismatched-toolchain" ? preflightSource.replaceAll("1.100.0","1.99.0") : preflightSource;
+    const text=scenario==="historical-toolchain" || scenario==="mismatched-toolchain" ? preflightSource.replaceAll("1.100.1","1.99.0") : preflightSource;
     return answer({encoding:"base64",content:Buffer.from(text).toString("base64"),size:Buffer.byteLength(text)});
   }
   if(endpoint.includes("contents/Cargo.lock")) return answer({encoding:"base64",content:Buffer.from("fixture cargo lock").toString("base64")+(scenario==="invalid-lock-encoding" ? "!":""),size:18});
@@ -171,7 +171,7 @@ test("hosted input preparation verifies all 18 signatures before binding real CI
   assert.match(result.githubOutput, new RegExp(`^release_ref=reallyme-wallet-v${policy.release_version.replaceAll(".", "\\.")}$`, "mu"));
   assert.equal(result.attestation.checks.length, 7);
   assert.equal(result.attestation.target.version, policy.release_version);
-  assert.deepEqual(result.attestation.toolchain, { identifier: "rust", version: "1.100.0" });
+  assert.deepEqual(result.attestation.toolchain, { identifier: "rust", version: "1.100.1" });
   assert.equal(result.calls.some((call) => call[0] === "cargo"), false);
   assert.ok(result.calls.findIndex((call) => call[1] === "attestation") < result.calls.findIndex((call) => call[0] === "tar"));
 });

@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-
 #[test]
 fn issuer_metadata_profile_enforces_etsi_registrar_structure() -> Result<(), TestError> {
     let mut metadata = issuer_metadata()?;
@@ -66,12 +65,19 @@ fn issuer_metadata_profile_enforces_etsi_registrar_structure() -> Result<(), Tes
 fn verified_etsi_metadata(
     signer_trust_purpose: SignedMetadataSignerTrustPurpose,
 ) -> Result<VerifiedSignedIssuerMetadata, TestError> {
+    verified_registration_metadata(signer_trust_purpose, false)
+}
+
+fn verified_registration_metadata(
+    signer_trust_purpose: SignedMetadataSignerTrustPurpose,
+    include_eu_certificate: bool,
+) -> Result<VerifiedSignedIssuerMetadata, TestError> {
     let header = json!({
         "alg": "ES256",
         "typ": "openidvci-issuer-metadata+jwt",
         "x5c": ["bGVhZi1hY2Nlc3MtY2VydGlmaWNhdGU="]
     });
-    let claims = json!({
+    let mut claims = json!({
         "sub": "https://issuer.example",
         "iat": 1_700_000_000,
         "exp": 1_700_001_000,
@@ -93,6 +99,12 @@ fn verified_etsi_metadata(
             "pid": {"format": "dc+sd-jwt", "vct": "https://example.com/pid"}
         }
     });
+    if include_eu_certificate {
+        claims["issuer_info"] = json!([{
+            "format": "registration_cert",
+            "data": "signed-provider-registration-fixture"
+        }]);
+    }
     let encoded_header =
         bytes_to_base64url(&serde_json::to_vec(&header).map_err(|_| TestError::Serde)?);
     let encoded_claims =
@@ -195,5 +207,76 @@ fn selected_reuse_policy_retains_reissuance_thresholds() -> Result<(), TestError
         session.credential_reuse_policies()[0].reissue_trigger_unused(),
         Some(1)
     );
+    Ok(())
+}
+
+#[test]
+fn eu_issuance_requires_registration_trust_for_the_selected_configuration() -> Result<(), TestError>
+{
+    struct TrustAdapter(bool);
+    impl crate::EuIssuerRegistrationVerifier for TrustAdapter {
+        fn verify_registered_issuance(
+            &self,
+            metadata: &VerifiedSignedIssuerMetadata,
+            certificates: &[&str],
+            configuration_ids: &[String],
+            now: reallyme_wallet_types::UnixTimestamp,
+        ) -> crate::FlowResult<()> {
+            assert_eq!(
+                metadata.metadata().credential_issuer,
+                "https://issuer.example"
+            );
+            assert_eq!(certificates, ["signed-provider-registration-fixture"]);
+            assert_eq!(configuration_ids, ["pid"]);
+            assert_eq!(now.as_seconds(), 1_700_000_100);
+            if self.0 {
+                Ok(())
+            } else {
+                Err(crate::FlowError::new(
+                    FlowErrorReason::InvalidIssuerMetadataProfile,
+                ))
+            }
+        }
+    }
+
+    let metadata = verified_registration_metadata(
+        SignedMetadataSignerTrustPurpose::WalletRelyingPartyAccessCertificate,
+        true,
+    )?;
+    let server = reallyme_openid_oauth::AuthorizationServerMetadata::new(
+        "https://issuer.example".to_owned(),
+    )
+    .map_err(|_| TestError::MissingCredentialRequest)?;
+    let reuse = ReuseMethodSet::new(ReuseMethodSet::ONCE_ONLY)
+        .map_err(|_| TestError::MissingCredentialRequest)?;
+    let now = reallyme_wallet_types::UnixTimestamp::from_seconds(1_700_000_100)
+        .map_err(|_| TestError::MissingCredentialRequest)?;
+    let profile = OpenId4VciIssuerMetadataProfile::EuEtsiTs119472Part3;
+    let insecure = start_openid4vci_issuance_with_verified_metadata_profile(
+        offer()?,
+        &metadata,
+        profile,
+        CredentialOfferGrantType::AuthorizationCode,
+        server.issuer.clone(),
+        reuse,
+    );
+    assert_eq!(
+        insecure.err().map(|err| err.reason),
+        Some(FlowErrorReason::InvalidIssuerMetadataProfile)
+    );
+    for accepted in [true, false] {
+        let result = crate::start_eu_openid4vci_issuance(
+            offer()?,
+            &metadata,
+            CredentialOfferGrantType::AuthorizationCode,
+            &server,
+            reuse,
+            &crate::EuIssuerRegistrationVerification {
+                verifier: &TrustAdapter(accepted),
+                now,
+            },
+        );
+        assert_eq!(result.is_ok(), accepted);
+    }
     Ok(())
 }

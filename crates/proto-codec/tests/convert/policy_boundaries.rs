@@ -52,15 +52,13 @@ fn public_operation_protojson_preserves_all_policy_result_values() -> Result<(),
                 pb::wallet_operation_result::Result::EvaluateVerifierEntitlement(Box::new(
                     pb::EvaluateVerifierEntitlementResponse {
                         decision: decision.into(),
-                        ..pb::EvaluateVerifierEntitlementResponse::default()
                     },
                 )),
             ),
-            ..pb::WalletOperationResult::default()
         };
         let json = wallet_proto_to_json(&result)?;
         let decoded: pb::WalletOperationResult = wallet_proto_from_json(&json)?;
-        assert!(matches!(decoded.result,
+        assert!(matches!(decoded.result.as_ref(),
             Some(pb::wallet_operation_result::Result::EvaluateVerifierEntitlement(response))
                 if response.decision == EnumValue::from(decision)));
     }
@@ -141,10 +139,7 @@ fn decoded_attestation_lifetimes_cannot_bypass_wallet_verification(
                 attestation::AttestationErrorReason::InvalidValidityWindow,
             )
         })?;
-        wire.valid_until = MessageField::some(pb::UnixTimestamp {
-            seconds: expiry,
-            ..pb::UnixTimestamp::default()
-        });
+        wire.valid_until = MessageField::some(pb::UnixTimestamp { seconds: expiry });
         // Bounded decoding yields unverified evidence. Well-formed timestamp
         // fields cannot promote a persisted record into authorization.
         let decoded = decode_wallet_unit_attestation(&wire.encode_to_vec())?;

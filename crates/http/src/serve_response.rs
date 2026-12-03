@@ -43,38 +43,29 @@ pub(super) fn canonical_problem_response(
         ),
         ConnectProblem::RequestTimeout => (
             StatusCode::REQUEST_TIMEOUT,
-            pb::WalletError {
-                reason: pb::WalletErrorReason::WALLET_ERROR_REASON_BACKEND_UNAVAILABLE.into(),
-                ..pb::WalletError::default()
-            },
+            pb::WalletError::default()
+                .with_reason(pb::WalletErrorReason::WALLET_ERROR_REASON_BACKEND_UNAVAILABLE),
         ),
         ConnectProblem::CapacityUnavailable => (
             StatusCode::SERVICE_UNAVAILABLE,
-            pb::WalletError {
-                reason: pb::WalletErrorReason::WALLET_ERROR_REASON_BACKEND_UNAVAILABLE.into(),
-                ..pb::WalletError::default()
-            },
+            pb::WalletError::default()
+                .with_reason(pb::WalletErrorReason::WALLET_ERROR_REASON_BACKEND_UNAVAILABLE),
         ),
         ConnectProblem::SerializationFailed => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            pb::WalletError {
-                reason: pb::WalletErrorReason::WALLET_ERROR_REASON_SERIALIZATION_FAILED.into(),
-                ..pb::WalletError::default()
-            },
+            pb::WalletError::default()
+                .with_reason(pb::WalletErrorReason::WALLET_ERROR_REASON_SERIALIZATION_FAILED),
         ),
         ConnectProblem::ServerError => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            pb::WalletError {
-                reason: pb::WalletErrorReason::WALLET_ERROR_REASON_BACKEND_UNAVAILABLE.into(),
-                ..pb::WalletError::default()
-            },
+            pb::WalletError::default()
+                .with_reason(pb::WalletErrorReason::WALLET_ERROR_REASON_BACKEND_UNAVAILABLE),
         ),
     };
     let message = pb::WalletOperationResponse {
         outcome: Some(pb::wallet_operation_response::Outcome::Error(Box::new(
             wallet_error_envelope(wallet_error),
         ))),
-        ..pb::WalletOperationResponse::default()
     };
 
     let mut response = match connect_wallet_operation_response(status, &message, json, brotli) {

@@ -7,22 +7,13 @@ syntax = "proto3";
 package identity.presentation.v1;
 
 import "identity/credential/v1/credential.proto";
+import "identity/credential/v1/claims.proto";
 
 option java_multiple_files = true;
 option java_package = "me.really.identity.presentation.v1";
 option swift_prefix = "ReallyMeIdentityProto";
 
-// DisclosureMode identifies how a claim is disclosed or constrained.
-enum DisclosureMode {
-  DISCLOSURE_MODE_UNSPECIFIED = 0;
-  DISCLOSURE_MODE_HIDDEN = 1;
-  DISCLOSURE_MODE_REVEAL = 2;
-  DISCLOSURE_MODE_EQ = 3;
-  DISCLOSURE_MODE_GTE = 4;
-  DISCLOSURE_MODE_LTE = 5;
-  DISCLOSURE_MODE_RANGE = 6;
-  DISCLOSURE_MODE_MEMBER_OF_SET = 7;
-}
+// Reports for callers that verify a presentation.
 
 // VpVerificationOutcome is the stable SDK-facing presentation decision.
 enum VpVerificationOutcome {
@@ -55,6 +46,8 @@ message VpVerificationReport {
   VpVerificationOutcome outcome = 1;
   repeated VpFailureClass failure_classes = 2;
 }
+
+// Transport envelopes and proof profiles.
 
 // Presentation is the protocol-neutral VP payload carried by delivery
 // protocols such as OpenID4VP, web, BLE/mdoc, or Connect transports.
@@ -144,6 +137,8 @@ message ZkCommonRootPresentation {
   bytes proof_package = 4 [debug_redact = true];
 }
 
+// Freshness, credential references, and disclosed claims shared by proof profiles.
+
 // PresentationFreshness binds a presentation to verifier challenge, audience,
 // and expiry.
 message PresentationFreshness {
@@ -171,7 +166,7 @@ message CredentialStatusRef {
 // ClaimDisclosure carries one disclosed or predicate-constrained claim.
 message ClaimDisclosure {
   string claim_path = 1 [debug_redact = true];
-  DisclosureMode mode = 2 [debug_redact = true];
+  identity.credential.v1.DisclosureMode mode = 2 [debug_redact = true];
 
   oneof value {
     bytes revealed_value = 3 [debug_redact = true];

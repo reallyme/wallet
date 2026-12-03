@@ -34,11 +34,7 @@ fn flow_snapshot_save_rejects_revision_zero() -> Result<(), TestError> {
     let mut runtime = WalletCoreRuntime::new(active_backend()?);
     let request = pb::SaveFlowSnapshotRequest {
         snapshot: MessageField::some(flow_snapshot_to_proto(&flow_snapshot()?)),
-        expected_revision: MessageField::some(pb::RecordRevision {
-            value: 0,
-            ..pb::RecordRevision::default()
-        }),
-        ..pb::SaveFlowSnapshotRequest::default()
+        expected_revision: MessageField::some(pb::RecordRevision { value: 0 }),
     };
     assert!(matches!(
         runtime.save_flow_snapshot(request),

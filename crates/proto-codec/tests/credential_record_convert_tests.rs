@@ -95,7 +95,7 @@ fn credential_record_accepts_legacy_missing_signed_issuer() -> Result<(), wallet
 #[test]
 fn credential_record_rejects_malformed_holder_key_handle() -> Result<(), wallet::WalletTypesError> {
     let mut proto = credential_record_to_proto(&record()?);
-    proto.holder_key_handle_id = "holder\nkey".to_owned();
+    proto.holder_key_handle_id = "holder\nkey".to_owned().into();
 
     let decoded = credential_record_from_proto(&proto);
 
@@ -109,7 +109,7 @@ fn credential_record_rejects_malformed_holder_key_handle() -> Result<(), wallet:
 #[test]
 fn credential_record_rejects_oversized_holder_key_handle() -> Result<(), wallet::WalletTypesError> {
     let mut proto = credential_record_to_proto(&record()?);
-    proto.holder_key_handle_id = "k".repeat(257);
+    proto.holder_key_handle_id = "k".repeat(257).into();
 
     let decoded = credential_record_from_proto(&proto);
 
@@ -123,7 +123,7 @@ fn credential_record_rejects_oversized_holder_key_handle() -> Result<(), wallet:
 #[test]
 fn credential_record_rejects_malformed_signed_issuer() -> Result<(), wallet::WalletTypesError> {
     let mut proto = credential_record_to_proto(&record()?);
-    proto.signed_issuer = "https://issuer.example\nforged".to_owned();
+    proto.signed_issuer = "https://issuer.example\nforged".to_owned().into();
 
     let decoded = credential_record_from_proto(&proto);
 
@@ -137,10 +137,13 @@ fn credential_record_rejects_malformed_signed_issuer() -> Result<(), wallet::Wal
 #[test]
 fn credential_record_enforces_the_signed_issuer_boundary() -> Result<(), wallet::WalletTypesError> {
     let mut exact = credential_record_to_proto(&record()?);
-    exact.signed_issuer = "i".repeat(wallet::MAX_SIGNED_CREDENTIAL_ISSUER_BYTES);
+    exact.signed_issuer = "i"
+        .repeat(wallet::MAX_SIGNED_CREDENTIAL_ISSUER_BYTES)
+        .into();
     let mut oversized = credential_record_to_proto(&record()?);
-    oversized.signed_issuer =
-        "i".repeat(wallet::MAX_SIGNED_CREDENTIAL_ISSUER_BYTES.saturating_add(1));
+    oversized.signed_issuer = "i"
+        .repeat(wallet::MAX_SIGNED_CREDENTIAL_ISSUER_BYTES.saturating_add(1))
+        .into();
 
     assert!(credential_record_from_proto(&exact).is_ok());
     assert!(matches!(

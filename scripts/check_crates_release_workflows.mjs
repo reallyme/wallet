@@ -37,7 +37,7 @@ requireText(preflightExecutable, "version:\n", "preflight must request an exact 
 requireText(preflightExecutable, "node scripts/write_release_attestation.mjs", "preflight must attest reviewed packages");
 requireText(preflightExecutable, "node scripts/verify_sibling_registry_sources.mjs", "preflight must bind registry siblings to tested commits");
 const fetchDependenciesStep = preflightExecutable.indexOf(
-  "- name: Fetch locked workspace dependencies\n        working-directory: wallet\n        run: cargo fetch --locked",
+  "- name: Fetch locked workspace dependencies\n        run: cargo fetch --locked",
 );
 const readinessGateStep = preflightExecutable.indexOf("- name: Run complete release-readiness gate");
 if (fetchDependenciesStep < 0 || readinessGateStep < 0 || fetchDependenciesStep >= readinessGateStep) {
@@ -99,6 +99,7 @@ if (/workflow_dispatch:\s*\n\s+inputs:/u.test(releaseExecutable)) {
 }
 
 for (const source of [preflightExecutable, releaseExecutable]) {
+  requireText(source, "python3 -B scripts/check_repository_privacy.py --worktree --history HEAD", "release qualification must reject excluded source and history");
   for (const match of source.matchAll(/\buses\s*:\s*["']?([^\s,@}"']+)@([^\s,}"']+)/gu)) {
     if (!/^[0-9a-f]{40}$/u.test(match[2])) {
       fail("every third-party action must be pinned to a full commit SHA");

@@ -27,8 +27,8 @@ const REQUIRED_FUZZ_JOBS = Object.freeze([
 ]);
 
 export const REQUIRED_WORKFLOWS = Object.freeze([
-  Object.freeze({ outputName: "rust_ci_run_id", workflowFile: "rust-ci.yml" }),
-  Object.freeze({ outputName: "protobuf_ci_run_id", workflowFile: "protobuf-ci.yml" }),
+  Object.freeze({ outputName: "rust_ci_run_id", workflowFile: "ci.yml" }),
+  Object.freeze({ outputName: "protobuf_ci_run_id", workflowFile: "ci.yml" }),
   Object.freeze({ outputName: "fuzz_run_id", workflowFile: "fuzz.yml" }),
 ]);
 

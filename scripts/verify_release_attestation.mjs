@@ -17,7 +17,7 @@ const PUBLIC_PACKAGE_PATTERN = /^reallyme-wallet(?:-[a-z0-9][a-z0-9-]{0,63})?$/u
 const VERSION_PATTERN = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/u;
 const PREFLIGHT_WORKFLOW = "crates-package-preflight.yml";
 const PREFLIGHT_PATH = `.github/workflows/${PREFLIGHT_WORKFLOW}`;
-const PREFLIGHT_TITLE = "Crates package preflight";
+const PREFLIGHT_TITLE = "Preflight crates";
 const ATTESTATION_SCHEMA = "reallyme.wallet.crates_preflight.v3";
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
 const POLICY_PATH = fileURLToPath(new URL("../conformance/features/wallet-package-policy-v1.json", import.meta.url));
@@ -309,7 +309,7 @@ export const selectLatestPreflightRun = (value, expected) => {
   if (latest === undefined) {
     fail("missing-preflight-run");
   }
-  const expectedTitle = `${PREFLIGHT_TITLE} ${expected.releaseVersion} @ ${expected.releaseSha}`;
+  const expectedTitle = `${PREFLIGHT_TITLE} ${expected.releaseVersion} ${expected.releaseSha}`;
   if (latest.displayTitle !== expectedTitle) {
     fail("preflight-version-mismatch");
   }

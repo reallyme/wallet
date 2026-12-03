@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Security regression tests for the deterministic generated-code hardener.
+//! Security regression tests for the native guarded protobuf profile.
 
 #![cfg(feature = "generated")]
 
 use buffa::Message;
 use openid4vci_proto::generated::proto::reallyme::openid4vci::v1 as openid4vci_pb;
 use reallyme_openid4vp_proto::generated::proto::reallyme::openid4vp::v1 as openid4vp_pb;
-use reallyme_ssi_proto::generated::proto::reallyme::identity::common::v1 as common_pb;
+use reallyme_ssi_proto::generated::guarded_common as common_pb;
 use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1::{
     hardware_key_binding_record, wallet_operation_request, BeginOperationProviderRequest,
     ConsentDerivationInput, CredentialRecord, EncryptedRecord, EncryptedRecordHeader,
@@ -26,33 +26,31 @@ const ERROR_CORRELATION_VALUE: &str = "error-correlation-private-b5d1";
 
 fn sensitive_encrypted_record() -> EncryptedRecord {
     let mut header = EncryptedRecordHeader::default();
-    header.key_handle_id = "key-handle-private-reference".to_owned();
+    header.key_handle_id = "key-handle-private-reference".to_owned().into();
 
     let mut encrypted = EncryptedRecord::default();
     encrypted.header = header.into();
-    encrypted.nonce = SECRET_BYTES.to_vec();
-    encrypted.aad = SECRET_BYTES.to_vec();
-    encrypted.ciphertext = SECRET_BYTES.to_vec();
+    encrypted.nonce = SECRET_BYTES.to_vec().into();
+    encrypted.aad = SECRET_BYTES.to_vec().into();
+    encrypted.ciphertext = SECRET_BYTES.to_vec().into();
     encrypted
 }
 
 fn sensitive_record() -> CredentialRecord {
     let mut record = CredentialRecord::default();
-    record.id = SECRET_IDENTIFIER.to_owned();
-    record.issuer_id = "issuer-private-reference".to_owned();
+    record.id = SECRET_IDENTIFIER.to_owned().into();
+    record.issuer_id = "issuer-private-reference".to_owned().into();
     record.encrypted_payload = sensitive_encrypted_record().into();
     record
 }
 
 #[test]
-// Hardened generated owners implement Drop, so Rust forbids struct-update
-// syntax that would move their hidden unknown-field owner.
+// Native cleanup owners use explicit construction when fields are populated.
 #[allow(clippy::field_reassign_with_default)]
 fn owned_debug_redacts_direct_and_transitive_sensitive_material() {
     let record = sensitive_record();
     let put = PutCredentialRecordRequest {
         record: record.clone().into(),
-        ..Default::default()
     };
     let mut request = WalletOperationRequest::default();
     request.operation = Some(wallet_operation_request::Operation::PutCredentialRecord(
@@ -60,8 +58,8 @@ fn owned_debug_redacts_direct_and_transitive_sensitive_material() {
     ));
 
     let mut begin = BeginOperationProviderRequest::default();
-    begin.idempotency_key = SECRET_BYTES.to_vec();
-    begin.request_digest = SECRET_BYTES.to_vec();
+    begin.idempotency_key = SECRET_BYTES.to_vec().into();
+    begin.request_digest = SECRET_BYTES.to_vec().into();
     let mut provider_request = WalletProviderRequest::default();
     provider_request.request = begin.into();
 
@@ -70,7 +68,7 @@ fn owned_debug_redacts_direct_and_transitive_sensitive_material() {
         format!("{request:?}"),
         format!("{provider_request:?}"),
     ] {
-        assert!(rendered.contains("<redacted>"));
+        assert!(rendered.contains("[REDACTED]"));
         assert!(!rendered.contains(SECRET_IDENTIFIER));
         assert!(!rendered.contains("wallet-secret-payload"));
     }
@@ -106,12 +104,11 @@ fn sensitive_messages_advertise_zeroize_on_drop() {
 }
 
 #[test]
-// The hardened envelope implements Drop, so Rust forbids struct-update syntax
-// that would move its zeroizing unknown-field owner.
+// The private envelope owns and clears its imported guarded stack error.
 #[allow(clippy::field_reassign_with_default)]
 fn wallet_error_envelope_debug_redacts_nested_correlation_value() {
     let stack = common_pb::IdentityStackError {
-        correlation_id: ERROR_CORRELATION_VALUE.to_owned(),
+        correlation_id: ERROR_CORRELATION_VALUE.to_owned().into(),
         ..Default::default()
     };
 
@@ -119,24 +116,25 @@ fn wallet_error_envelope_debug_redacts_nested_correlation_value() {
     envelope.stack = stack.into();
 
     let rendered = format!("{envelope:?}");
-    assert!(rendered.contains("WalletErrorEnvelope(<redacted>)"));
+    assert!(rendered.contains("WalletErrorEnvelope"));
+    assert!(rendered.contains("[REDACTED]"));
     assert!(!rendered.contains(ERROR_CORRELATION_VALUE));
 }
 
 #[test]
 fn imported_protocol_owners_remain_redacted_by_wallet_snapshot_wrappers() {
     let mut offer = openid4vci_pb::CredentialOffer::default();
-    offer.credential_issuer = NESTED_PROTOCOL_SECRET.to_owned();
+    offer.credential_issuer = NESTED_PROTOCOL_SECRET.to_owned().into();
     let mut issuance = OpenId4VciIssuanceSnapshot::default();
     issuance.credential_offer = offer.into();
 
     let mut authorization_request = openid4vp_pb::AuthorizationRequest::default();
-    authorization_request.nonce = NESTED_PROTOCOL_SECRET.to_owned();
+    authorization_request.nonce = NESTED_PROTOCOL_SECRET.to_owned().into();
     let mut presentation = OpenId4VpPresentationSnapshot::default();
     presentation.authorization_request = authorization_request.into();
 
     for rendered in [format!("{issuance:?}"), format!("{presentation:?}")] {
-        assert!(rendered.contains("<redacted>"));
+        assert!(rendered.contains("[REDACTED]"));
         assert!(!rendered.contains(NESTED_PROTOCOL_SECRET));
     }
 }
@@ -157,4 +155,65 @@ fn generated_contract_has_no_borrowed_or_owned_view_surface() {
 
     assert!(!GENERATED_MODULE.contains("__view"));
     assert!(!GENERATED_MODULE.contains("OwnedView"));
+}
+
+#[test]
+fn fragmented_guarded_fields_clone_and_clear_independently() -> Result<(), buffa::DecodeError> {
+    use buffa::{bytes::Buf, DecodeOptions};
+
+    let wire = b"\x12\x08nnnnnnnn";
+    for boundary in 0..=wire.len() {
+        let (left, right) = wire
+            .split_at_checked(boundary)
+            .ok_or(buffa::DecodeError::UnexpectedEof)?;
+        let mut fragments = left.chain(right);
+        let mut record = DecodeOptions::new()
+            .with_max_message_size(32)
+            .with_recursion_limit(4)
+            .reject_unknown_fields()
+            .decode::<EncryptedRecord>(&mut fragments)?;
+        let clone = record.clone();
+        assert_eq!(record.nonce.as_slice(), b"nnnnnnnn");
+        Message::clear(&mut record);
+        assert!(record.nonce.is_empty());
+        assert_eq!(clone.nonce.as_slice(), b"nnnnnnnn");
+    }
+    Ok(())
+}
+
+#[test]
+fn fragmented_late_failures_retain_precise_typed_reasons() -> Result<(), buffa::DecodeError> {
+    use buffa::{bytes::Buf, DecodeError, DecodeOptions};
+
+    let wire = b"\x0a\x03one\x12\x01\xff";
+    for boundary in 0..=wire.len() {
+        let (left, right) = wire
+            .split_at_checked(boundary)
+            .ok_or(DecodeError::UnexpectedEof)?;
+        {
+            let mut fragments = left.chain(right);
+            assert_eq!(
+                DecodeOptions::new()
+                    .reject_unknown_fields()
+                    .decode::<CredentialRecord>(&mut fragments)
+                    .err(),
+                Some(DecodeError::InvalidUtf8)
+            );
+        }
+    }
+    let wire = b"\x12\x08nnnnnnnn\xf8\x01\x01";
+    for boundary in 0..=wire.len() {
+        let (left, right) = wire
+            .split_at_checked(boundary)
+            .ok_or(DecodeError::UnexpectedEof)?;
+        let mut fragments = left.chain(right);
+        assert_eq!(
+            DecodeOptions::new()
+                .reject_unknown_fields()
+                .decode::<EncryptedRecord>(&mut fragments)
+                .err(),
+            Some(DecodeError::UnknownFieldLimitExceeded)
+        );
+    }
+    Ok(())
 }

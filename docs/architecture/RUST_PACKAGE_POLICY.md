@@ -33,15 +33,17 @@ registry release before it can be published.
 ## Publication gate
 
 The seventeen Wallet Rust crates in the approved release graph are authorized
-by package policy for version `0.1.2`, with `rust-version = "1.99"`.
-Development and release checks use the pinned Rust 1.100.0 toolchain. This policy
+by package policy for version `0.2.0`, with `rust-version = "1.100"`.
+Development and release checks use the pinned Rust 1.100.1 toolchain. This policy
 classification does not establish that dependencies or packages are ready to
 publish.
 
-Wallet builds use the published OpenID4VCI 0.3.2 and OpenID4VP 0.3.1 packages,
-ZK 0.3.2, and SSI 0.6.2, including ETSI EAA conformance. Both Cargo lockfiles
-record external dependencies from crates.io. Release preflight checks the protocol
-and ZK archives against Cargo.lock and the reviewed source revisions.
+Wallet 0.2.0 targets Crypto 0.5.1, Codec 0.4.7, SSI and JOSE 0.8.0,
+COSE 0.5.1, ZK 0.4.1, native ReallyMe Buffa 0.1.3, and OpenID4VCI/OpenID4VP
+0.4.0. Both Cargo lockfiles resolve external dependencies from crates.io.
+The [dependency maintenance guide](DEPENDENCY_MAINTENANCE.md) records the
+remaining transitive constraints. Release preflight checks
+protocol and ZK archives against Cargo.lock and reviewed source revisions.
 The protobuf gate compares imported schemas byte for byte with the resolved
 crate archives.
 

@@ -17,9 +17,9 @@ use zeroize::Zeroizing;
 
 pub(super) fn effect_to_proto(v: &wallet::FlowEffect) -> pb::FlowEffect {
     let mut p = pb::FlowEffect::default();
-    p.request_bytes = v.request_bytes.clone();
-    p.id = v.id.to_vec();
-    p.request_digest = v.request_digest.to_vec();
+    p.request_bytes = v.request_bytes.clone().into();
+    p.id = v.id.to_vec().into();
+    p.request_digest = v.request_digest.to_vec().into();
     p.kind = flow_effect_kind_to_proto(v.kind);
     p.state = flow_effect_state_to_proto(v.state);
     p
@@ -28,7 +28,7 @@ pub(super) fn effect_to_proto(v: &wallet::FlowEffect) -> pb::FlowEffect {
 pub(super) fn effect_from_proto(p: &pb::FlowEffect) -> ProtoResult<wallet::FlowEffect> {
     require(!p.request_bytes.is_empty() && p.request_bytes.len() <= wallet::MAX_FLOW_EFFECT_BYTES)?;
     Ok(wallet::FlowEffect {
-        request_bytes: p.request_bytes.clone(),
+        request_bytes: p.request_bytes.to_vec(),
         id: nonzero(&p.id)?,
         request_digest: nonzero(&p.request_digest)?,
         kind: flow_effect_kind_from_proto(p.kind)?,
@@ -59,12 +59,12 @@ pub(super) fn execution_to_proto(
     require(total <= wallet::MAX_FLOW_EFFECT_TOTAL_BYTES)?;
     let mut p = pb::FlowExecutionRecord::default();
     p.schema_version = POLICY_SCHEMA_VERSION;
-    p.id = v.id.as_str().to_owned();
+    p.id = v.id.as_str().to_owned().into();
     p.kind = flow_kind_to_proto(v.kind).into();
-    p.intent_digest = v.intent_digest.to_vec();
+    p.intent_digest = v.intent_digest.to_vec().into();
     p.disposition = flow_disposition_to_proto(v.disposition);
     p.effects = v.effects.iter().map(effect_to_proto).collect();
-    p.snapshot = v.snapshot.clone();
+    p.snapshot = v.snapshot.clone().into();
     p.expires_at = v.expires_at.as_seconds();
     p.updated_at = v.updated_at.as_seconds();
     Ok(p)
@@ -102,7 +102,7 @@ pub(super) fn execution_from_proto(
             .iter()
             .map(effect_from_proto)
             .collect::<ProtoResult<Vec<_>>>()?,
-        snapshot: p.snapshot.clone(),
+        snapshot: p.snapshot.to_vec(),
         expires_at: timestamp(p.expires_at)?,
         updated_at: timestamp(p.updated_at)?,
     })

@@ -41,17 +41,9 @@ pub fn record_openid4vci_credential_request(
                 .canonical_request
                 .validate()
                 .map_err(|_| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
-            let Some(configuration_id) = credential_request
-                .canonical_request
-                .credential_configuration_id
-                .as_ref()
-            else {
-                return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
-            };
-            if !session
-                .credential_configuration_ids
-                .iter()
-                .any(|offered| offered == configuration_id)
+            if session
+                .request_configuration(&credential_request.canonical_request)
+                .is_none()
             {
                 return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
             }

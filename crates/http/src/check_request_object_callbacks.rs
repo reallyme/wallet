@@ -10,29 +10,22 @@
 //! `request_uri`, so a launch cannot steer a conformance run toward an origin
 //! outside the configured suite.
 
-use reallyme_codec::base64url::base64url_to_bytes;
+use reallyme_jose::{api::contract::JoseJwsInspectRequest, jws::inspect_compact_jws};
 use serde_json::Value;
-use zeroize::Zeroizing;
 
 use super::strict_json_value::StrictJsonValue;
 
 /// Return whether every callback claimed by the unverified JWT is allowlisted.
 pub(super) fn request_object_callbacks_allowed(jwt: &str, allowed: impl Fn(&str) -> bool) -> bool {
-    let mut segments = jwt.split('.');
-    let (Some(_header), Some(payload), Some(_signature), None) = (
-        segments.next(),
-        segments.next(),
-        segments.next(),
-        segments.next(),
-    ) else {
-        return false;
-    };
-    let Ok(bytes) = base64url_to_bytes(payload).map(Zeroizing::new) else {
+    let Ok(inspected) = inspect_compact_jws(&JoseJwsInspectRequest::default().with_compact(jwt))
+    else {
         return false;
     };
     // Duplicate keys are refused, so the allowlist and the driver cannot read
     // different values for the same callback. The parsed value wipes itself.
-    let Ok(parsed) = serde_json::from_slice::<StrictJsonValue>(&bytes) else {
+    let Ok(parsed) =
+        reallyme_codec::json::from_slice::<StrictJsonValue>(inspected.payload.as_slice(), None)
+    else {
         return false;
     };
     let Value::Object(claims) = parsed.as_value() else {

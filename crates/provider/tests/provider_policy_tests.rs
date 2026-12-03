@@ -34,7 +34,12 @@ fn complete_native_descriptor_is_accepted() -> Result<(), ProviderContractError>
 #[test]
 fn descriptor_rejects_missing_duplicate_unknown_and_wrong_mode() {
     let mut missing = build_provider_descriptor(ProviderInvocationMode::SynchronousNative);
-    missing.capabilities.pop();
+    missing.capabilities = missing
+        .capabilities
+        .split_last()
+        .map_or_else(Default::default, |(_, prefix)| {
+            prefix.iter().copied().collect()
+        });
     assert!(matches!(
         validate_provider_descriptor(&missing, ProviderInvocationMode::SynchronousNative),
         Err(error) if error.reason == ProviderContractErrorReason::CapabilityMissing
@@ -50,7 +55,9 @@ fn descriptor_rejects_missing_duplicate_unknown_and_wrong_mode() {
     ));
 
     let mut unknown = build_provider_descriptor(ProviderInvocationMode::SynchronousNative);
-    unknown.capabilities[0] = EnumValue::from(99_999_i32);
+    if let Some(capability) = unknown.capabilities.get_mut(0) {
+        *capability = EnumValue::from(99_999_i32);
+    }
     assert!(matches!(
         validate_provider_descriptor(&unknown, ProviderInvocationMode::SynchronousNative),
         Err(error) if error.reason == ProviderContractErrorReason::CapabilityUnknown

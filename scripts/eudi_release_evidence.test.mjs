@@ -97,13 +97,14 @@ test("release compiler comes from matching immutable source pins, including hist
   for (const version of ["1.99.0", "1.100.0"]) {
     const source = `[toolchain]\nchannel = "${version}"\nprofile = "minimal"\n`;
     const workflow = `          toolchain: ${version}\n`;
+    assert.equal(deriveReleaseToolchain(source, workflow.repeat(2)), version);
     const toolchainVersion = deriveReleaseToolchain(source, workflow);
     const result = buildEudiDeploymentInputs({ ...material(), toolchainVersion });
     assert.deepEqual(JSON.parse(result.attestationBytes).toolchain, { identifier: "rust", version });
   }
 });
 
-test("floating, inconsistent, duplicate, misplaced and oversized compiler pins fail closed", () => {
+test("floating, inconsistent, duplicate channels, misplaced and oversized compiler pins fail closed", () => {
   const source = '[toolchain]\nchannel = "1.100.0"\n';
   const workflow = "          toolchain: 1.100.0\n";
   for (const [candidate, preflight] of [
@@ -111,7 +112,9 @@ test("floating, inconsistent, duplicate, misplaced and oversized compiler pins f
     [source, workflow.replace("1.100.0", "1.99.0")],
     [source + 'channel = "1.100.0"\n', workflow],
     ['channel = "1.100.0"\n[toolchain]\n', workflow],
-    [source, workflow + workflow],
+    [source, workflow.repeat(9)],
+    [source, workflow + "          toolchain: stable\n"],
+    [source, workflow + "          toolchain: 1.99.0\n"],
     [source, "          toolchain: stable\n"],
     [source + "#".repeat(16_384), workflow],
   ]) {

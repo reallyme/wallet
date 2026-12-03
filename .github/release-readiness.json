@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "lanes": {
+    "policy": {
+      "workflow": "release-readiness.yml"
+    },
+    "code": {
+      "workflow": "rust-ci.yml",
+      "paths": [
+        "crates/",
+        "conformance/",
+        "deny.toml",
+        "vectors/",
+        "fuzz/",
+        "contracts/"
+      ]
+    },
+    "proto": {
+      "workflow": "protobuf-ci.yml",
+      "paths": [
+        "crates/",
+        "vectors/",
+        "fuzz/corpus/wallet_proto_json/"
+      ]
+    },
+    "security": {
+      "workflow": "secret-scan.yml"
+    },
+    "fuzz": {
+      "workflow": "fuzz-checks.yml",
+      "paths": [
+        "crates/",
+        "fuzz/",
+        "conformance/tests/state_machine_models/"
+      ]
+    },
+    "formal": {
+      "workflow": "formal-methods.yml",
+      "paths": [
+        "crates/",
+        "docs/formal-methods/"
+      ]
+    }
+  },
+  "release": {
+    "tagPrefix": "reallyme-wallet-v",
+    "crates": {
+      "preflight": "crates-package-preflight.yml",
+      "publish": "crates-release.yml",
+      "tagJob": "prepare-source-release",
+      "finalizeJob": "finalize",
+      "artifacts": [
+        "reallyme-wallet-crates-preflight-{version}-{sha}",
+        "reallyme-wallet-crate-archives-{version}-{sha}"
+      ]
+    }
+  }
+}

@@ -9,19 +9,16 @@ use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1 as pb;
 
 #[test]
 fn unknown_negative_reason_does_not_alias_known_stack_reason() {
-    let envelope = wallet_error_envelope(pb::WalletError {
-        reason: (-306).into(),
-        ..pb::WalletError::default()
-    });
+    let envelope = wallet_error_envelope(pb::WalletError::default().with_reason(-306));
     assert!(matches!(envelope.stack.as_option(), Some(stack) if stack.reason_code == 0));
 }
 
 #[test]
 fn known_reason_retains_its_stack_code() {
-    let envelope = wallet_error_envelope(pb::WalletError {
-        reason: pb::WalletErrorReason::WALLET_ERROR_REASON_ZK_PROVER_UNAVAILABLE.into(),
-        ..pb::WalletError::default()
-    });
+    let envelope = wallet_error_envelope(
+        pb::WalletError::default()
+            .with_reason(pb::WalletErrorReason::WALLET_ERROR_REASON_ZK_PROVER_UNAVAILABLE),
+    );
     assert!(matches!(envelope.stack.as_option(), Some(stack) if stack.reason_code == 306));
 }
 

@@ -5,14 +5,14 @@
 use core::cell::Cell;
 
 use reallyme_wallet_lifecycle::{WalletExecutionError, WalletExecutionErrorReason as Reason};
-use reallyme_wallet_storage::{StorageError, StorageResult};
+use reallyme_wallet_storage::{StorageError, StorageErrorReason, StorageResult};
 
 use super::{
     audit_rejected, dispatch_at_generation, refused, DispatchedPresentation, NonEmptyIdentifier,
     PresentationExecutionError, PresentationExecutionErrorReason, PresentationExecutionResult,
-    StorageErrorReason, TransactionLogEntry, TransactionLogEntryId, TransactionLogStore,
-    TransactionPurpose, TrustedConsentClock, UnixTimestamp, WalletExecutionAuthorization,
-    WalletExecutionFence, WalletExecutionGeneration, WalletExecutionKind,
+    TransactionLogEntry, TransactionLogEntryId, TransactionLogStore, TransactionPurpose,
+    TrustedConsentClock, UnixTimestamp, WalletExecutionAuthorization, WalletExecutionFence,
+    WalletExecutionGeneration, WalletExecutionKind,
 };
 
 use crate::{FlowError, FlowErrorReason};
@@ -67,7 +67,7 @@ fn stale_or_repeated_presentation_cannot_reach_transport() -> PresentationExecut
     let fence = fence(2)?;
     let clock = Clock(Cell::new(time(3)?));
     let called = Cell::new(0_u8);
-    let dispatch = || {
+    let dispatch = |_| {
         assert!(
             fence.reserved.get(),
             "durable authorization precedes transport"
@@ -126,7 +126,7 @@ fn ambiguous_dispatch_keeps_authorization_unresolved() -> PresentationExecutionR
             &clock,
             time(1)?,
             time(10)?,
-            || Err::<(), _>(FlowError::new(FlowErrorReason::InvalidTransition).into())
+            |_| Err::<(), _>(FlowError::new(FlowErrorReason::InvalidTransition).into())
         ),
         Err(PresentationExecutionError {
             reason: PresentationExecutionErrorReason::Flow(FlowErrorReason::InvalidTransition),
@@ -136,7 +136,7 @@ fn ambiguous_dispatch_keeps_authorization_unresolved() -> PresentationExecutionR
     assert!(!fence.completed.get());
     clock.0.set(time(10)?);
     assert_eq!(
-        dispatch_at_generation(&fence, &authorization, &clock, time(1)?, time(10)?, || Ok(
+        dispatch_at_generation(&fence, &authorization, &clock, time(1)?, time(10)?, |_| Ok(
             ()
         )),
         Err(PresentationExecutionError {
@@ -183,7 +183,7 @@ fn expiration_or_clock_rollback_after_reservation_skips_transport(
                 &clock,
                 time(1)?,
                 time(10)?,
-                || {
+                |_| {
                     transport_called.set(true);
                     Ok(())
                 }

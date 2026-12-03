@@ -35,7 +35,10 @@ use crate::test_support::{
     start_pre_authorized_code_issuance,
 };
 
-use super::validate_issuer_metadata_profile;
+use super::{
+    record_openid4vci_credential_response, record_openid4vci_deferred_credential_response,
+    validate_issuer_metadata_profile,
+};
 use crate::{
     bind_openid4vci_wallet_unit_attestation, build_openid4vci_pre_authorized_token_request,
     import_openid4vci_issued_credential as import_verified_credential,
@@ -43,7 +46,6 @@ use crate::{
     present_openid4vci_wallet_unit_attestation, record_openid4vci_authorized,
     record_openid4vci_consent,
     record_openid4vci_credential_request as record_verified_credential_request,
-    record_openid4vci_credential_response, record_openid4vci_deferred_credential_response,
     start_openid4vci_issuance_from_offer_uri, start_openid4vci_issuance_with_reuse_capabilities,
     start_openid4vci_issuance_with_verified_metadata_profile, CredentialProofBinding,
     CredentialRequestProofBinding, CredentialRequestProofVerifier, FlowErrorReason, FlowResult,

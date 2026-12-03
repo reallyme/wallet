@@ -17,7 +17,6 @@ use super::{known_enum, ConvertError, ConvertErrorReason, ConvertResult};
 pub fn unix_timestamp_to_proto(timestamp: wallet::UnixTimestamp) -> pb::UnixTimestamp {
     pb::UnixTimestamp {
         seconds: timestamp.as_seconds(),
-        ..pb::UnixTimestamp::default()
     }
 }
 
@@ -71,7 +70,7 @@ pub fn encrypted_record_header_to_proto(
 ) -> pb::EncryptedRecordHeader {
     let mut result = pb::EncryptedRecordHeader::default();
     result.schema_version = u32::from(header.schema_version);
-    result.key_handle_id = header.key_handle_id.as_str().to_owned();
+    result.key_handle_id = header.key_handle_id.as_str().to_owned().into();
     result.created_at = MessageField::some(unix_timestamp_to_proto(header.created_at));
     result.encryption_algorithm =
         EnumValue::from(storage_encryption_algorithm_to_proto(header.algorithm));
@@ -97,7 +96,7 @@ pub fn encrypted_record_header_from_proto(
 
     Ok(wallet::EncryptedRecordHeader {
         schema_version,
-        key_handle_id: wallet::KeyHandleId::new(header.key_handle_id.clone())?,
+        key_handle_id: wallet::KeyHandleId::new(header.key_handle_id.as_str().to_owned())?,
         algorithm,
         created_at,
     })
@@ -108,9 +107,9 @@ pub fn encrypted_record_header_from_proto(
 pub fn encrypted_record_to_proto(record: &wallet::EncryptedRecord) -> pb::EncryptedRecord {
     let mut result = pb::EncryptedRecord::default();
     result.header = MessageField::some(encrypted_record_header_to_proto(&record.header));
-    result.nonce = record.nonce.clone();
-    result.aad = record.aad.clone();
-    result.ciphertext = record.ciphertext.clone();
+    result.nonce = record.nonce.clone().into();
+    result.aad = record.aad.clone().into();
+    result.ciphertext = record.ciphertext.clone().into();
     result
 }
 
@@ -126,9 +125,9 @@ pub fn encrypted_record_from_proto(
 
     Ok(wallet::EncryptedRecord {
         header,
-        nonce: record.nonce.clone(),
-        aad: record.aad.clone(),
-        ciphertext: record.ciphertext.clone(),
+        nonce: record.nonce.to_vec(),
+        aad: record.aad.to_vec(),
+        ciphertext: record.ciphertext.to_vec(),
     })
 }
 
@@ -138,10 +137,10 @@ pub fn key_attestation_evidence_to_proto(
     evidence: &keystore::KeyAttestationEvidence,
 ) -> pb::KeyAttestationEvidence {
     let mut result = pb::KeyAttestationEvidence::default();
-    result.key_handle_id = evidence.key_handle_id.as_str().to_owned();
-    result.evidence = evidence.evidence.clone();
+    result.key_handle_id = evidence.key_handle_id.as_str().to_owned().into();
+    result.evidence = evidence.evidence.clone().into();
     result.issued_at = MessageField::some(unix_timestamp_to_proto(evidence.issued_at));
-    result.challenge = evidence.challenge.to_vec();
+    result.challenge = evidence.challenge.to_vec().into();
     result
 }
 
@@ -159,8 +158,8 @@ pub fn key_attestation_evidence_from_proto(
             .map_err(|_| ConvertError::new(ConvertErrorReason::IntegerOutOfRange))?;
 
     Ok(keystore::KeyAttestationEvidence {
-        key_handle_id: wallet::KeyHandleId::new(evidence.key_handle_id.clone())?,
-        evidence: evidence.evidence.clone(),
+        key_handle_id: wallet::KeyHandleId::new(evidence.key_handle_id.as_str().to_owned())?,
+        evidence: evidence.evidence.to_vec(),
         issued_at,
         challenge,
     })
@@ -172,10 +171,10 @@ pub fn wallet_unit_attestation_to_proto(
     attestation: &attestation::WalletUnitAttestation,
 ) -> pb::WalletUnitAttestation {
     let mut result = pb::WalletUnitAttestation::default();
-    result.id = attestation.id().as_str().to_owned();
+    result.id = attestation.id().as_str().to_owned().into();
     result.evidence = MessageField::some(key_attestation_evidence_to_proto(attestation.evidence()));
     result.valid_until = MessageField::some(unix_timestamp_to_proto(attestation.valid_until()));
-    result.signed_provider_artifact = attestation.signed_provider_artifact().to_vec();
+    result.signed_provider_artifact = attestation.signed_provider_artifact().to_vec().into();
     result
 }
 
@@ -195,10 +194,10 @@ pub fn wallet_unit_attestation_from_proto(
         .and_then(unix_timestamp_from_proto)?;
 
     attestation::UnverifiedWalletUnitAttestation::new(
-        wallet::WalletUnitAttestationId::new(attestation.id.clone())?,
+        wallet::WalletUnitAttestationId::new(attestation.id.as_str().to_owned())?,
         evidence,
         valid_until,
-        attestation.signed_provider_artifact.clone(),
+        attestation.signed_provider_artifact.to_vec(),
     )
     .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidAttestationEvidence))
 }
@@ -356,13 +355,13 @@ pub fn credential_status_evidence_to_proto(
     evidence: &wallet::CredentialStatusEvidence,
 ) -> pb::CredentialStatusEvidence {
     let mut result = pb::CredentialStatusEvidence::default();
-    result.credential_id = evidence.credential_id.as_str().to_owned();
+    result.credential_id = evidence.credential_id.as_str().to_owned().into();
     result.observed_status = EnumValue::from(credential_status_to_proto(evidence.observed_status));
     result.method = EnumValue::from(credential_status_evidence_method_to_proto(evidence.method));
     result.checked_at = MessageField::some(unix_timestamp_to_proto(evidence.checked_at));
     result.valid_until = MessageField::some(unix_timestamp_to_proto(evidence.valid_until));
-    result.source_issuer = evidence.source_issuer.as_str().to_owned();
-    result.source_list_id = evidence.source_list_id.to_vec();
+    result.source_issuer = evidence.source_issuer.as_str().to_owned().into();
+    result.source_list_id = evidence.source_list_id.to_vec().into();
     result.status_index = evidence.status_index;
     result.source_issued_at =
         MessageField::some(unix_timestamp_to_proto(evidence.source_issued_at));
@@ -392,10 +391,12 @@ pub fn credential_status_evidence_from_proto(
         .map_err(|_| ConvertError::new(ConvertErrorReason::IntegerOutOfRange))?;
 
     Ok(wallet::CredentialStatusEvidence {
-        credential_id: wallet::CredentialRecordId::new(evidence.credential_id.clone())?,
+        credential_id: wallet::CredentialRecordId::new(evidence.credential_id.as_str().to_owned())?,
         observed_status: credential_status_from_proto(known_enum(evidence.observed_status)?)?,
         method: credential_status_evidence_method_from_proto(known_enum(evidence.method)?)?,
-        source_issuer: wallet::SignedCredentialIssuer::new(evidence.source_issuer.clone())?,
+        source_issuer: wallet::SignedCredentialIssuer::new(
+            evidence.source_issuer.as_str().to_owned(),
+        )?,
         source_list_id,
         status_index: evidence.status_index,
         source_issued_at,

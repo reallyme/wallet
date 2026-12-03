@@ -4,7 +4,7 @@
 
 [package]
 name = "reallyme-wallet-flows"
-version = "0.1.2"
+version = "0.2.0"
 description = "Headless issuance and presentation state machines for ReallyMe wallet core."
 edition.workspace = true
 rust-version.workspace = true
@@ -28,6 +28,7 @@ native = [
     "reallyme-wallet-consent/native",
     "reallyme-wallet-inventory/native",
     "reallyme-wallet-keystore/native",
+    "reallyme-wallet-proto-codec/native",
     "reallyme-wallet-types/native",
 ]
 
@@ -35,9 +36,11 @@ native = [
 crypto_core = { workspace = true }
 crypto_hmac = { workspace = true }
 crypto_sha2_256 = { workspace = true }
-reallyme-wallet-lifecycle = { path = "../lifecycle", version = "0.1.2", default-features = false }
-reallyme-wallet-log = { path = "../log", version = "0.1.2", default-features = false }
-reallyme-wallet-storage = { path = "../storage", version = "0.1.2", default-features = false }
+reallyme-wallet-lifecycle = { path = "../lifecycle", version = "0.2.0", default-features = false }
+reallyme-wallet-log = { path = "../log", version = "0.2.0", default-features = false }
+reallyme-wallet-proto = { path = "../proto", version = "0.2.0", default-features = false, features = ["generated"] }
+reallyme-wallet-proto-codec = { path = "../proto-codec", version = "0.2.0", default-features = false }
+reallyme-wallet-storage = { path = "../storage", version = "0.2.0", default-features = false }
 buffa = { workspace = true }
 openid4vci-proto = { workspace = true, features = ["generated"] }
 openid4vci-profiles = { workspace = true }
@@ -49,11 +52,11 @@ reallyme-etsi-eaa-conformance = { workspace = true }
 reallyme-openid-oauth = { workspace = true }
 reallyme-codec = { workspace = true, features = ["base64url", "jcs"] }
 reallyme-disclosure-policy = { workspace = true }
-reallyme-wallet-attestation = { path = "../attestation", version = "0.1.2", default-features = false }
-reallyme-wallet-consent = { path = "../consent", version = "0.1.2", default-features = false }
-reallyme-wallet-inventory = { path = "../inventory", version = "0.1.2", default-features = false }
-reallyme-wallet-keystore = { path = "../keystore", version = "0.1.2", default-features = false }
-reallyme-wallet-types = { path = "../types", version = "0.1.2", default-features = false }
+reallyme-wallet-attestation = { path = "../attestation", version = "0.2.0", default-features = false }
+reallyme-wallet-consent = { path = "../consent", version = "0.2.0", default-features = false }
+reallyme-wallet-inventory = { path = "../inventory", version = "0.2.0", default-features = false }
+reallyme-wallet-keystore = { path = "../keystore", version = "0.2.0", default-features = false }
+reallyme-wallet-types = { path = "../types", version = "0.2.0", default-features = false }
 secrecy = { workspace = true }
 thiserror = { workspace = true }
 zeroize = { workspace = true }
@@ -64,8 +67,8 @@ reallyme-vp-core = { workspace = true }
 serde_json = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-reqwest = { version = "0.13", default-features = false, features = ["blocking"] }
-tempfile = "3"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking"] }
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

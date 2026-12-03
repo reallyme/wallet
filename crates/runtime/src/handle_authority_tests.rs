@@ -28,8 +28,8 @@ fn presentation_copy_claim_rejects_an_inactive_credential() -> Result<(), TestEr
         let mut runtime = WalletCoreRuntime::new(backend);
 
         let mut request = pb::ClaimPresentationCopyRequest::default();
-        request.credential_id = "credential-1".to_owned();
-        request.copy_id = "copy-1".to_owned();
+        request.credential_id = "credential-1".to_owned().into();
+        request.copy_id = "copy-1".to_owned().into();
         request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
         assert!(matches!(
             runtime.claim_presentation_copy(request),
@@ -49,8 +49,8 @@ fn presentation_copy_claim_rejects_a_missing_credential() -> Result<(), TestErro
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ClaimPresentationCopyRequest::default();
-    request.credential_id = "credential-1".to_owned();
-    request.copy_id = "copy-1".to_owned();
+    request.credential_id = "credential-1".to_owned().into();
+    request.copy_id = "copy-1".to_owned().into();
     request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     // This backend reports the missing record as a store fault; the claim
     // keeps that reason rather than guessing the credential's state.
@@ -74,8 +74,8 @@ fn presentation_copy_claim_withholds_a_copy_revoked_during_the_claim() -> Result
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ClaimPresentationCopyRequest::default();
-    request.credential_id = "credential-1".to_owned();
-    request.copy_id = "copy-1".to_owned();
+    request.credential_id = "credential-1".to_owned().into();
+    request.copy_id = "copy-1".to_owned().into();
     request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     assert!(matches!(
         runtime.claim_presentation_copy(request),
@@ -105,8 +105,8 @@ fn presentation_copy_claim_requires_the_exact_parent_before_and_after_burning(
         }
         let mut runtime = WalletCoreRuntime::new(backend);
         let mut request = pb::ClaimPresentationCopyRequest::default();
-        request.credential_id = "credential-1".to_owned();
-        request.copy_id = "copy-1".to_owned();
+        request.credential_id = "credential-1".to_owned().into();
+        request.copy_id = "copy-1".to_owned().into();
         request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
         let result = runtime.claim_presentation_copy(request);
         let expected = if swap_during_claim {
@@ -136,8 +136,8 @@ fn presentation_copy_claim_withholds_a_copy_from_a_replaced_active_revision(
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ClaimPresentationCopyRequest::default();
-    request.credential_id = "credential-1".to_owned();
-    request.copy_id = "copy-1".to_owned();
+    request.credential_id = "credential-1".to_owned().into();
+    request.copy_id = "copy-1".to_owned().into();
     request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     assert!(matches!(
         runtime.claim_presentation_copy(request),
@@ -162,7 +162,7 @@ fn self_asserted_provisioning_evidence_cannot_activate_a_wallet() -> Result<(), 
     let mut evidence = wallet_lifecycle_evidence_record()?;
     evidence.authority_id = id("self-asserted-caller")?;
     let mut request = pb::ApplyWalletLifecycleEventRequest::default();
-    request.wallet_instance_id = "wallet-unit-1".to_owned();
+    request.wallet_instance_id = "wallet-unit-1".to_owned().into();
     request.event =
         EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
     request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(&evidence));
@@ -192,7 +192,7 @@ fn capability_granting_events_fail_closed_without_a_verifier() -> Result<(), Tes
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ApplyWalletLifecycleEventRequest::default();
-    request.wallet_instance_id = "wallet-unit-1".to_owned();
+    request.wallet_instance_id = "wallet-unit-1".to_owned().into();
     request.event =
         EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
     request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(
@@ -229,7 +229,7 @@ fn self_asserted_reactivation_cannot_restore_a_suspended_wallet() -> Result<(), 
         evidence_digest: vec![5, 5, 5, 5],
     };
     let mut suspend = pb::ApplyWalletLifecycleEventRequest::default();
-    suspend.wallet_instance_id = "wallet-unit-1".to_owned();
+    suspend.wallet_instance_id = "wallet-unit-1".to_owned().into();
     suspend.event = EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_SUSPEND);
     suspend.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(&suspension));
     runtime.apply_wallet_lifecycle_event(suspend)?;
@@ -246,7 +246,7 @@ fn self_asserted_reactivation_cannot_restore_a_suspended_wallet() -> Result<(), 
         evidence_digest: vec![6, 6, 6, 6],
     };
     let mut reactivate = pb::ApplyWalletLifecycleEventRequest::default();
-    reactivate.wallet_instance_id = "wallet-unit-1".to_owned();
+    reactivate.wallet_instance_id = "wallet-unit-1".to_owned().into();
     reactivate.event = EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_REACTIVATE);
     reactivate.evidence =
         MessageField::some(wallet_lifecycle_evidence_record_to_proto(&reactivation));
@@ -271,8 +271,8 @@ fn forged_journal_record_cannot_replay_claimed_copy_bytes() -> Result<(), TestEr
         .insert("credential-1".to_owned(), presentation_copy()?);
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut claim = pb::ClaimPresentationCopyRequest::default();
-    claim.credential_id = "credential-1".to_owned();
-    claim.copy_id = "copy-1".to_owned();
+    claim.credential_id = "credential-1".to_owned().into();
+    claim.copy_id = "copy-1".to_owned().into();
     claim.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     let request = mutating_operation_request(claim.into());
     let first = runtime.execute_operation(request.clone());
@@ -306,7 +306,7 @@ fn forged_journal_record_cannot_replay_claimed_copy_bytes() -> Result<(), TestEr
 fn withdrawn_wallet_no_longer_exposes_credential_records() -> Result<(), TestError> {
     let mut backend = backend_with_credential(wallet::CredentialStatus::Active)?;
     let mut get = pb::GetCredentialRecordRequest::default();
-    get.credential_id = "credential-1".to_owned();
+    get.credential_id = "credential-1".to_owned().into();
     let mut active_runtime =
         WalletCoreRuntime::new(backend_with_credential(wallet::CredentialStatus::Active)?);
     let readable = active_runtime.execute_operation(read_operation_request(get.clone().into()));
@@ -356,7 +356,6 @@ fn future_dated_transaction_log_entry_is_refused() -> Result<(), TestError> {
     )?;
     let result = runtime.append_transaction_log(pb::AppendTransactionLogRequest {
         entry: MessageField::some(transaction_log_entry_to_proto(&entry)),
-        ..pb::AppendTransactionLogRequest::default()
     });
     assert!(matches!(
         result,
@@ -386,7 +385,7 @@ fn self_asserted_suspension_cannot_deny_service() -> Result<(), TestError> {
         evidence_digest: vec![5, 5, 5, 5],
     };
     let mut suspend = pb::ApplyWalletLifecycleEventRequest::default();
-    suspend.wallet_instance_id = "wallet-unit-1".to_owned();
+    suspend.wallet_instance_id = "wallet-unit-1".to_owned().into();
     suspend.event = EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_SUSPEND);
     suspend.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(&suspension));
 
@@ -435,7 +434,6 @@ fn withdrawn_wallet_unit_records_no_new_history() -> Result<(), TestError> {
 
     let result = runtime.append_transaction_log(pb::AppendTransactionLogRequest {
         entry: MessageField::some(transaction_log_entry_to_proto(&entry)),
-        ..pb::AppendTransactionLogRequest::default()
     });
 
     assert!(matches!(
@@ -466,7 +464,6 @@ fn transaction_log_entry_within_clock_skew_is_accepted() -> Result<(), TestError
     )?;
     runtime.append_transaction_log(pb::AppendTransactionLogRequest {
         entry: MessageField::some(transaction_log_entry_to_proto(&entry)),
-        ..pb::AppendTransactionLogRequest::default()
     })?;
     assert_eq!(runtime.backend().transaction_log_entries.len(), 1);
     Ok(())
@@ -505,7 +502,6 @@ fn a_deleted_wallet_unit_can_still_log_erasure() -> Result<(), TestError> {
 
     runtime.append_transaction_log(pb::AppendTransactionLogRequest {
         entry: MessageField::some(transaction_log_entry_to_proto(&erasure)),
-        ..pb::AppendTransactionLogRequest::default()
     })?;
 
     assert_eq!(runtime.backend().transaction_log_entries.len(), 1);

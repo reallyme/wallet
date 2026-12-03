@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// OidfWalletLaunchRequest owns the conformance control-plane launch envelope.
+// The Browser API member contains standards-owned JSON, not another Wallet DTO.
+// reallyme.security: sensitive-owner
+message OidfWalletLaunchRequest {
+  optional string authorization_request = 1 [json_name = "authorization_request"];
+  optional bytes browser_api_request = 2 [json_name = "browser_api_request"];
+  optional string submit_url = 3 [json_name = "submit_url"];
+  optional string request = 4;
+  optional string request_uri = 5 [json_name = "request_uri"];
+  optional string request_uri_method = 6 [json_name = "request_uri_method"];
+  optional string wallet_nonce = 7 [json_name = "wallet_nonce"];
+  optional string client_id = 8 [json_name = "client_id"];
+  optional string state = 9;
+}
+
+// OidfHarnessHealthStatus identifies a responsive conformance control plane.
+enum OidfHarnessHealthStatus {
+  OIDF_HARNESS_HEALTH_STATUS_UNSPECIFIED = 0;
+  OIDF_HARNESS_HEALTH_STATUS_OK = 1;
+}
+
+// OidfHarnessHealthResponse describes the explicitly configured test adapter.
+message OidfHarnessHealthResponse {
+  OidfHarnessHealthStatus status = 1;
+  string service = 2;
+  optional bool composed_flow_driver_enabled = 3 [json_name = "composed_flow_driver_enabled"];
+}
+
+// OidfHarnessLaunchStatus describes completion of one conformance launch.
+enum OidfHarnessLaunchStatus {
+  OIDF_HARNESS_LAUNCH_STATUS_UNSPECIFIED = 0;
+  OIDF_HARNESS_LAUNCH_STATUS_COMPLETED = 1;
+  OIDF_HARNESS_LAUNCH_STATUS_FAILED = 2;
+  OIDF_HARNESS_LAUNCH_STATUS_UNSUPPORTED = 3;
+}
+
+// OidfWalletFlowStatus identifies the protocol submission that completed.
+enum OidfWalletFlowStatus {
+  OIDF_WALLET_FLOW_STATUS_UNSPECIFIED = 0;
+  OIDF_WALLET_FLOW_STATUS_DIRECT_POST_JWT_SUBMITTED = 1;
+  OIDF_WALLET_FLOW_STATUS_DC_API_JWT_SUBMITTED = 2;
+}
+
+// OidfWalletFlowErrorReason is the shared failure contract of the composed driver.
+enum OidfWalletFlowErrorReason {
+  OIDF_WALLET_FLOW_ERROR_REASON_UNSPECIFIED = 0;
+  OIDF_WALLET_FLOW_ERROR_REASON_UNSUPPORTED = 1;
+  OIDF_WALLET_FLOW_ERROR_REASON_REQUEST_RESOLUTION_FAILED = 2;
+  OIDF_WALLET_FLOW_ERROR_REASON_REQUEST_VERIFICATION_FAILED = 3;
+  OIDF_WALLET_FLOW_ERROR_REASON_CREDENTIAL_SELECTION_FAILED = 4;
+  OIDF_WALLET_FLOW_ERROR_REASON_CONSENT_REJECTED = 5;
+  OIDF_WALLET_FLOW_ERROR_REASON_PRESENTATION_BUILD_FAILED = 6;
+  OIDF_WALLET_FLOW_ERROR_REASON_RESPONSE_ENCRYPTION_FAILED = 7;
+  OIDF_WALLET_FLOW_ERROR_REASON_DIRECT_POST_FAILED = 8;
+  OIDF_WALLET_FLOW_ERROR_REASON_RESPONSE_SUBMISSION_FAILED = 9;
+}
+
+// OidfHarnessTransportKind identifies the standards-owned request representation.
+enum OidfHarnessTransportKind {
+  OIDF_HARNESS_TRANSPORT_KIND_UNSPECIFIED = 0;
+  OIDF_HARNESS_TRANSPORT_KIND_REQUEST_JWT = 1;
+  OIDF_HARNESS_TRANSPORT_KIND_REQUEST_URI = 2;
+  OIDF_HARNESS_TRANSPORT_KIND_INLINE_PARAMS = 3;
+  OIDF_HARNESS_TRANSPORT_KIND_BROWSER_API = 4;
+}
+
+// OidfHarnessRequestUriMethod identifies the allowed request-URI methods.
+enum OidfHarnessRequestUriMethod {
+  OIDF_HARNESS_REQUEST_URI_METHOD_UNSPECIFIED = 0;
+  OIDF_HARNESS_REQUEST_URI_METHOD_GET = 1;
+  OIDF_HARNESS_REQUEST_URI_METHOD_POST = 2;
+}
+
+// OidfHarnessTransportRecord retains redacted request metadata, never request data.
+message OidfHarnessTransportRecord {
+  OidfHarnessTransportKind kind = 1;
+  optional uint64 request_object_bytes = 2 [json_name = "request_object_bytes"];
+  optional bool expected_client_id_present = 3 [json_name = "expected_client_id_present"];
+  optional bool expected_wallet_nonce_present = 4 [json_name = "expected_wallet_nonce_present"];
+  optional uint64 request_uri_bytes = 5 [json_name = "request_uri_bytes"];
+  optional OidfHarnessRequestUriMethod method = 6;
+  optional bool wallet_nonce_present = 7 [json_name = "wallet_nonce_present"];
+  optional uint64 parameter_count = 8 [json_name = "parameter_count"];
+  optional uint64 request_count = 9 [json_name = "request_count"];
+}
+
+// OidfHarnessFlowRecord returns a submission result. Redirects are not retained.
+// reallyme.security: sensitive-owner
+message OidfHarnessFlowRecord {
+  OidfWalletFlowStatus status = 1;
+  optional string redirect_uri = 2 [json_name = "redirect_uri"];
+}
+
+// OidfHarnessLaunchRecord is the authoritative redacted conformance session record.
+// reallyme.security: sensitive-owner
+message OidfHarnessLaunchRecord {
+  optional uint64 session_id = 1 [json_name = "session_id"];
+  OidfHarnessLaunchStatus status = 2;
+  OidfHarnessTransportRecord transport = 3;
+  OidfHarnessFlowRecord flow = 4;
+  optional OidfWalletFlowErrorReason failure_reason = 5 [json_name = "failure_reason"];
+}
+
+// OidfHarnessProblemReason classifies conformance HTTP failures without diagnostics.
+enum OidfHarnessProblemReason {
+  OIDF_HARNESS_PROBLEM_REASON_UNSPECIFIED = 0;
+  OIDF_HARNESS_PROBLEM_REASON_INVALID_REQUEST = 1;
+  OIDF_HARNESS_PROBLEM_REASON_PAYLOAD_TOO_LARGE = 2;
+  OIDF_HARNESS_PROBLEM_REASON_NOT_FOUND = 3;
+  OIDF_HARNESS_PROBLEM_REASON_UNSUPPORTED = 4;
+  OIDF_HARNESS_PROBLEM_REASON_CAPACITY_UNAVAILABLE = 5;
+  OIDF_HARNESS_PROBLEM_REASON_SERVER_ERROR = 6;
+}
+
+// OidfHarnessProblemResponse projects a typed failure into the OIDF problem profile.
+message OidfHarnessProblemResponse {
+  string type = 1;
+  OidfHarnessProblemReason title = 2;
+  uint32 status = 3;
+  OidfHarnessProblemReason error = 4;
+}

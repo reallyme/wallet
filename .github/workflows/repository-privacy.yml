@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: Repository privacy
+
+on:
+  pull_request:
+  push:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-privacy:
+    name: Reject excluded repository paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout complete history without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reject excluded files in the index and reachable history
+        run: python3 -B scripts/check_repository_privacy.py --worktree --history HEAD
+
+      - name: Test force-add, history, and archive rejection
+        run: python3 -B -m unittest discover -s scripts -p 'test_repository_privacy*.py'

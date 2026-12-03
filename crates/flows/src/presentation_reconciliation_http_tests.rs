@@ -40,10 +40,18 @@ enum TestError {
     Wallet(#[from] PresentationExecutionError),
     #[error("peer I/O: {0}")]
     Io(#[from] io::Error),
+    #[error("execution authority fixture: {0}")]
+    Authority(#[from] reallyme_wallet_lifecycle::WalletExecutionError),
+    #[error("transaction log fixture: {0}")]
+    Audit(#[from] reallyme_wallet_storage::StorageError),
     #[error("unexpected client configuration")]
     Client,
     #[error("peer did not see exactly one post followed by one lookup")]
     Peer,
+    #[error("unexpected HTTP request line")]
+    RequestLine,
+    #[error("missing expected HTTP binding headers")]
+    RequestBinding,
     #[error("presentation disposition was unexpected")]
     Disposition,
 }
@@ -73,7 +81,8 @@ fn a_peer_that_durably_accepts_then_drops_the_http_reply_is_reconciled_by_lookup
     binding[..32].copy_from_slice(authorization.operation_id());
     binding[32..].copy_from_slice(authorization.input_commitment());
     let accept_post = binding.clone();
-    let peer = thread::spawn(move || run_peer(listener, &accept_post, body_hash.as_bytes()));
+    let peer =
+        thread::spawn(move || run_peer(listener, &accept_post, body_hash.as_bytes(), || Ok(())));
 
     let client = Client::builder()
         .no_proxy()
@@ -93,6 +102,7 @@ fn a_peer_that_durably_accepts_then_drops_the_http_reply_is_reconciled_by_lookup
         &clock,
         time(1)?,
         time(10)?,
+        None,
         |authorization, endpoint| {
             assert!(authority.reserved.get());
             client
@@ -166,10 +176,15 @@ fn absent_and_unrelated_acceptance_leave_the_audit_and_reservation_open() -> Res
         endpoint: Zeroizing::new(String::from("https://verifier.example/submit")),
     };
     let clock = Clock(Cell::new(time(3)?));
-    let attempt =
-        dispatch_and_record::<()>(pending, &authority, &clock, time(1)?, time(10)?, |_, _| {
-            Err(PresentationExecutionError::new(Reason::TransportUncertain))
-        })?;
+    let attempt = dispatch_and_record::<()>(
+        pending,
+        &authority,
+        &clock,
+        time(1)?,
+        time(10)?,
+        None,
+        |_, _| Err(PresentationExecutionError::new(Reason::TransportUncertain)),
+    )?;
     let PresentationDispatch::Uncertain(pending, _) = attempt else {
         return Err(TestError::Disposition);
     };
@@ -244,6 +259,7 @@ fn run_peer(
     listener: TcpListener,
     binding: &[u8; BINDING_BYTES],
     expected_body: &[u8; 32],
+    after_accept: impl FnOnce() -> Result<(), TestError>,
 ) -> Result<(), TestError> {
     let mut ledger = NamedTempFile::new()?;
     let mut submission = accept(&listener)?;
@@ -265,7 +281,14 @@ fn run_peer(
     }
     ledger.write_all(binding)?;
     ledger.as_file().sync_all()?;
-    submission.shutdown(Shutdown::Both)?;
+    after_accept()?;
+    match submission.shutdown(Shutdown::Both) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotConnected => {
+            // A killed client has already closed its side of the socket.
+        }
+        Err(error) => return Err(error.into()),
+    }
     drop(submission);
 
     let mut lookup = accept(&listener)?;
@@ -298,6 +321,9 @@ fn accept(listener: &TcpListener) -> io::Result<TcpStream> {
     loop {
         match listener.accept() {
             Ok((stream, _)) => {
+                // BSD sockets can inherit nonblocking mode from the listener.
+                // Use bounded blocking reads for the request and receipt exchange.
+                stream.set_nonblocking(false)?;
                 stream.set_read_timeout(Some(TIMEOUT))?;
                 stream.set_write_timeout(Some(TIMEOUT))?;
                 return Ok(stream);
@@ -322,7 +348,7 @@ fn require_request(
     let mut line = Zeroizing::new(String::new());
     reader.read_line(&mut line)?;
     if line.trim_end() != request_line {
-        return Err(TestError::Peer);
+        return Err(TestError::RequestLine);
     }
     let expected_operation = encode(operation);
     let expected_input = input.map(encode);
@@ -337,7 +363,7 @@ fn require_request(
             return if has_operation && has_input {
                 Ok(())
             } else {
-                Err(TestError::Peer)
+                Err(TestError::RequestBinding)
             };
         }
         if let Some((name, value)) = line.split_once(':') {
@@ -349,7 +375,7 @@ fn require_request(
             }
         }
     }
-    Err(TestError::Peer)
+    Err(TestError::RequestBinding)
 }
 
 fn transcript(binding: &[u8]) -> Zeroizing<Vec<u8>> {
@@ -376,3 +402,6 @@ fn audit_entry() -> PresentationExecutionResult<TransactionLogEntry> {
         entry_hash: [0; 32],
     })
 }
+
+#[path = "presentation_recovery_crash_tests.rs"]
+mod crash;

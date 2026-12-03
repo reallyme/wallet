@@ -5,9 +5,7 @@
 //! Typed runtime errors for generated wallet service handlers.
 
 use buffa::{Enumeration, MessageField};
-use reallyme_ssi_proto::generated::proto::reallyme::identity::common::v1::{
-    IdentityStackError, IdentityStackErrorDomain,
-};
+use reallyme_ssi_proto::generated::guarded_common::{IdentityStackError, IdentityStackErrorDomain};
 use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1 as pb;
 use reallyme_wallet_proto_codec::convert::ConvertError;
 use thiserror::Error;
@@ -302,7 +300,6 @@ pub fn runtime_error_to_proto(reason: RuntimeErrorReason) -> pb::WalletError {
         detail: Some(pb::wallet_error::Detail::Runtime(
             map_runtime_detail_reason(reason).into(),
         )),
-        ..Default::default()
     }
 }
 
@@ -324,15 +321,12 @@ pub fn wallet_error_envelope(wallet_error: pb::WalletError) -> pb::WalletErrorEn
         Some(known) => u32::try_from(known.to_i32()).unwrap_or_default(),
         None => 0,
     };
-    let stack_error = IdentityStackError {
-        domain: IdentityStackErrorDomain::IDENTITY_STACK_ERROR_DOMAIN_WALLET.into(),
-        reason_code,
-        ..Default::default()
-    };
+    let stack_error = IdentityStackError::default()
+        .with_domain(IdentityStackErrorDomain::IDENTITY_STACK_ERROR_DOMAIN_WALLET)
+        .with_reason_code(reason_code);
     pb::WalletErrorEnvelope {
         stack: MessageField::some(stack_error),
         wallet: MessageField::some(wallet_error),
-        ..Default::default()
     }
 }
 

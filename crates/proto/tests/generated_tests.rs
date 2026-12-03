@@ -10,7 +10,7 @@
 use buffa::{EnumValue, Enumeration, Message, MessageField};
 use openid4vci_proto::generated::proto::reallyme::openid4vci::v1 as openid4vci_pb;
 use reallyme_crypto_proto::generated::proto::reallyme::crypto::v1 as crypto_pb;
-use reallyme_ssi_proto::generated::proto::reallyme::identity::common::v1 as common_pb;
+use reallyme_ssi_proto::generated::guarded_common as common_pb;
 use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1::{
     wallet_error, ConsentErrorReason, CredentialRecord, EncryptedRecord, EncryptedRecordHeader,
     OpenId4VciIssuanceSnapshot, OpenId4VciIssuanceStage, OpenId4VciIssuerMetadataProfile,
@@ -19,16 +19,13 @@ use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1::{
 };
 
 fn sample_credential_record() -> CredentialRecord {
-    let timestamp = UnixTimestamp {
-        seconds: 1,
-        __buffa_unknown_fields: Default::default(),
-    };
+    let timestamp = UnixTimestamp { seconds: 1 };
 
     CredentialRecord {
-        id: "credential-1".to_owned(),
-        issuer_id: "issuer-1".to_owned(),
-        signed_issuer: "https://issuer.example".to_owned(),
-        holder_key_handle_id: "holder-key-1".to_owned(),
+        id: "credential-1".to_owned().into(),
+        issuer_id: "issuer-1".to_owned().into(),
+        signed_issuer: "https://issuer.example".to_owned().into(),
+        holder_key_handle_id: "holder-key-1".to_owned().into(),
         status_reference: Default::default(),
         format: EnumValue::from(openid4vci_pb::CredentialFormat::CREDENTIAL_FORMAT_DC_SD_JWT),
         status: Default::default(),
@@ -36,21 +33,18 @@ fn sample_credential_record() -> CredentialRecord {
         encrypted_payload: Some(EncryptedRecord {
             header: Some(EncryptedRecordHeader {
                 schema_version: 1,
-                key_handle_id: "key-1".to_owned(),
+                key_handle_id: "key-1".to_owned().into(),
                 encryption_algorithm: EnumValue::from(
                     crypto_pb::AeadAlgorithm::AEAD_ALGORITHM_AES_256_GCM_SIV,
                 ),
                 created_at: Some(timestamp).into(),
-                __buffa_unknown_fields: Default::default(),
             })
             .into(),
-            nonce: vec![1; 12],
-            aad: vec![4, 5, 6],
-            ciphertext: vec![7; 16],
-            __buffa_unknown_fields: Default::default(),
+            nonce: vec![1; 12].into(),
+            aad: vec![4, 5, 6].into(),
+            ciphertext: vec![7; 16].into(),
         })
         .into(),
-        __buffa_unknown_fields: Default::default(),
     }
 }
 
@@ -62,7 +56,6 @@ fn wallet_error_envelope() -> WalletErrorEnvelope {
         detail: Some(wallet_error::Detail::Consent(EnumValue::from(
             ConsentErrorReason::CONSENT_ERROR_REASON_USER_REJECTED,
         ))),
-        __buffa_unknown_fields: Default::default(),
     };
 
     WalletErrorEnvelope {
@@ -71,11 +64,9 @@ fn wallet_error_envelope() -> WalletErrorEnvelope {
                 common_pb::IdentityStackErrorDomain::IDENTITY_STACK_ERROR_DOMAIN_WALLET,
             ),
             reason_code,
-            correlation_id: "correlation-1".to_owned(),
-            __buffa_unknown_fields: Default::default(),
+            correlation_id: "correlation-1".to_owned().into(),
         }),
         wallet: MessageField::some(wallet),
-        __buffa_unknown_fields: Default::default(),
     }
 }
 
@@ -118,7 +109,6 @@ fn wallet_error_round_trips_with_detail_oneof() {
         detail: Some(wallet_error::Detail::Consent(EnumValue::from(
             ConsentErrorReason::CONSENT_ERROR_REASON_DERIVATION_IDENTIFIER_MISSING,
         ))),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let encoded = error.encode_to_vec();
@@ -198,29 +188,29 @@ fn credential_record_round_trips_with_buffa() {
 #[test]
 fn openid4vci_issuance_snapshot_round_trips_with_buffa() {
     let mut offer = openid4vci_pb::CredentialOffer::default();
-    offer.credential_issuer = "https://issuer.example".to_owned();
-    offer.credential_configuration_ids = vec!["pid".to_owned()];
+    offer.credential_issuer = "https://issuer.example".to_owned().into();
+    offer.credential_configuration_ids = vec!["pid".to_owned().into()].into();
 
     let mut selector = openid4vci_pb::CredentialSelector::default();
     selector.selector = Some(
-        openid4vci_pb::credential_selector::Selector::CredentialConfigurationId("pid".to_owned()),
+        openid4vci_pb::credential_selector::Selector::CredentialConfigurationId(
+            "pid".to_owned().into(),
+        ),
     );
     let request = openid4vci_pb::CredentialRequest {
         selector: Some(selector).into(),
         proofs: Default::default(),
         credential_response_encryption: Default::default(),
         reallyme_zk_v1_issuance: Default::default(),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let mut deferred = openid4vci_pb::DeferredCredentialResponse::default();
-    deferred.transaction_id = "txn-1".to_owned();
+    deferred.transaction_id = "txn-1".to_owned().into();
     deferred.interval = 30;
     let response = openid4vci_pb::CredentialResponse {
         response: Some(openid4vci_pb::credential_response::Response::Deferred(
             Box::new(deferred),
         )),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let snapshot = OpenId4VciIssuanceSnapshot {
@@ -229,20 +219,19 @@ fn openid4vci_issuance_snapshot_round_trips_with_buffa() {
         credential_offer: Some(offer).into(),
         credential_request: Some(request).into(),
         credential_response: Some(response).into(),
-        deferred_transaction_id: "txn-1".to_owned(),
+        deferred_transaction_id: "txn-1".to_owned().into(),
         deferred_interval_seconds: 30,
-        notification_id: String::new(),
-        credential_record_id: String::new(),
-        credential_record_ids: Vec::new(),
-        credential_binding_key_handle_ids: Vec::new(),
-        access_token_binding_handle: String::new(),
-        notification_endpoint: String::new(),
+        notification_id: String::new().into(),
+        credential_record_id: String::new().into(),
+        credential_record_ids: Vec::new().into(),
+        credential_binding_key_handle_ids: Vec::new().into(),
+        access_token_binding_handle: String::new().into(),
+        notification_endpoint: String::new().into(),
         wallet_unit_attestation: Default::default(),
         credential_reuse_policy: Default::default(),
         issuer_metadata_profile: EnumValue::from(
             OpenId4VciIssuerMetadataProfile::OPEN_ID4_VCI_ISSUER_METADATA_PROFILE_OPENID4VCI,
         ),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let encoded = snapshot.encode_to_vec();

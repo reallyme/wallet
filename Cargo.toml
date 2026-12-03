@@ -24,50 +24,53 @@ members = [
     "crates/wallet-zk",
     "conformance",
 ]
-exclude = ["fuzz"]
+# Private dependency snapshots must not become implicit workspace members.
+exclude = ["fuzz", ".local"]
 
 [workspace.package]
 edition = "2021"
-rust-version = "1.99"
+rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/reallyme/wallet"
 publish = false
 
 [workspace.dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-buffa = { version = "0.9.2", features = ["json"] }
-compression_brotli = { package = "reallyme-compression-brotli", version = "=0.6.2" }
-crypto_core = { package = "reallyme-crypto-core", version = "=0.3.17", default-features = false }
-crypto_hmac = { package = "reallyme-crypto-hmac", version = "=0.3.17", default-features = false }
-crypto_sha2_256 = { package = "reallyme-crypto-sha2-256", version = "=0.3.17", default-features = false }
-reallyme-crypto-proto = { version = "=0.3.17", default-features = false }
-reallyme-codec = { version = "=0.3.2", default-features = false, features = ["base64url"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+buffa = { package = "reallyme-buffa", version = "=0.1.3", features = ["json", "zeroize"] }
+compression_brotli = { package = "reallyme-compression-brotli", version = "=0.8.0" }
+crypto_core = { package = "reallyme-crypto-core", version = "=0.5.1", default-features = false }
+crypto_hmac = { package = "reallyme-crypto-hmac", version = "=0.5.1", default-features = false }
+crypto_sha2_256 = { package = "reallyme-crypto-sha2-256", version = "=0.5.1", default-features = false }
+reallyme-crypto-proto = { version = "=0.5.1", default-features = false }
+reallyme-codec-proto = { version = "=0.4.7", default-features = false }
+reallyme-codec = { version = "=0.4.7", default-features = false, features = ["base64url"] }
+reallyme-jose = { version = "=0.8.0", default-features = false }
 secrecy = "0.10.3"
 subtle = "2.6.1"
-serde = "1.0"
-serde_json = "1.0"
-thiserror = "2.0"
-time = "0.3"
-tokio = "1.53"
-tower = "0.5"
-url = "2.5"
-zeroize = { version = "1.9", features = ["derive"] }
-reallyme-openid-oauth = { version = "=0.6.2", default-features = false }
-reallyme-disclosure-policy = { version = "=0.6.2" }
-reallyme-credential-status = { version = "=0.6.2", default-features = false }
-reallyme-vp-core = { version = "=0.6.2" }
-reallyme-ssi-proto = { version = "=0.6.2", default-features = false }
-reallyme-etsi-eaa-conformance = { version = "=0.6.2", default-features = false }
-reallyme-trust-x509 = { version = "=0.6.2", default-features = false }
-reallyme-openid4vci-wallet = { version = "=0.3.2", default-features = false }
-openid4vci-proto = { package = "reallyme-openid4vci-proto", version = "=0.3.2", default-features = false }
-openid4vci-profiles = { version = "=0.3.2", default-features = false }
-reallyme-crypto-p256 = { version = "=0.3.17", default-features = false }
-openid4vci-types = { package = "reallyme-openid4vci-types", version = "=0.3.2", default-features = false }
-reallyme-openid4vp-proto = { version = "=0.3.1", default-features = false }
-reallyme-openid4vp-types = { version = "=0.3.1", default-features = false }
-reallyme-openid4vp-wallet = { version = "=0.3.1", default-features = false }
-reallyme-zk-api = { version = "=0.3.2" }
+serde = "1.0.229"
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+time = "0.3.55"
+tokio = "1.54.1"
+tower = "0.5.3"
+url = "2.5.9"
+zeroize = { version = "1.9.2", features = ["derive"] }
+reallyme-openid-oauth = { version = "=0.8.0", default-features = false }
+reallyme-disclosure-policy = { version = "=0.8.0" }
+reallyme-credential-status = { version = "=0.8.0", default-features = false }
+reallyme-vp-core = { version = "=0.8.0" }
+reallyme-ssi-proto = { version = "=0.8.0", default-features = false }
+reallyme-etsi-eaa-conformance = { version = "=0.8.0", default-features = false }
+reallyme-trust-x509 = { version = "=0.8.0", default-features = false }
+reallyme-openid4vci-wallet = { version = "=0.4.0", default-features = false }
+openid4vci-proto = { package = "reallyme-openid4vci-proto", version = "=0.4.0", default-features = false }
+openid4vci-profiles = { version = "=0.4.0", default-features = false }
+reallyme-crypto-p256 = { version = "=0.5.1", default-features = false }
+openid4vci-types = { package = "reallyme-openid4vci-types", version = "=0.4.0", default-features = false }
+reallyme-openid4vp-proto = { version = "=0.4.0", default-features = false }
+reallyme-openid4vp-types = { version = "=0.4.0", default-features = false }
+reallyme-openid4vp-wallet = { version = "=0.4.0", default-features = false }
+reallyme-zk-api = { version = "=0.4.1" }
 
 [profile.release]
 lto = true

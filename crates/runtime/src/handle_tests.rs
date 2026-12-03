@@ -504,7 +504,7 @@ fn mutating_operation_request(
     operation: pb::wallet_operation_request::Operation,
 ) -> pb::WalletOperationRequest {
     let mut request = pb::WalletOperationRequest::default();
-    request.idempotency_key = vec![0xA5; 32];
+    request.idempotency_key = vec![0xA5; 32].into();
     request.operation = Some(operation);
     request
 }
@@ -523,10 +523,9 @@ fn create_lifecycle_operation_request(
 ) -> Result<pb::WalletOperationRequest, wallet::WalletTypesError> {
     let record = lifecycle::new_wallet_lifecycle(id(wallet_instance_id)?, timestamp_at(10)?);
     let mut request = pb::WalletOperationRequest::default();
-    request.idempotency_key = vec![key_byte; 32];
+    request.idempotency_key = vec![key_byte; 32].into();
     request.operation = pb::PutWalletLifecycleRecordRequest {
         record: MessageField::some(wallet_lifecycle_record_to_proto(&record)),
-        ..Default::default()
     }
     .into();
     Ok(request)
@@ -645,10 +644,9 @@ fn issuance_flow_state(stage: pb::OpenId4VciIssuanceStage) -> Vec<u8> {
     let mut state = pb::OpenId4VciIssuanceSnapshot::default();
     state.stage = EnumValue::from(stage);
     let offer = openid4vci_pb::CredentialOffer {
-        credential_issuer: "https://issuer.example".to_owned(),
-        credential_configuration_ids: vec!["pid".to_owned()],
+        credential_issuer: "https://issuer.example".to_owned().into(),
+        credential_configuration_ids: vec!["pid".into()].into(),
         grants: MessageField::none(),
-        __buffa_unknown_fields: Default::default(),
     };
     state.credential_offer = MessageField::some(offer);
     state.encode_to_vec()
@@ -761,6 +759,9 @@ mod boundary_tests;
 
 #[path = "handle_domain_tests.rs"]
 mod domain_tests;
+
+#[path = "handle_receipt_tests.rs"]
+mod receipt_tests;
 
 #[path = "handle_operation_tests.rs"]
 mod operation_tests;

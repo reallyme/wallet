@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+# SPDX-License-Identifier: MIT OR Apache-2.0
+set -eu
+root=$(git rev-parse --show-toplevel)
+exec python3 -B "$root/scripts/check_repository_privacy.py" --index

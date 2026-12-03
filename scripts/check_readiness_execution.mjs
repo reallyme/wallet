@@ -10,15 +10,13 @@ const SCHEMA_CHECKS = Object.freeze([
     reason: "schema_source_lock_failed",
   },
   {
-    arguments: [
-      "scripts/harden-generated-wallet-proto.mjs",
-      "--check-idempotent",
-    ],
-    reason: "proto_hardening_failed",
+    arguments: ["--test", "scripts/regenerate_wallet_proto.test.mjs"],
+    reason: "proto_generator_guards_failed",
   },
   {
-    arguments: ["scripts/check-proto-hardening-concurrency.mjs"],
-    reason: "proto_hardening_concurrency_failed",
+    executable: "bash",
+    arguments: ["scripts/regenerate_wallet_proto.sh", "--check"],
+    reason: "native_proto_generation_failed",
   },
   {
     arguments: ["scripts/check-proto-first-boundaries.mjs"],
@@ -35,7 +33,7 @@ export function checkReadinessExecution({
   if (policyOnly === true) return { success: true, executedChecks: 0 };
   let executedChecks = 0;
   for (const check of SCHEMA_CHECKS) {
-    const result = run(process.execPath, check.arguments, {
+    const result = run(check.executable ?? process.execPath, check.arguments, {
       cwd: root,
       encoding: "utf8",
     });

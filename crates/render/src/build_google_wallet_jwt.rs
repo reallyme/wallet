@@ -8,7 +8,8 @@
 //! signer's output must be an RS256 compact JWS whose payload segment is
 //! exactly the claims Wallet built.
 
-use reallyme_codec::base64url::{base64url_to_bytes, bytes_to_base64url};
+use reallyme_codec_proto::generated::proto::reallyme::codec::v1::codec_json_value::Kind;
+use reallyme_jose::{api::contract::JoseJwsInspectRequest, jws::inspect_compact_jws};
 use reallyme_wallet_types::UnixTimestamp;
 use serde_json::{json, Value};
 use url::Url;
@@ -83,35 +84,33 @@ pub(crate) fn google_wallet_claims(
 pub(crate) fn validate_signed_google_jwt(token: &[u8], expected_claims: &[u8]) -> RenderResult<()> {
     let token = std::str::from_utf8(token)
         .map_err(|_| RenderError::new(RenderErrorReason::SigningFailed))?;
-    if !is_compact_jws(token) {
-        return Err(RenderError::new(RenderErrorReason::SigningFailed));
-    }
-    let mut segments = token.split('.');
-    let (Some(header), Some(payload)) = (segments.next(), segments.next()) else {
+    // Inspection owns JOSE framing and canonical base64url admission. It does
+    // not authenticate a signature: the injected signer owns that operation.
+    let inspected = inspect_compact_jws(&JoseJwsInspectRequest::default().with_compact(token))
+        .map_err(|_| RenderError::new(RenderErrorReason::SigningFailed))?;
+    let header = reallyme_codec::json::decode(inspected.protected_header_json.as_slice(), None)
+        .map_err(|_| RenderError::new(RenderErrorReason::SigningFailed))?;
+    let Some(Kind::ObjectValue(object)) = header
+        .value
+        .as_option()
+        .and_then(|value| value.kind.as_ref())
+    else {
         return Err(RenderError::new(RenderErrorReason::SigningFailed));
     };
-    let header = base64url_to_bytes(header)
-        .map_err(|_| RenderError::new(RenderErrorReason::SigningFailed))?;
-    let header: Value = serde_json::from_slice(&header)
-        .map_err(|_| RenderError::new(RenderErrorReason::SigningFailed))?;
-    if header.get("alg").and_then(Value::as_str) != Some(GOOGLE_WALLET_SIGNING_ALGORITHM)
-        || payload != bytes_to_base64url(expected_claims)
+    let algorithm = object
+        .members
+        .iter()
+        .find(|member| member.name.as_str() == "alg")
+        .and_then(|member| member.value.as_option())
+        .and_then(|value| value.kind.as_ref());
+    let valid_algorithm = matches!(algorithm, Some(Kind::StringValue(name)) if name.as_str() == GOOGLE_WALLET_SIGNING_ALGORITHM);
+    let unsupported_semantics = object
+        .members
+        .iter()
+        .any(|member| matches!(member.name.as_str(), "crit" | "b64"));
+    if !valid_algorithm || unsupported_semantics || inspected.payload.as_slice() != expected_claims
     {
         return Err(RenderError::new(RenderErrorReason::SigningFailed));
     }
     Ok(())
-}
-
-/// Return whether `value` is three non-empty base64url segments.
-pub(crate) fn is_compact_jws(value: &str) -> bool {
-    let mut segments = value.split('.');
-    let valid = (0..3).all(|_| {
-        segments.next().is_some_and(|segment| {
-            !segment.is_empty()
-                && segment
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-        })
-    });
-    valid && segments.next().is_none()
 }

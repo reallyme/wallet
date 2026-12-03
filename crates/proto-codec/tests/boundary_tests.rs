@@ -28,8 +28,7 @@ fn get_credential_request() -> WalletOperationRequest {
     let mut request = WalletOperationRequest::default();
     request.operation = Some(wallet_operation_request::Operation::GetCredentialRecord(
         Box::new(GetCredentialRecordRequest {
-            credential_id: "credential-1".to_owned(),
-            __buffa_unknown_fields: Default::default(),
+            credential_id: "credential-1".to_owned().into(),
         }),
     ));
     request
@@ -57,10 +56,8 @@ fn operation_success_response_round_trips_through_generated_proto_json() -> Resu
                 result: Some(wallet_operation_result::Result::GetCredentialRecord(
                     Box::default(),
                 )),
-                __buffa_unknown_fields: Default::default(),
             },
         ))),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let json = wallet_proto_to_json(&response)?;
@@ -77,7 +74,7 @@ fn oversized_operation_response_is_rejected_before_protobuf_or_protojson_encodin
         .checked_add(1)
         .unwrap_or(MAX_WALLET_PROTO_MESSAGE_BYTES);
     let mut encrypted = EncryptedRecord::default();
-    encrypted.ciphertext = vec![0xA5; oversized_length];
+    encrypted.ciphertext = vec![0xA5; oversized_length].into();
     let mut record = CredentialRecord::default();
     record.encrypted_payload = encrypted.into();
     let mut get = GetCredentialRecordResponse::default();
@@ -171,7 +168,7 @@ fn escaped_json_output_stops_at_the_configured_byte_limit() {
     if let Some(wallet_operation_request::Operation::GetCredentialRecord(get)) =
         request.operation.as_mut()
     {
-        get.credential_id = "\u{0001}".repeat(MAX_WALLET_PROTO_JSON_BYTES / 5);
+        get.credential_id = "\u{0001}".repeat(MAX_WALLET_PROTO_JSON_BYTES / 5).into();
     }
 
     assert!(matches!(
@@ -199,7 +196,7 @@ fn oversized_protobuf_is_rejected_before_buffa_decoding() {
 #[allow(clippy::field_reassign_with_default)]
 fn provider_replay_envelope_can_wrap_a_maximum_operation_response() -> Result<(), ProtoError> {
     let mut replay = ReplayOperationResponse::default();
-    replay.response = vec![0xA5; MAX_WALLET_PROTO_MESSAGE_BYTES];
+    replay.response = vec![0xA5; MAX_WALLET_PROTO_MESSAGE_BYTES].into();
     let mut begin = BeginOperationProviderResponse::default();
     begin.outcome = Some(begin_operation_provider_response::Outcome::Replay(
         Box::new(replay),

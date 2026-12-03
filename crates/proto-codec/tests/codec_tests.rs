@@ -47,10 +47,9 @@ fn issuance_flow_state() -> Vec<u8> {
     state.stage =
         EnumValue::from(pb::OpenId4VciIssuanceStage::OPEN_ID4_VCI_ISSUANCE_STAGE_OFFER_RECEIVED);
     let offer = openid4vci_pb::CredentialOffer {
-        credential_issuer: "https://issuer.example".to_owned(),
-        credential_configuration_ids: vec!["pid".to_owned()],
+        credential_issuer: "https://issuer.example".to_owned().into(),
+        credential_configuration_ids: vec!["pid".into()].into(),
         grants: MessageField::none(),
-        __buffa_unknown_fields: Default::default(),
     };
     state.credential_offer = MessageField::some(offer);
     state.encode_to_vec()

@@ -153,7 +153,7 @@ impl Family {
         Ok(match self {
             Self::Did => {
                 let mut record = decode_did_storage_record(&bytes)?;
-                record.record_id = id.to_owned();
+                record.record_id = id.to_owned().into();
                 let mut response = pb::GetDidStorageRecordProviderResponse::default();
                 if !matches!(reply, Reply::MissingRecord) {
                     response.record = MessageField::some(record);
@@ -163,7 +163,7 @@ impl Family {
             }
             Self::Portable => {
                 let mut record = decode_portable_key_storage_record(&bytes)?;
-                record.record_id = id.to_owned();
+                record.record_id = id.to_owned().into();
                 let mut response = pb::GetPortableKeyStorageRecordProviderResponse::default();
                 if !matches!(reply, Reply::MissingRecord) {
                     response.record = MessageField::some(record);
@@ -173,7 +173,7 @@ impl Family {
             }
             Self::Hardware => {
                 let mut record = decode_hardware_key_binding_record(&bytes)?;
-                record.record_id = id.to_owned();
+                record.record_id = id.to_owned().into();
                 let mut response = pb::GetHardwareKeyBindingRecordProviderResponse::default();
                 if !matches!(reply, Reply::MissingRecord) {
                     response.record = MessageField::some(record);
@@ -190,10 +190,7 @@ impl Family {
     ) -> Result<pb::wallet_provider_result::Result, TestError> {
         if matches!(reply, Reply::WrongOperation) {
             let mut response = pb::ReadTrustedTimeProviderResponse::default();
-            response.observed_at = MessageField::some(pb::UnixTimestamp {
-                seconds: 1,
-                ..Default::default()
-            });
+            response.observed_at = MessageField::some(pb::UnixTimestamp { seconds: 1 });
             return Ok(response.into());
         }
         if matches!(operation, Operation::Read) {
@@ -208,19 +205,19 @@ impl Family {
         Ok(match (self, operation) {
             (Self::Did, Operation::Save) => {
                 let mut response = pb::SaveDidStorageRecordProviderResponse::default();
-                response.record_id = id.to_owned();
+                response.record_id = id.to_owned().into();
                 response.revision = revision;
                 response.into()
             }
             (Self::Portable, Operation::Save) => {
                 let mut response = pb::SavePortableKeyStorageRecordProviderResponse::default();
-                response.record_id = id.to_owned();
+                response.record_id = id.to_owned().into();
                 response.revision = revision;
                 response.into()
             }
             (Self::Hardware, Operation::Save) => {
                 let mut response = pb::SaveHardwareKeyBindingRecordProviderResponse::default();
-                response.record_id = id.to_owned();
+                response.record_id = id.to_owned().into();
                 response.revision = revision;
                 response.into()
             }
@@ -244,10 +241,7 @@ fn revision(reply: Reply) -> MessageField<pb::RecordRevision, buffa::Inline<pb::
         _ => Some(1),
     };
     value
-        .map(|value| pb::RecordRevision {
-            value,
-            ..Default::default()
-        })
+        .map(|value| pb::RecordRevision { value })
         .map_or_else(MessageField::none, MessageField::some)
 }
 impl ProviderTransport for Transport {

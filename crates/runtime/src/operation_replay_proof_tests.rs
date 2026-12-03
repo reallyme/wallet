@@ -2,11 +2,10 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use super::{
-    decode_replay_record, OperationRequestDigest, ReplayRecord, REPLAY_RECORD_HEADER_BYTES,
-    REPLAY_RECORD_MAGIC,
+use super::previous::{
+    decode_replay_record, ReplayRecord, REPLAY_RECORD_HEADER_BYTES, REPLAY_RECORD_MAGIC,
 };
-use crate::OPERATION_IDEMPOTENCY_KEY_LENGTH;
+use crate::{OperationRequestDigest, OPERATION_IDEMPOTENCY_KEY_LENGTH};
 
 #[kani::proof]
 #[kani::unwind(48)]

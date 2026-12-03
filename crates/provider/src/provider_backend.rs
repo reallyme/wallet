@@ -218,8 +218,8 @@ where
             }
             ValidatedProviderOutcome::Success => {}
         }
-        match response.outcome.take() {
-            Some(pb::wallet_provider_response::Outcome::Result(mut result)) => {
+        match &mut response.outcome {
+            Some(pb::wallet_provider_response::Outcome::Result(result)) => {
                 result.result.take().ok_or_else(|| runtime_rejected(method))
             }
             Some(pb::wallet_provider_response::Outcome::Error(_)) | None => {

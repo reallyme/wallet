@@ -13,6 +13,9 @@ use reallyme_wallet_types::{
 };
 use serde::Serialize;
 use serde_json::Value;
+// PassKit mandates SHA-1 file digests in manifest.json. Crypto deliberately
+// limits its SHA-1 API to RFC 5280 key identifiers, so that API must not be
+// repurposed for document hashing. Pass signatures remain host-owned.
 use sha1::{Digest, Sha1};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
@@ -448,21 +451,14 @@ fn build_manifest_json(files: &BTreeMap<String, Zeroizing<Vec<u8>>>) -> RenderRe
             return Err(RenderError::new(RenderErrorReason::PayloadTooLarge));
         }
         let digest = Sha1::digest(bytes.as_slice());
-        manifest.insert(name.clone(), Value::String(hex_lower(digest.as_slice())));
+        let mut encoded = String::new();
+        reallyme_codec::hex::write_lower_hex(digest.as_slice(), &mut encoded)
+            .map_err(|_| RenderError::new(RenderErrorReason::PackagingFailed))?;
+        manifest.insert(name.clone(), Value::String(encoded));
     }
 
     serde_json::to_vec(&Value::Object(manifest))
         .map_err(|_| RenderError::new(RenderErrorReason::SerializationFailed))
-}
-
-fn hex_lower(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
-    for byte in bytes {
-        out.push(char::from(HEX[usize::from(byte >> 4)]));
-        out.push(char::from(HEX[usize::from(byte & 0x0f)]));
-    }
-    out
 }
 
 fn map_type_error(_error: WalletTypesError) -> RenderError {

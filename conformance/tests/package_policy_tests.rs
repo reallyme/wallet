@@ -89,9 +89,9 @@ fn validate_identity(policy: &Value) -> Result<(), PackagePolicyTestError> {
         || string_field(policy, "policy_id")? != "reallyme.wallet.package-policy.v1"
         || string_field(policy, "owner")? != "reallyme/wallet"
         || string_field(policy, "versioning")? != "lockstep"
-        || string_field(policy, "release_version")? != "0.1.2"
-        || string_field(policy, "maintainer_rust_toolchain")? != "1.100.0"
-        || string_field(policy, "public_crate_msrv")? != "1.99"
+        || string_field(policy, "release_version")? != "0.2.0"
+        || string_field(policy, "maintainer_rust_toolchain")? != "1.100.1"
+        || string_field(policy, "public_crate_msrv")? != "1.100"
     {
         return Err(PackagePolicyTestError::InvalidPolicy);
     }

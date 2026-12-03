@@ -25,27 +25,27 @@ pub(super) fn history_to_proto(
     )?;
     let mut p = pb::TransactionHistoryRecord::default();
     p.schema_version = HISTORY_SCHEMA_VERSION;
-    p.id = v.id.as_str().to_owned();
+    p.id = v.id.as_str().to_owned().into();
     p.purpose = history_purpose_to_proto(v.purpose);
     p.outcome = history_outcome_to_proto(v.outcome);
     p.reason = history_failure_reason_to_proto(v.reason);
     p.relying_party_id = v
         .relying_party_id
         .as_ref()
-        .map_or_else(String::new, |id| id.as_str().to_owned());
-    p.requested = v.requested.iter().map(|n| n.as_str().to_owned()).collect();
-    p.presented = v.presented.iter().map(|n| n.as_str().to_owned()).collect();
-    p.credential_ids = v
-        .credential_ids
-        .iter()
-        .map(|n| n.as_str().to_owned())
-        .collect();
-    p.consent_digest = v.consent_digest.map_or_else(Vec::new, |d| d.to_vec());
-    p.operation_id = v.operation_id.as_str().to_owned();
+        .map_or_else(String::new, |id| id.as_str().to_owned())
+        .into();
+    p.requested = v.requested.iter().map(|n| n.as_str().into()).collect();
+    p.presented = v.presented.iter().map(|n| n.as_str().into()).collect();
+    p.credential_ids = v.credential_ids.iter().map(|n| n.as_str().into()).collect();
+    p.consent_digest = v
+        .consent_digest
+        .map_or_else(Vec::new, |d| d.to_vec())
+        .into();
+    p.operation_id = v.operation_id.as_str().to_owned().into();
     p.occurred_at = v.occurred_at.as_seconds();
     p.sequence = v.sequence;
-    p.previous_hash = v.previous_hash.to_vec();
-    p.entry_hash = v.entry_hash.to_vec();
+    p.previous_hash = v.previous_hash.to_vec().into();
+    p.entry_hash = v.entry_hash.to_vec().into();
     Ok(p)
 }
 

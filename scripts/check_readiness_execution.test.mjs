@@ -18,8 +18,8 @@ test("default release validation executes every schema gate in order", () => {
   assert.deepEqual(result, { success: true, executedChecks: 4 });
   assert.deepEqual(calls, [
     ["scripts/check_schema_source_lock.mjs"],
-    ["scripts/harden-generated-wallet-proto.mjs", "--check-idempotent"],
-    ["scripts/check-proto-hardening-concurrency.mjs"],
+    ["--test", "scripts/regenerate_wallet_proto.test.mjs"],
+    ["scripts/regenerate_wallet_proto.sh", "--check"],
     ["scripts/check-proto-first-boundaries.mjs"],
   ]);
 });

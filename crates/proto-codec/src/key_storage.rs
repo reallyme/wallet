@@ -69,7 +69,7 @@ fn is_canonical_wrapping_algorithm(
         &reallyme_crypto_proto::generated::proto::reallyme::crypto::v1::CryptoAlgorithmIdentifier,
     >,
 ) -> bool {
-    use reallyme_crypto_proto::generated::proto::reallyme::crypto::v1::crypto_algorithm_identifier::Algorithm;
+    use reallyme_crypto_proto::generated::proto::reallyme::crypto::v1::__buffa::oneof::crypto_algorithm_identifier::Algorithm;
     matches!(
         algorithm.and_then(|identifier| identifier.algorithm.as_ref()),
         Some(Algorithm::KeyWrap(value))
@@ -222,7 +222,7 @@ fn subject_key_matches_method(
 
     let reference_matches = matches!(
         subject_key.reference.as_option().and_then(|value| value.kind.as_ref()),
-        Some(ReferenceKind::DidVerificationMethod(value)) if value == method_id
+        Some(ReferenceKind::DidVerificationMethod(value)) if value.as_ref() == method_id
     );
     let public_key_is_valid = subject_key
         .public_key
@@ -252,7 +252,7 @@ fn credential_algorithm_matches_method(
     >,
 ) -> bool {
     use reallyme_crypto_proto::generated::proto::reallyme::crypto::v1::{
-        crypto_algorithm_identifier::Algorithm as MethodAlgorithm, KemAlgorithm,
+        __buffa::oneof::crypto_algorithm_identifier::Algorithm as MethodAlgorithm, KemAlgorithm,
         KeyAgreementAlgorithm, SignatureAlgorithm,
     };
 
@@ -400,7 +400,7 @@ fn algorithm_matches_purpose(
     >,
     purpose: Option<PlatformKeyPurpose>,
 ) -> bool {
-    use reallyme_crypto_proto::generated::proto::reallyme::crypto::v1::crypto_algorithm_identifier::Algorithm;
+    use reallyme_crypto_proto::generated::proto::reallyme::crypto::v1::__buffa::oneof::crypto_algorithm_identifier::Algorithm;
     match (
         purpose,
         algorithm.and_then(|identifier| identifier.algorithm.as_ref()),

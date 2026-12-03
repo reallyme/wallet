@@ -80,11 +80,9 @@ impl<T: crate::ProviderTransport, M> crate::provider_backend::ProtobufProviderBa
             evidence: MessageField::some(wallet_lifecycle_evidence_record_to_proto(evidence)),
             observed_at: MessageField::some(pb::UnixTimestamp {
                 seconds: now.as_seconds(),
-                ..Default::default()
             }),
-            __buffa_unknown_fields: Default::default(),
         };
-        match self
+        match &mut self
             .call(provider_request(request.into()))
             .map_err(|_| rejected())?
         {

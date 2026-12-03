@@ -7,6 +7,7 @@ syntax = "proto3";
 package reallyme.wallet.v1;
 
 import "reallyme/identity/common/v1/errors.proto";
+import "reallyme/wallet/v1/wallet_boundary_errors.proto";
 
 option java_multiple_files = true;
 option java_package = "me.really.wallet.v1";
@@ -69,6 +70,8 @@ enum WalletErrorReason {
   WALLET_ERROR_REASON_CREDENTIAL_REUSE_POLICY_INVALID = 312;
   WALLET_ERROR_REASON_CREDENTIAL_REUSE_POLICY_UNSUPPORTED = 313;
   WALLET_ERROR_REASON_ISSUER_METADATA_PROFILE_INVALID = 314;
+  WALLET_ERROR_REASON_PRESENTATION_DELIVERY_UNCERTAIN = 315;
+  WALLET_ERROR_REASON_PRESENTATION_ACCEPTANCE_REJECTED = 316;
 
   // Attestation, lifecycle, logging, and rendering reasons.
   WALLET_ERROR_REASON_INVALID_ATTESTATION_EVIDENCE = 400;
@@ -86,6 +89,7 @@ enum WalletErrorReason {
   WALLET_ERROR_REASON_WALLET_DELETED = 412;
   WALLET_ERROR_REASON_INVALID_DECISION_DIGEST = 413;
   WALLET_ERROR_REASON_DELIVERY_EXPIRED = 414;
+  WALLET_ERROR_REASON_INVALID_DECISION_RECEIPT = 415;
 
   // Proto and runtime adapter reasons.
   WALLET_ERROR_REASON_PROTO_UNSUPPORTED_SCHEMA = 500;
@@ -134,6 +138,7 @@ enum StorageErrorReason {
   STORAGE_ERROR_REASON_IDEMPOTENCY_CONFLICT = 8;
   STORAGE_ERROR_REASON_OPERATION_IN_PROGRESS = 9;
   STORAGE_ERROR_REASON_JOURNAL_REJECTED = 10;
+  STORAGE_ERROR_REASON_INVALID_RESERVATION = 11;
 }
 
 // KeystoreErrorReason mirrors reallyme-wallet-keystore failures.
@@ -194,6 +199,8 @@ enum ConsentErrorReason {
   CONSENT_ERROR_REASON_RECEIPT_STORE_UNAVAILABLE = 21;
   // The verified request's own expiry has passed.
   CONSENT_ERROR_REASON_REQUEST_EXPIRED = 22;
+  CONSENT_ERROR_REASON_SCOPE_TOO_LARGE = 23;
+  CONSENT_ERROR_REASON_REQUEST_BINDING_MISMATCH = 24;
 }
 
 // AttestationErrorReason mirrors reallyme-wallet-attestation failures.
@@ -204,6 +211,10 @@ enum AttestationErrorReason {
   ATTESTATION_ERROR_REASON_WALLET_UNIT_ATTESTATION_NOT_YET_VALID = 3;
   ATTESTATION_ERROR_REASON_WALLET_UNIT_ATTESTATION_EXPIRED = 4;
   ATTESTATION_ERROR_REASON_REPLACEMENT_NOT_AVAILABLE = 5;
+  ATTESTATION_ERROR_REASON_ATTESTATION_CHALLENGE_STALE = 6;
+  ATTESTATION_ERROR_REASON_PROVIDER_BINDING_MISMATCH = 7;
+  ATTESTATION_ERROR_REASON_KEY_CONTINUITY_MISMATCH = 8;
+  ATTESTATION_ERROR_REASON_ATTESTATION_SIGNATURE_INVALID = 9;
 }
 
 // WalletLogErrorReason mirrors reallyme-wallet-log failures.
@@ -214,6 +225,8 @@ enum WalletLogErrorReason {
   WALLET_LOG_ERROR_REASON_MISSING_DECISION_DIGEST = 3;
   WALLET_LOG_ERROR_REASON_DECISION_DIGEST_TOO_LONG = 4;
   WALLET_LOG_ERROR_REASON_INVALID_DECISION_DIGEST = 5;
+  WALLET_LOG_ERROR_REASON_INVALID_TRANSACTION_CHAIN = 6;
+  WALLET_LOG_ERROR_REASON_TRANSACTION_TRANSCRIPT_TOO_LARGE = 7;
 }
 
 // LifecycleErrorReason mirrors reallyme-wallet-lifecycle failures.
@@ -372,6 +385,36 @@ enum RuntimeErrorReason {
   RUNTIME_ERROR_REASON_RECORD_CLOCK_SKEW = 30;
 }
 
+// FlowExecutionFailure preserves the provider reason when a durable operation fails.
+message FlowExecutionFailure {
+  FlowExecutionErrorReason reason = 1;
+  StorageErrorReason storage_reason = 2;
+}
+
+// PresentationExecutionFailure retains the original flow reason without diagnostic text.
+message PresentationExecutionFailure {
+  PresentationExecutionErrorReason reason = 1;
+  FlowErrorReason flow_reason = 2;
+}
+
+// QtspDecisionReceiptFailure retains a structural decision failure when present.
+message QtspDecisionReceiptFailure {
+  QtspDecisionReceiptErrorReason reason = 1;
+  WalletLogErrorReason log_reason = 2;
+}
+
+// HistoryFailure retains the fixed provider reason when storage fails.
+message HistoryFailure {
+  HistoryErrorReason reason = 1;
+  StorageErrorReason storage_reason = 2;
+}
+
+// ReuseFailure retains the fixed provider reason when storage fails.
+message ReuseFailure {
+  ReuseErrorReason reason = 1;
+  StorageErrorReason storage_reason = 2;
+}
+
 // WalletError carries the coarse public reason and, when available, the exact
 // wallet-owned Rust reason enum that produced it.
 message WalletError {
@@ -390,6 +433,20 @@ message WalletError {
     ConvertErrorReason convert = 20;
     ProtoErrorReason proto = 21;
     RuntimeErrorReason runtime = 22;
+    FlowExecutionFailure flow_execution = 23;
+    PresentationExecutionFailure presentation_execution = 24;
+    QtspDecisionReceiptFailure qtsp_decision_receipt = 25;
+    ProviderContractErrorReason provider_contract = 26;
+    ProviderTransportErrorReason provider_transport = 27;
+    ProviderHostCapabilityErrorReason provider_host_capability = 28;
+    ConsentCaptureStoreErrorReason consent_capture_store = 29;
+    HistoryFailure history = 30;
+    ReuseFailure reuse = 31;
+    WalletExecutionErrorReason wallet_execution = 32;
+    CredentialMutationErrorReason credential_mutation = 33;
+    RegistrationAuthorizationFailureReason registration_authorization = 34;
+    RegistrationCertificatePathErrorReason registration_certificate_path = 35;
+    WalletZkErrorReason wallet_zk = 36;
   }
 }
 

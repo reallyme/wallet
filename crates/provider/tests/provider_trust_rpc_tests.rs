@@ -104,7 +104,9 @@ impl ScriptedProvider {
                         .evidence
                         .as_option()
                         .map(|evidence| evidence.id.clone())
-                        .unwrap_or_default(),
+                        .unwrap_or_default()
+                        .as_str()
+                        .to_owned(),
                     evidence_event: verify
                         .evidence
                         .as_option()
@@ -129,11 +131,7 @@ impl ScriptedProvider {
         match self.time {
             TimeAnswer::Seconds(seconds) => success(
                 pb::ReadTrustedTimeProviderResponse {
-                    observed_at: MessageField::some(pb::UnixTimestamp {
-                        seconds,
-                        ..Default::default()
-                    }),
-                    ..Default::default()
+                    observed_at: MessageField::some(pb::UnixTimestamp { seconds }),
                 }
                 .into(),
             ),
@@ -161,7 +159,6 @@ impl ScriptedProvider {
                     current: request.current.clone(),
                     retry_evidence: request.evidence.clone(),
                     reconciled_at: request.observed_at.clone(),
-                    ..Default::default()
                 };
                 if let (AuthorityAnswer::ReconciledLater, Some(time)) =
                     (self.authority, receipt.reconciled_at.as_option_mut())
@@ -182,7 +179,7 @@ impl ScriptedProvider {
                         }
                         2 => {
                             if let Some(evidence) = receipt.retry_evidence.as_option_mut() {
-                                evidence.evidence_digest = vec![9; 32];
+                                evidence.evidence_digest = vec![9; 32].into();
                             }
                         }
                         3 => {
@@ -203,7 +200,6 @@ impl ScriptedProvider {
                 success(
                     pb::VerifyLifecycleAuthorityProviderResponse {
                         retry_reconciliation: MessageField::some(receipt),
-                        ..Default::default()
                     }
                     .into(),
                 )
@@ -230,9 +226,7 @@ impl ScriptedProvider {
                     record: MessageField::some(record.clone()),
                     revision: MessageField::some(pb::RecordRevision {
                         value: self.lifecycle_revision,
-                        ..Default::default()
                     }),
-                    ..Default::default()
                 }
                 .into(),
             ),
@@ -265,7 +259,6 @@ impl ScriptedProvider {
         response.wallet_instance_id = record.wallet_instance_id.clone();
         response.revision = MessageField::some(pb::RecordRevision {
             value: self.lifecycle_revision,
-            ..Default::default()
         });
         success(response.into())
     }
@@ -276,7 +269,6 @@ impl ScriptedProvider {
         begin.outcome = Some(pb::begin_operation_provider_response::Outcome::Execute(
             Box::new(pb::OperationReservation {
                 value: self.next_reservation,
-                ..Default::default()
             }),
         ));
         success(begin.into())
@@ -567,11 +559,11 @@ fn an_injected_verifier_replaces_the_provider_answer() -> Result<(), TestError> 
 
 fn suspend_request() -> Result<pb::WalletOperationRequest, TestError> {
     let mut apply = pb::ApplyWalletLifecycleEventRequest::default();
-    apply.wallet_instance_id = "wallet-unit-1".to_owned();
+    apply.wallet_instance_id = "wallet-unit-1".to_owned().into();
     apply.event = EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_SUSPEND);
     apply.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(&suspension()?));
     let mut request = pb::WalletOperationRequest::default();
-    request.idempotency_key = vec![0x5A; 32];
+    request.idempotency_key = vec![0x5A; 32].into();
     request.operation = apply.into();
     Ok(request)
 }

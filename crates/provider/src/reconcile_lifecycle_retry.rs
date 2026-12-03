@@ -45,14 +45,12 @@ impl<T: ProviderTransport, M> ProtobufProviderBackend<T, M> {
             evidence: MessageField::some(wallet_lifecycle_evidence_record_to_proto(evidence)),
             observed_at: MessageField::some(pb::UnixTimestamp {
                 seconds: now.as_seconds(),
-                ..Default::default()
             }),
-            ..Default::default()
         };
         let result = self
             .call(provider_request(request.into()))
             .map_err(|_| rejected())?;
-        let pb::wallet_provider_result::Result::VerifyLifecycleAuthority(response) = result else {
+        let pb::wallet_provider_result::Result::VerifyLifecycleAuthority(response) = &result else {
             return Err(rejected());
         };
         let receipt = response

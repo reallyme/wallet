@@ -24,7 +24,7 @@ pub(super) fn policy_to_proto(
 ) -> ProtoResult<pb::ConsentPolicyContext> {
     require(v.policies.len() <= wallet::MAX_CONSENT_POLICIES)?;
     let mut p = pb::ConsentPolicyContext::default();
-    p.purpose = v.purpose.as_str().to_owned();
+    p.purpose = v.purpose.as_str().to_owned().into();
     match v.retention {
         wallet::ConsentRetention::NoRetention => {
             p.retention = pb::ConsentRetentionKind::CONSENT_RETENTION_KIND_NO_RETENTION.into()
@@ -39,15 +39,15 @@ pub(super) fn policy_to_proto(
         .iter()
         .map(|v| {
             let mut c = pb::ConsentPolicyChoice::default();
-            c.id = v.id.as_str().to_owned();
-            c.version = v.version.as_str().to_owned();
-            c.document_digest = v.document_digest.to_vec();
+            c.id = v.id.as_str().to_owned().into();
+            c.version = v.version.as_str().to_owned().into();
+            c.document_digest = v.document_digest.to_vec().into();
             c.mandatory = v.mandatory;
             c.accepted = v.accepted;
             c
         })
         .collect();
-    p.transaction_digest = v.transaction_digest.to_vec();
+    p.transaction_digest = v.transaction_digest.to_vec().into();
     Ok(p)
 }
 
@@ -86,10 +86,10 @@ pub(super) fn policy_from_proto(
 
 pub(super) fn reader_to_proto(v: &wallet::ReaderSessionBinding) -> pb::ReaderSessionBinding {
     let mut p = pb::ReaderSessionBinding::default();
-    p.reader_id = v.reader_id.as_str().to_owned();
-    p.certificate_digest = v.certificate_digest.to_vec();
-    p.session_digest = v.session_digest.to_vec();
-    p.request_digest = v.request_digest.to_vec();
+    p.reader_id = v.reader_id.as_str().to_owned().into();
+    p.certificate_digest = v.certificate_digest.to_vec().into();
+    p.session_digest = v.session_digest.to_vec().into();
+    p.request_digest = v.request_digest.to_vec().into();
     p.authenticated_at = v.authenticated_at.as_seconds();
     p.valid_until = v.valid_until.as_seconds();
     p
@@ -141,7 +141,7 @@ pub(super) fn capture_to_proto(v: &wallet::ConsentCapture) -> ProtoResult<pb::Co
         require(total <= MAX_RECEIPT_PREDICATE_BYTES)?;
     }
     let mut p = pb::ConsentCapture::default();
-    p.relying_party_id = v.relying_party_id.as_str().to_owned();
+    p.relying_party_id = v.relying_party_id.as_str().to_owned().into();
     p.requested_scope = MessageField::some(consent_scope_to_proto(&v.requested_scope));
     p.policy_decision = disclosure_policy_decision_to_proto(v.policy_decision).into();
     p.user_decision = match v.user_decision {
@@ -150,8 +150,8 @@ pub(super) fn capture_to_proto(v: &wallet::ConsentCapture) -> ProtoResult<pb::Co
     };
     p.captured_at = MessageField::some(unix_timestamp_to_proto(v.captured_at));
     p.selected_action = MessageField::some(consent_action_to_proto(&v.selected_action));
-    p.request_nonce = v.request_nonce.as_str().to_owned();
-    p.request_digest = v.request_digest.to_vec();
+    p.request_nonce = v.request_nonce.as_str().to_owned().into();
+    p.request_digest = v.request_digest.to_vec().into();
     Ok(p)
 }
 

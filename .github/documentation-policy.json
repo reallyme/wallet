@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "documents": [
+    {
+      "path": "SPEC_MAP.md",
+      "kind": "reference",
+      "purpose": "Map Wallet responsibilities to implementation crates and conformance requirements."
+    },
+    {
+      "path": "conformance/MANUAL_EUDI_RUN.md",
+      "kind": "guide",
+      "purpose": "Operate the authenticated manual Wallet conformance workflow and verify its evidence."
+    },
+    {
+      "path": "docs/architecture/DEPENDENCY_MAINTENANCE.md",
+      "kind": "guide",
+      "purpose": "Maintain the Rust dependency cohort and understand compatibility and publication constraints."
+    },
+    {
+      "path": "docs/architecture/DOMAIN_SERIALIZATION_POLICY.md",
+      "kind": "contract",
+      "purpose": "Specify canonical Wallet serialization, decode limits, and sensitive ownership requirements."
+    },
+    {
+      "path": "docs/architecture/REPOSITORY_PRIVACY.md",
+      "kind": "guide",
+      "purpose": "Configure and verify safeguards against tracking or publishing excluded local data."
+    },
+    {
+      "path": "docs/architecture/RUST_PACKAGE_POLICY.md",
+      "kind": "contract",
+      "purpose": "Define the public Rust package set, release order, MSRV, and publication gates."
+    },
+    {
+      "path": "docs/architecture/SDK_COMPOSITION.md",
+      "kind": "architecture",
+      "purpose": "Define Wallet and Identity ownership and the composition of generated SDK contracts."
+    },
+    {
+      "path": "docs/architecture/WALLET_POLICY_STATE.md",
+      "kind": "architecture",
+      "purpose": "Describe durable authorization, recovery, migration, and state-transition invariants."
+    },
+    {
+      "path": "docs/architecture/WALLET_PROVIDER_CONTRACT.md",
+      "kind": "contract",
+      "purpose": "Specify provider request correlation, atomicity, replay protection, and lifecycle authority."
+    }
+  ]
+}

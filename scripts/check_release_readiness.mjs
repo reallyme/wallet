@@ -38,19 +38,41 @@ const shared = createReleaseReadinessContext({
 
 shared.assertReallyMeReleasePackagePolicy({
   scriptPath: "scripts/check_release_readiness.mjs",
-  version: "0.7.0",
+  version: "0.9.13",
 });
 shared.assertWorkflowActionsPinned();
 shared.assertNodeWorkflowJobsPinNode({ nodeVersion: "26" });
 shared.assertCargoFuzzWorkflowPolicy({
-  workflow: ".github/workflows/fuzz.yml",
-  version: "0.13.2",
+  workflow: ".github/workflows/fuzz-checks.yml",
+  versionFromWorkflowEnv: true,
   minimumInstallations: 1,
   requiredInstallSteps: [
     { job: "build", name: "Install cargo-fuzz" },
   ],
 });
 shared.assertCargoWorkspacePolicy();
+const rustWorkflow = ".github/workflows/rust-ci.yml";
+const publishedPackages = JSON.parse(
+  readFileSync(new URL("../conformance/features/wallet-package-policy-v1.json", import.meta.url), "utf8"),
+).authorized_public_packages;
+shared.assertRustReleasePolicy({
+  release: {
+    workflow: rustWorkflow,
+    job: "rust",
+    step: "Test on the release toolchain",
+  },
+  msrv: publishedPackages.map((packageName) => ({
+    package: packageName,
+    workflow: rustWorkflow,
+    job: "msrv",
+    step: `Test ${packageName} at its declared MSRV`,
+  })),
+  dependencyReview: {
+    workflow: rustWorkflow,
+    job: "rust",
+    step: "Check locked dependencies",
+  },
+});
 shared.assertRepositoryShapePolicy({
   archetype: "protocol-engine",
   requiredLanes: [
@@ -62,7 +84,8 @@ shared.assertRepositoryShapePolicy({
     ".github",
   ],
   optionalLanes: ["vectors", "fuzz"],
-  exceptions: [],
+  // Git hooks have a dedicated tool entry point; application code stays in crates.
+  exceptions: [{ path: ".githooks", reason: "build-tool" }],
   crates: [
     { path: "crates/wallet", role: "domain" },
     { path: "crates/proto", role: "proto" },
@@ -95,6 +118,10 @@ shared.assertSpdxHeaders({
     "SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved",
   license: "SPDX-License-Identifier: MIT OR Apache-2.0",
   exclusions: [
+    // Canonical upstream templates retain their own SPDX spelling and are checked exactly.
+    { path: ".github/dependabot.yml", reason: "generated" },
+    { path: ".github/workflows/ci.yml", reason: "generated" },
+    { path: ".github/workflows/cla.yaml", reason: "vendored" },
     { path: "crates/proto/src/generated", reason: "generated" },
     { path: "crates/proto/proto/identity", reason: "vendored" },
     { path: "crates/proto/proto/reallyme/crypto", reason: "vendored" },
@@ -377,11 +404,9 @@ for (const path of [
   "scripts/check_rust_release_policy.mjs",
   "scripts/check_crates_release_workflows.mjs",
   "scripts/check_schema_source_lock.mjs",
+  "scripts/regenerate_wallet_proto.sh",
+  "scripts/regenerate_wallet_proto.test.mjs",
   "scripts/check_wallet_schema_breaking.mjs",
-  "scripts/harden-generated-wallet-proto.mjs",
-  "scripts/proto-hardening/core.mjs",
-  "scripts/proto-hardening/README.md",
-  "scripts/check-proto-hardening-concurrency.mjs",
   "contracts/compliance/README.md",
   "contracts/compliance/requirements/wallet_core.toml",
   "crates/proto/Cargo.toml",
@@ -478,8 +503,8 @@ if (retiredIdentitySdkReferenceCheck.status !== 1) {
 }
 
 assertOccurrenceCount(".github/workflows/rust-ci.yml", "paths:", 0);
-assertOccurrenceCount(".github/workflows/protobuf-ci.yml", '"!**/*.md"', 2);
-assertOccurrenceCount(".github/workflows/fuzz.yml", "paths:", 2);
+assertOccurrenceCount(".github/workflows/protobuf-ci.yml", "paths:", 0);
+assertOccurrenceCount(".github/workflows/fuzz.yml", "paths:", 0);
 assertVectorManifest();
 for (const path of [
   "wallet-key-storage-v1-golden.txt",
@@ -499,23 +524,18 @@ assertExecutable("scripts/check_security_gates.sh");
 assertExecutable("scripts/check-proto-first-boundaries.mjs");
 assertExecutable("scripts/check_schema_source_lock.mjs");
 assertExecutable("scripts/check_wallet_schema_breaking.mjs");
-assertExecutable("scripts/harden-generated-wallet-proto.mjs");
-assertExecutable("scripts/check-proto-hardening-concurrency.mjs");
+assertExecutable("scripts/regenerate_wallet_proto.sh");
 assertExecutable("scripts/check_ci_lane_ownership.mjs");
 assertExecutable("scripts/check_rust_release_policy.mjs");
 assertExecutable("scripts/run-fuzz-smoke.sh");
 assertExecutable("scripts/run-gitleaks.sh");
 assertExecutable("scripts/verify_required_ci.mjs");
-assertContains(
-  "scripts/harden-generated-wallet-proto.mjs",
-  'import { hardenGeneratedProto } from "./proto-hardening/core.mjs";',
-);
-assertNotContains("scripts/harden-generated-wallet-proto.mjs", "function hardenDebug");
-assertContains(
-  "scripts/proto-hardening/core.mjs",
-  "export function hardenGeneratedProto",
-);
-assertContains(".github/workflows/protobuf-ci.yml", '"scripts/proto-hardening/**"');
+assertContains("scripts/regenerate_wallet_proto.sh", '${executable} 0.1.3');
+assertContains("buf.gen.yaml", "zeroize_in=.reallyme.wallet.v1");
+assertContains("buf.gen.yaml", "unknown_fields=false");
+assertContains("buf.gen.yaml", "json_policy_type=::reallyme_codec_proto::guarded::SecretBytes");
+assertContains("buf.gen.yaml", "json_policy_type=::reallyme_codec_proto::guarded::SecretString");
+assertContains(".github/release-readiness.json", '"workflow": "protobuf-ci.yml"');
 assertContains("fuzz/Cargo.toml", 'name = "wallet_proto_json"');
 assertContains(".github/workflows/fuzz.yml", "fuzz run wallet_proto_json");
 assertContains(
@@ -530,12 +550,12 @@ const policyOnly = suppliedArguments.includes("--policy-only");
 const executionChecks = checkReadinessExecution({ policyOnly, root });
 if (!executionChecks.success) fail(executionChecks.reason);
 
-assertContains("Cargo.toml", 'exclude = ["fuzz"]');
+assertContains("Cargo.toml", 'exclude = ["fuzz", ".local"]');
 assertContains("Cargo.toml", '"crates/wallet"');
 assertNotContains("Cargo.toml", "[package]");
 assertContains("Cargo.toml", 'license = "MIT OR Apache-2.0"');
-assertContains("Cargo.toml", 'rust-version = "1.99"');
-assertContains("rust-toolchain.toml", 'channel = "1.100.0"');
+assertContains("Cargo.toml", 'rust-version = "1.100"');
+assertContains("rust-toolchain.toml", 'channel = "1.100.1"');
 assertContains(
   "crates/wallet/Cargo.toml",
   'include = ["/LICENSE-MIT", "/LICENSE-APACHE", "/src/**/*.rs", "/tests/**/*.rs", "/Cargo.toml"]',
@@ -554,18 +574,18 @@ assertContains("Cargo.toml", '"crates/provider"');
 assertContains("Cargo.toml", '"crates/wallet-zk"');
 assertContains(
   "Cargo.toml",
-  'compression_brotli = { package = "reallyme-compression-brotli", version = "=0.6.2" }',
+  'compression_brotli = { package = "reallyme-compression-brotli", version = "=0.8.0" }',
 );
-assertContains("Cargo.toml", 'reallyme-openid-oauth = { version = "=0.6.2"');
-assertContains("Cargo.toml", 'reallyme-disclosure-policy = { version = "=0.6.2"');
-assertContains("Cargo.toml", 'reallyme-credential-status = { version = "=0.6.2"');
-assertContains("Cargo.toml", 'reallyme-vp-core = { version = "=0.6.2"');
-assertContains("Cargo.toml", 'reallyme-ssi-proto = { version = "=0.6.2"');
-assertContains("Cargo.toml", 'reallyme-etsi-eaa-conformance = { version = "=0.6.2"');
-assertContains("Cargo.toml", 'reallyme-trust-x509 = { version = "=0.6.2"');
-assertContains("Cargo.toml", 'reallyme-openid4vci-wallet = { version = "=0.3.2"');
-assertContains("Cargo.toml", 'reallyme-openid4vp-wallet = { version = "=0.3.1"');
-assertContains("Cargo.toml", 'reallyme-zk-api = { version = "=0.3.2" }');
+assertContains("Cargo.toml", 'reallyme-openid-oauth = { version = "=0.8.0"');
+assertContains("Cargo.toml", 'reallyme-disclosure-policy = { version = "=0.8.0"');
+assertContains("Cargo.toml", 'reallyme-credential-status = { version = "=0.8.0"');
+assertContains("Cargo.toml", 'reallyme-vp-core = { version = "=0.8.0"');
+assertContains("Cargo.toml", 'reallyme-ssi-proto = { version = "=0.8.0"');
+assertContains("Cargo.toml", 'reallyme-etsi-eaa-conformance = { version = "=0.8.0"');
+assertContains("Cargo.toml", 'reallyme-trust-x509 = { version = "=0.8.0"');
+assertContains("Cargo.toml", 'reallyme-openid4vci-wallet = { version = "=0.4.0"');
+assertContains("Cargo.toml", 'reallyme-openid4vp-wallet = { version = "=0.4.0"');
+assertContains("Cargo.toml", 'reallyme-zk-api = { version = "=0.4.1" }');
 assertNotContains("Cargo.toml", 'path = "../ssi/');
 assertNotContains("Cargo.toml", 'path = "../crypto/');
 assertNotContains("Cargo.toml", 'path = "../openid4vci/');
@@ -616,15 +636,15 @@ assertContains(
   ".github/workflows/rust-ci.yml",
   "node scripts/check_rust_release_policy.mjs --check-msrv",
 );
-assertOccurrenceCount(".github/workflows/rust-ci.yml", "toolchain: 1.100.0", 3);
-assertOccurrenceCount(".github/workflows/rust-ci.yml", "toolchain: 1.99.0", 1);
+assertOccurrenceCount(".github/workflows/rust-ci.yml", "toolchain: 1.100.1", 3);
+assertOccurrenceCount(".github/workflows/rust-ci.yml", "toolchain: 1.100.0", 1);
 
+assertOccurrenceCount(".github/workflows/protobuf-ci.yml", "toolchain: 1.100.1", 1);
 for (const workflow of [
-  ".github/workflows/protobuf-ci.yml",
   ".github/workflows/crates-package-preflight.yml",
   ".github/workflows/crates-release.yml",
 ]) {
-  assertOccurrenceCount(workflow, "toolchain: 1.100.0", 1);
+  assertOccurrenceCount(workflow, "toolchain: 1.100.1", 2);
 }
 assertContains("crates/proto-codec/Cargo.toml", 'name = "reallyme-wallet-proto-codec"');
 assertContains("crates/proto/Cargo.toml", '"/baselines/**/*"');
@@ -651,10 +671,10 @@ assertNotContains("crates/proto/src/generated/buffa/mod.rs", "pub mod identity")
 assertNotContains("crates/proto/src/generated/buffa/mod.rs", "pub mod crypto");
 assertNotContains("crates/proto/src/generated/buffa/mod.rs", "pub mod openid4vci");
 assertNotContains("crates/proto/src/generated/buffa/mod.rs", "pub mod openid4vp");
-assertContains(".github/workflows/protobuf-ci.yml", "BUF_VERSION: 1.73.0");
-assertContains(".github/workflows/protobuf-ci.yml", "BUFFA_VERSION: 0.9.2");
-assertContains(".github/workflows/crates-package-preflight.yml", "BUF_VERSION: 1.73.0");
-assertContains(".github/workflows/crates-package-preflight.yml", "BUFFA_VERSION: 0.9.2");
+assertContains(".github/workflows/protobuf-ci.yml", "BUF_VERSION: 1.75.0");
+assertContains(".github/workflows/protobuf-ci.yml", "BUFFA_VERSION: 0.1.3");
+assertContains(".github/workflows/crates-package-preflight.yml", "BUF_VERSION: 1.75.0");
+assertContains(".github/workflows/crates-package-preflight.yml", "BUFFA_VERSION: 0.1.3");
 assertContains(
   ".github/workflows/protobuf-ci.yml",
   "node scripts/check_schema_source_lock.mjs",
@@ -1114,19 +1134,19 @@ assertNotContains("crates/attestation/src/model.rs", "#[derive(Debug");
 assertContains("crates/proto/proto/reallyme/wallet/v1/wallet.proto", "reallyme.security: sensitive-owner");
 assertContains(
   "crates/proto/src/generated/buffa/reallyme.wallet.v1.wallet.rs",
-  "impl ::zeroize::ZeroizeOnDrop for EncryptedRecord",
+  "impl ::buffa::sensitive::ZeroizeOnDrop for EncryptedRecord",
 );
 assertContains(
   "crates/proto/src/generated/buffa/reallyme.wallet.v1.wallet_operation.rs",
-  "WalletOperationRequest(<redacted>)",
+  '.field("idempotency_key", &::core::format_args!("[REDACTED]"))',
 );
 assertContains(
   "crates/proto/src/generated/buffa/reallyme.wallet.v1.wallet_provider.rs",
-  "WalletProviderRequest(<redacted>)",
+  '.field("request", &::core::format_args!("[REDACTED]"))',
 );
 assertContains(
   "crates/proto/src/generated/buffa/reallyme.wallet.v1.wallet_provider.rs",
-  "impl ::zeroize::ZeroizeOnDrop for WalletProviderRequest",
+  "impl ::buffa::sensitive::ZeroizeOnDrop for WalletProviderRequest",
 );
 assertContains(
   "crates/proto/proto/reallyme/wallet/v1/errors.proto",
@@ -1134,11 +1154,11 @@ assertContains(
 );
 assertContains(
   "crates/proto/src/generated/buffa/reallyme.wallet.v1.errors.rs",
-  "WalletErrorEnvelope(<redacted>)",
+  '.field("stack", &::core::format_args!("[REDACTED]"))',
 );
 assertContains(
   "crates/proto/src/generated/buffa/reallyme.wallet.v1.errors.rs",
-  "impl ::zeroize::ZeroizeOnDrop for WalletErrorEnvelope",
+  "impl ::buffa::sensitive::ZeroizeOnDrop for WalletErrorEnvelope",
 );
 assertContains(
   "crates/proto/tests/generated_security_tests.rs",
@@ -1181,9 +1201,9 @@ assertNoTrackedPlatformSources();
 
 assertContains("README.md", "scripts/audit_committed_lockfiles.sh");
 assertContains("README.md", "cargo deny check");
-assertContains("README.md", "cargo +nightly-2026-09-15 fuzz build");
+assertContains("README.md", "cargo +nightly-2026-11-16 fuzz build");
 assertContains("SECURITY.md", "scripts/check_security_gates.sh");
-assertContains("SECURITY.md", "cargo +nightly-2026-09-15 fuzz build");
+assertContains("SECURITY.md", "cargo +nightly-2026-11-16 fuzz build");
 assertContains("SECURITY.md", "every committed Cargo lockfile");
 assertContains("SECURITY.md", "cargo deny check");
 assertContains("deny.toml", 'unknown-registry = "deny"');
@@ -1241,7 +1261,7 @@ for (const workflow of [".github/workflows/rust-ci.yml"]) {
   assertContains(workflow, "runs-on: ubuntu-24.04");
   assertNotContains(workflow, "swift-actions/setup-swift");
   assertContains(workflow, "repository: reallyme/release-readiness");
-  assertContains(workflow, "ref: 18a6d91d99837e80f92e41fe04effb0b043d754e");
+  assertContains(workflow, "ref: 6586332b039ac6ca9723bc09bfc3003359132a6f");
   assertContains(
     workflow,
     "node .release-readiness/scripts/run-consumer-check.mjs --policy-only",
@@ -1259,7 +1279,7 @@ assertContains(
 );
 assertContains(
   ".github/workflows/crates-package-preflight.yml",
-  "ref: 18a6d91d99837e80f92e41fe04effb0b043d754e",
+  "ref: 6586332b039ac6ca9723bc09bfc3003359132a6f",
 );
 assertContains(
   ".github/workflows/crates-package-preflight.yml",
@@ -1270,10 +1290,8 @@ for (const command of [
   "node scripts/check_schema_source_lock.mjs",
   "buf lint",
   "node scripts/check_wallet_schema_breaking.mjs",
-  "buf generate",
-  "cargo fmt --package reallyme-wallet-proto",
-  "node scripts/harden-generated-wallet-proto.mjs --check-idempotent",
-  "node scripts/check-proto-hardening-concurrency.mjs",
+  "scripts/regenerate_wallet_proto.sh",
+  "node --test scripts/regenerate_wallet_proto.test.mjs",
   "node scripts/check-proto-first-boundaries.mjs",
 ]) {
   assertContains(".github/workflows/protobuf-ci.yml", command);

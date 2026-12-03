@@ -11,3 +11,7 @@
 
 /// Generated protobuf boundary.
 pub mod generated;
+
+/// Wipe-owning representations used by generated Wallet bytes and text fields.
+#[cfg(feature = "generated")]
+pub use reallyme_codec_proto::guarded::{SecretBytes, SecretString};

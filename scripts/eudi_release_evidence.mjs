@@ -9,6 +9,7 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 const RELEASE_VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/u;
 const MAX_TOOLCHAIN_SOURCE_CHARACTERS = 16_384;
 const MAX_TOOLCHAIN_VERSION_CHARACTERS = 32;
+const MAX_PREFLIGHT_COMPILER_PINS = 8;
 const MAX_JOB_COUNT = 100;
 const MAX_STEP_COUNT = 100;
 const REQUIRED_STEPS = Object.freeze({
@@ -59,10 +60,13 @@ export const deriveReleaseToolchain = (toolchainSource, preflightSource) => {
   }
   const tables = [...toolchainSource.matchAll(/^\s*\[([^\]\r\n]+)\]\s*$/gmu)];
   const channels = [...toolchainSource.matchAll(/^\s*channel\s*=\s*"([^"]+)"\s*$/gmu)];
-  const compilerPins = [...preflightSource.matchAll(/^ {10}toolchain: ([0-9]+\.[0-9]+\.[0-9]+)\s*$/gmu)];
+  // Independent verification jobs may install the same compiler. Every pin
+  // must match the immutable toolchain file, including nonnumeric values.
+  const compilerPins = [...preflightSource.matchAll(/^ {10}toolchain: ([^\r\n]+)$/gmu)];
   if (tables.length !== 1 || tables[0][1] !== "toolchain" || channels.length !== 1 ||
       tables[0].index >= channels[0].index ||
-      compilerPins.length !== 1 || channels[0][1] !== compilerPins[0][1] ||
+      compilerPins.length === 0 || compilerPins.length > MAX_PREFLIGHT_COMPILER_PINS ||
+      compilerPins.some((pin) => pin[1].trim() !== channels[0][1]) ||
       !RELEASE_VERSION.test(channels[0][1]) ||
       channels[0][1].length > MAX_TOOLCHAIN_VERSION_CHARACTERS) {
     failEudiEvidence("invalid_release_toolchain");

@@ -63,37 +63,33 @@ fn issuance_state(ids: &[&str], legacy: bool) -> Vec<u8> {
     state.stage =
         EnumValue::from(pb::OpenId4VciIssuanceStage::OPEN_ID4_VCI_ISSUANCE_STAGE_CREDENTIAL_STORED);
     let offer = openid4vci_pb::CredentialOffer {
-        credential_issuer: "https://issuer.example".to_owned(),
-        credential_configuration_ids: vec!["pid".to_owned()],
+        credential_issuer: "https://issuer.example".to_owned().into(),
+        credential_configuration_ids: vec!["pid".into()].into(),
         grants: MessageField::none(),
-        __buffa_unknown_fields: Default::default(),
     };
     state.credential_offer = MessageField::some(offer);
-    state.access_token_binding_handle = "token-handle-1".to_owned();
+    state.access_token_binding_handle = "token-handle-1".to_owned().into();
     if legacy {
         state.wallet_unit_attestation = MessageField::some(pb::WalletUnitAttestation::default());
         let envelope = openid4vci_pb::CredentialEnvelope {
             credential: Some(openid4vci_pb::credential_envelope::Credential::Compact(
-                "credential-envelope".to_owned(),
+                "credential-envelope".to_owned().into(),
             )),
-            __buffa_unknown_fields: Default::default(),
         };
         let immediate = openid4vci_pb::ImmediateCredentialResponse {
-            credentials: vec![envelope],
-            notification_id: String::new(),
-            __buffa_unknown_fields: Default::default(),
+            credentials: vec![envelope].into(),
+            notification_id: String::new().into(),
         };
         state.credential_response = MessageField::some(openid4vci_pb::CredentialResponse {
             response: Some(openid4vci_pb::credential_response::Response::Immediate(
                 Box::new(immediate),
             )),
-            __buffa_unknown_fields: Default::default(),
         });
-        state.credential_record_id = ids.first().copied().unwrap_or_default().to_owned();
+        state.credential_record_id = ids.first().copied().unwrap_or_default().to_owned().into();
     } else {
-        state.credential_record_ids = ids.iter().map(|id| (*id).to_owned()).collect();
+        state.credential_record_ids = ids.iter().map(|id| (*id).into()).collect();
         state.credential_binding_key_handle_ids =
-            ids.iter().map(|id| binding_key_handle(id)).collect();
+            ids.iter().map(|id| binding_key_handle(id).into()).collect();
     }
     state.encode_to_vec()
 }
@@ -140,7 +136,7 @@ fn update_digest_after_valid_change(
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))
         .and_then(flow_snapshot_from_proto)?;
     let rebuilt = build_openid4vci_issuance_commit(idempotency_key, records, snapshot, None)?;
-    commit.request_digest = rebuilt.request_digest().to_vec();
+    commit.request_digest = rebuilt.request_digest().to_vec().into();
     Ok(())
 }
 
@@ -155,7 +151,14 @@ fn canonical_batch_ids_round_trip_and_legacy_single_decodes() -> Result<(), Test
     let decoded = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
     assert!(decoded.credential_record_id.is_empty());
-    assert_eq!(decoded.credential_record_ids, ["record-a", "record-b"]);
+    assert_eq!(
+        decoded
+            .credential_record_ids
+            .iter()
+            .map(|id| id.as_str())
+            .collect::<Vec<_>>(),
+        ["record-a", "record-b"]
+    );
 
     let legacy = issuance_commit_from_proto(&proto_commit(&["record-a"], true)?)?;
     assert_eq!(legacy.credential_records().len(), 1);
@@ -182,8 +185,13 @@ fn accepts_batch_credentials_in_an_order_independent_of_proofs() -> Result<(), T
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
     let mut state = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
-    state.credential_binding_key_handle_ids.reverse();
-    snapshot.state = state.encode_to_vec();
+    state.credential_binding_key_handle_ids = state
+        .credential_binding_key_handle_ids
+        .iter()
+        .rev()
+        .cloned()
+        .collect();
+    snapshot.state = state.encode_to_vec().into();
     update_digest_after_valid_change(&mut commit)?;
 
     let decoded = issuance_commit_from_proto(&commit)?;
@@ -195,7 +203,11 @@ fn accepts_batch_credentials_in_an_order_independent_of_proofs() -> Result<(), T
 #[test]
 fn rejects_duplicate_batch_binding_key_handles() -> Result<(), TestError> {
     let mut commit = proto_commit(&["record-a", "record-b"], false)?;
-    commit.credential_records[1].holder_key_handle_id = binding_key_handle("record-a");
+    commit
+        .credential_records
+        .get_mut(1)
+        .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?
+        .holder_key_handle_id = binding_key_handle("record-a").into();
 
     assert!(matches!(
         issuance_commit_from_proto(&commit),
@@ -211,14 +223,18 @@ fn rejects_mismatched_duplicate_and_conflicting_record_ids() -> Result<(), TestE
         .flow_snapshot
         .as_option_mut()
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
-    snapshot.state = issuance_state(&["record-b"], false);
+    snapshot.state = issuance_state(&["record-b"], false).into();
     assert!(matches!(
         issuance_commit_from_proto(&mismatched),
         Err(error) if error.reason == ConvertErrorReason::InvalidIssuanceCommit
     ));
 
     let mut duplicate = proto_commit(&["record-a", "record-b"], false)?;
-    duplicate.credential_records[1].id = "record-a".to_owned();
+    duplicate
+        .credential_records
+        .get_mut(1)
+        .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?
+        .id = "record-a".to_owned().into();
     assert!(matches!(
         issuance_commit_from_proto(&duplicate),
         Err(error) if error.reason == ConvertErrorReason::InvalidIssuanceCommit
@@ -231,8 +247,8 @@ fn rejects_mismatched_duplicate_and_conflicting_record_ids() -> Result<(), TestE
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
     let mut state = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
-    state.credential_record_id = "record-a".to_owned();
-    snapshot.state = state.encode_to_vec();
+    state.credential_record_id = "record-a".to_owned().into();
+    snapshot.state = state.encode_to_vec().into();
     assert!(matches!(
         issuance_commit_from_proto(&conflicting),
         Err(error) if error.reason == ConvertErrorReason::InvalidFlowStatePayload
@@ -251,14 +267,14 @@ fn rejects_wrong_stage_and_invalid_idempotency() -> Result<(), TestError> {
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
     state.stage =
         EnumValue::from(pb::OpenId4VciIssuanceStage::OPEN_ID4_VCI_ISSUANCE_STAGE_TOKEN_EXCHANGED);
-    snapshot.state = state.encode_to_vec();
+    snapshot.state = state.encode_to_vec().into();
     assert!(matches!(
         issuance_commit_from_proto(&wrong_stage),
         Err(error) if error.reason == ConvertErrorReason::InvalidFlowStatePayload
     ));
 
     let mut invalid_key = proto_commit(&["record-a"], false)?;
-    invalid_key.idempotency_key.fill(0);
+    invalid_key.idempotency_key.as_mut_slice().fill(0);
     assert!(matches!(
         issuance_commit_from_proto(&invalid_key),
         Err(error) if error.reason == ConvertErrorReason::InvalidIdempotencyKey
@@ -275,22 +291,21 @@ fn rejects_untrusted_or_precompleted_notification_outbox() -> Result<(), TestErr
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
     let mut state = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
-    state.notification_id = "notification-1".to_owned();
-    state.access_token_binding_handle = "token-binding-1".to_owned();
-    state.notification_endpoint = "https://issuer.example/notify".to_owned();
-    snapshot.state = state.encode_to_vec();
+    state.notification_id = "notification-1".to_owned().into();
+    state.access_token_binding_handle = "token-binding-1".to_owned().into();
+    state.notification_endpoint = "https://issuer.example/notify".to_owned().into();
+    snapshot.state = state.encode_to_vec().into();
 
     let mut outbox = pb::OpenId4VciNotificationOutboxEntry::default();
-    outbox.credential_issuer = "https://issuer.example".to_owned();
-    outbox.notification_id = "notification-1".to_owned();
-    outbox.notification_endpoint = "http://issuer.example/notify".to_owned();
-    outbox.access_token_binding_handle = "token-binding-1".to_owned();
+    outbox.credential_issuer = "https://issuer.example".to_owned().into();
+    outbox.notification_id = "notification-1".to_owned().into();
+    outbox.notification_endpoint = "http://issuer.example/notify".to_owned().into();
+    outbox.access_token_binding_handle = "token-binding-1".to_owned().into();
     outbox.delivery_state = EnumValue::from(
         pb::OpenId4VciNotificationDeliveryState::OPEN_ID4_VCI_NOTIFICATION_DELIVERY_STATE_PENDING,
     );
     outbox.updated_at = MessageField::some(pb::UnixTimestamp {
         seconds: timestamp()?.as_seconds(),
-        ..pb::UnixTimestamp::default()
     });
     commit.notification_outbox = MessageField::some(outbox.clone());
     assert!(matches!(
@@ -298,7 +313,7 @@ fn rejects_untrusted_or_precompleted_notification_outbox() -> Result<(), TestErr
         Err(error) if error.reason == ConvertErrorReason::InvalidNotificationEndpoint
     ));
 
-    outbox.notification_endpoint = "https://issuer.example/notify".to_owned();
+    outbox.notification_endpoint = "https://issuer.example/notify".to_owned().into();
     outbox.delivery_state = EnumValue::from(
         pb::OpenId4VciNotificationDeliveryState::OPEN_ID4_VCI_NOTIFICATION_DELIVERY_STATE_DELIVERED,
     );
@@ -339,13 +354,15 @@ fn rejects_changed_credential_under_the_same_idempotency_material() -> Result<()
     let mut commit = proto_commit(&["record-a"], false)?;
     let record = commit
         .credential_records
-        .first_mut()
+        .get_mut(0)
         .ok_or(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?;
     let payload = record
         .encrypted_payload
         .as_option_mut()
         .ok_or(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?;
-    payload.ciphertext.push(0xA5);
+    let mut ciphertext = core::mem::take(&mut payload.ciphertext).into_zeroizing();
+    ciphertext.push(0xA5);
+    payload.ciphertext = core::mem::take(&mut *ciphertext).into();
     assert!(matches!(
         issuance_commit_from_proto(&commit),
         Err(error) if error.reason == ConvertErrorReason::InvalidIdempotencyKey
@@ -362,21 +379,20 @@ fn rejects_added_notification_under_the_same_idempotency_material() -> Result<()
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
     let mut state = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
-    state.notification_id = "notification-1".to_owned();
-    state.notification_endpoint = "https://issuer.example/notify".to_owned();
-    state.access_token_binding_handle = "token-binding-1".to_owned();
-    snapshot.state = state.encode_to_vec();
+    state.notification_id = "notification-1".to_owned().into();
+    state.notification_endpoint = "https://issuer.example/notify".to_owned().into();
+    state.access_token_binding_handle = "token-binding-1".to_owned().into();
+    snapshot.state = state.encode_to_vec().into();
     let mut outbox = pb::OpenId4VciNotificationOutboxEntry::default();
-    outbox.credential_issuer = "https://issuer.example".to_owned();
-    outbox.notification_id = "notification-1".to_owned();
-    outbox.notification_endpoint = "https://issuer.example/notify".to_owned();
-    outbox.access_token_binding_handle = "token-binding-1".to_owned();
+    outbox.credential_issuer = "https://issuer.example".to_owned().into();
+    outbox.notification_id = "notification-1".to_owned().into();
+    outbox.notification_endpoint = "https://issuer.example/notify".to_owned().into();
+    outbox.access_token_binding_handle = "token-binding-1".to_owned().into();
     outbox.delivery_state = EnumValue::from(
         pb::OpenId4VciNotificationDeliveryState::OPEN_ID4_VCI_NOTIFICATION_DELIVERY_STATE_PENDING,
     );
     outbox.updated_at = MessageField::some(pb::UnixTimestamp {
         seconds: timestamp()?.as_seconds(),
-        ..pb::UnixTimestamp::default()
     });
     commit.notification_outbox = MessageField::some(outbox);
     assert!(matches!(
@@ -395,8 +411,8 @@ fn accepts_cleanup_handle_without_notification_outbox() -> Result<(), TestError>
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
     let mut state = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
-    state.access_token_binding_handle = "token-cleanup-1".to_owned();
-    snapshot.state = state.encode_to_vec();
+    state.access_token_binding_handle = "token-cleanup-1".to_owned().into();
+    snapshot.state = state.encode_to_vec().into();
     update_digest_after_valid_change(&mut commit)?;
 
     let decoded = issuance_commit_from_proto(&commit)?;

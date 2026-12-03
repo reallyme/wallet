@@ -9,12 +9,14 @@ use openid4vci_types::{CredentialOffer, CredentialRequest, CredentialResponse, I
 use reallyme_openid4vci_wallet::{
     CredentialOfferGrantType, SignedMetadataSignerTrustPurpose, VerifiedSignedIssuerMetadata,
 };
+use reallyme_openid_oauth::AuthorizationServerMetadata;
 use reallyme_wallet_attestation::WalletUnitAttestation;
 use reallyme_wallet_types::{KeyHandleId, NonEmptyIdentifier, OpenId4VciIssuerMetadataProfile};
 
 use crate::credential_request_proof::CredentialRequestProofVerifier;
 use crate::issue::{
-    deferred_status, validate_credential_count, DeferredIssuanceStatus, OpenId4VciIssuanceSession,
+    deferred_status, start_eu_openid4vci_issuance, validate_credential_count,
+    DeferredIssuanceStatus, EuIssuerRegistrationVerification, OpenId4VciIssuanceSession,
 };
 use crate::validate_credential_request::proof_shape_matches_binding;
 use crate::{FlowError, FlowErrorReason, FlowResult, IssuanceResumeProof, IssuanceState};
@@ -47,7 +49,7 @@ pub fn restore_openid4vci_issuance_session(
         issuer_metadata,
         OpenId4VciIssuerMetadataProfile::OpenId4Vci,
         grant_type,
-        authorization_server,
+        RestoreIssuerAuthorization::Explicit(authorization_server),
         supported_reuse_methods,
         credential_request,
         credential_binding_key_handle_ids,
@@ -87,7 +89,7 @@ pub fn restore_openid4vci_issuance_session_with_verified_metadata_profile(
     checkpoint: Option<IssuanceResumeProof<'_>>,
     issuer_nonce_binding: Option<reallyme_wallet_types::IssuerNonceBinding>,
 ) -> FlowResult<OpenId4VciIssuanceSession> {
-    if issuer_metadata_profile == OpenId4VciIssuerMetadataProfile::OpenId4Vci {
+    if issuer_metadata_profile != OpenId4VciIssuerMetadataProfile::EtsiTs119472Part3 {
         return Err(FlowError::new(
             FlowErrorReason::InvalidIssuerMetadataProfile,
         ));
@@ -107,7 +109,7 @@ pub fn restore_openid4vci_issuance_session_with_verified_metadata_profile(
         verified_issuer_metadata.metadata(),
         issuer_metadata_profile,
         grant_type,
-        authorization_server,
+        RestoreIssuerAuthorization::Explicit(authorization_server),
         supported_reuse_methods,
         credential_request,
         credential_binding_key_handle_ids,
@@ -121,6 +123,59 @@ pub fn restore_openid4vci_issuance_session_with_verified_metadata_profile(
     )
 }
 
+/// Restores EU issuance after rechecking provider registration and checkpoint evidence.
+#[allow(clippy::too_many_arguments)]
+pub fn restore_eu_openid4vci_issuance_session(
+    state: IssuanceState,
+    offer: CredentialOffer,
+    verified_issuer_metadata: &VerifiedSignedIssuerMetadata,
+    grant_type: CredentialOfferGrantType,
+    authorization_server: &AuthorizationServerMetadata,
+    supported_reuse_methods: ReuseMethodSet,
+    credential_request: Option<CredentialRequest>,
+    credential_binding_key_handle_ids: Vec<KeyHandleId>,
+    wallet_unit_attestation: Option<WalletUnitAttestation>,
+    credential_response: Option<CredentialResponse>,
+    deferred_issuance: Option<DeferredIssuanceStatus>,
+    access_token_binding_handle: Option<NonEmptyIdentifier>,
+    proof_verifier: &dyn CredentialRequestProofVerifier,
+    checkpoint: Option<IssuanceResumeProof<'_>>,
+    issuer_nonce_binding: Option<reallyme_wallet_types::IssuerNonceBinding>,
+    registration: &EuIssuerRegistrationVerification<'_>,
+) -> FlowResult<OpenId4VciIssuanceSession> {
+    restore_openid4vci_issuance_session_with_profile(
+        state,
+        offer,
+        verified_issuer_metadata.metadata(),
+        OpenId4VciIssuerMetadataProfile::EuEtsiTs119472Part3,
+        grant_type,
+        RestoreIssuerAuthorization::Eu {
+            verified_issuer_metadata,
+            authorization_server,
+            registration,
+        },
+        supported_reuse_methods,
+        credential_request,
+        credential_binding_key_handle_ids,
+        wallet_unit_attestation,
+        credential_response,
+        deferred_issuance,
+        access_token_binding_handle,
+        proof_verifier,
+        checkpoint,
+        issuer_nonce_binding,
+    )
+}
+
+enum RestoreIssuerAuthorization<'a> {
+    Explicit(String),
+    Eu {
+        verified_issuer_metadata: &'a VerifiedSignedIssuerMetadata,
+        authorization_server: &'a AuthorizationServerMetadata,
+        registration: &'a EuIssuerRegistrationVerification<'a>,
+    },
+}
+
 #[allow(clippy::too_many_arguments)]
 fn restore_openid4vci_issuance_session_with_profile(
     state: IssuanceState,
@@ -128,7 +183,7 @@ fn restore_openid4vci_issuance_session_with_profile(
     issuer_metadata: &IssuerMetadata,
     issuer_metadata_profile: OpenId4VciIssuerMetadataProfile,
     grant_type: CredentialOfferGrantType,
-    authorization_server: String,
+    authorization_server: RestoreIssuerAuthorization<'_>,
     supported_reuse_methods: ReuseMethodSet,
     credential_request: Option<CredentialRequest>,
     credential_binding_key_handle_ids: Vec<KeyHandleId>,
@@ -217,14 +272,30 @@ fn restore_openid4vci_issuance_session_with_profile(
         return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
     }
 
-    let mut session = crate::issue::start_openid4vci_issuance_with_profile(
-        offer,
-        issuer_metadata,
-        issuer_metadata_profile,
-        grant_type,
-        authorization_server,
-        supported_reuse_methods,
-    )?;
+    let mut session = match authorization_server {
+        RestoreIssuerAuthorization::Explicit(server) => {
+            crate::issue::start_openid4vci_issuance_with_profile(
+                offer,
+                issuer_metadata,
+                issuer_metadata_profile,
+                grant_type,
+                server,
+                supported_reuse_methods,
+            )
+        }
+        RestoreIssuerAuthorization::Eu {
+            verified_issuer_metadata,
+            authorization_server,
+            registration,
+        } => start_eu_openid4vci_issuance(
+            offer,
+            verified_issuer_metadata,
+            grant_type,
+            authorization_server,
+            supported_reuse_methods,
+            registration,
+        ),
+    }?;
     session.state = state;
     session.issuer_nonce_binding = issuer_nonce_binding;
     session.credential_request = credential_request;
@@ -272,16 +343,16 @@ fn restore_openid4vci_issuance_session_with_profile(
         | IssuanceState::TokenExchanged => {}
     }
     if let Some(request) = session.credential_request.as_ref() {
-        let Some(configuration_id) = request.credential_configuration_id.as_ref() else {
-            return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
-        };
-        if !session
-            .credential_configuration_ids
-            .iter()
-            .any(|offered| offered == configuration_id)
-        {
-            return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
-        }
+        // The checkpoint authenticates the exact request and token handle.
+        // A dataset selector can only be re-associated with a single configuration.
+        session.authorized_credential_dataset = request
+            .credential_identifier
+            .as_deref()
+            .map(crate::CredentialDatasetIdentifier::parse)
+            .transpose()?;
+        let configuration_id = session
+            .request_configuration(request)
+            .ok_or_else(|| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
         if session.issuer_metadata_profile != OpenId4VciIssuerMetadataProfile::OpenId4Vci {
             let configuration = session
                 .issuer_metadata
@@ -366,7 +437,7 @@ pub fn restore_openid4vci_issuance_session_with_nonce_binding(
         issuer_metadata,
         OpenId4VciIssuerMetadataProfile::OpenId4Vci,
         grant_type,
-        authorization_server,
+        RestoreIssuerAuthorization::Explicit(authorization_server),
         supported_reuse_methods,
         credential_request,
         credential_binding_key_handle_ids,

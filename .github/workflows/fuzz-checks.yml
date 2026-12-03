@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+#
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: Fuzz smoke checks
+
+env:
+  CARGO_FUZZ_VERSION: 0.13.2
+
+on:
+  workflow_call:
+    outputs:
+      verified_sha:
+        value: ${{ jobs.build.outputs.verified_sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: fuzz target build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      verified_sha: ${{ github.sha }}
+    steps:
+      - name: Checkout wallet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust nightly
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: nightly-2026-11-16
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version "$CARGO_FUZZ_VERSION" --locked
+      - name: Verify fuzz lockfile is current
+        run: cargo metadata --manifest-path fuzz/Cargo.toml --locked --format-version 1
+      - name: Build fuzz targets
+        run: |
+          cargo +nightly-2026-11-16 metadata --locked --manifest-path fuzz/Cargo.toml --format-version 1
+          cargo +nightly-2026-11-16 fuzz build
+      - name: Run bounded fuzz smoke corpus
+        env:
+          WALLET_FUZZ_RUNS: "16"
+        run: scripts/run-fuzz-smoke.sh

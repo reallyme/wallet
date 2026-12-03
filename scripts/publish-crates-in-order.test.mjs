@@ -103,6 +103,11 @@ childProcess.spawnSync = (command, args) => {
     writeFileSync(output, contents);
     return ok;
   }
+  if (command === "python3") {
+    if (scenario === "privacy-source-failure" && args.includes("--worktree")) return { ...ok, status: 1 };
+    if (scenario === "privacy-archive-failure" && args.includes("--archive") && args.some((arg) => arg.endsWith("reallyme-wallet-${version}.crate"))) return { ...ok, status: 1 };
+    return ok;
+  }
   if (command !== "cargo") return { ...ok, status: 99 };
   if (args[0] === "metadata") return { ...ok, stdout: JSON.stringify({
     target_directory: ${JSON.stringify(directory)},
@@ -149,7 +154,7 @@ childProcess.spawnSync = (command, args) => {
         dependencies: [{ name: "reallyme-wallet-runtime", source: null, path: "crates/runtime", kind: null, req: ${JSON.stringify(requirement)} }] },
       { name: "reallyme-wallet", version: ${JSON.stringify(version)}, publish: null,
         dependencies: [{ name: "reallyme-wallet-provider", source: null, path: "crates/provider", kind: null, req: ${JSON.stringify(requirement)} }] },
-    ],
+    ].map((pkg) => ({ ...pkg, manifest_path: ${JSON.stringify(directory)} + "/crates/" + pkg.name + "/Cargo.toml" })),
   }) };
   if (args[0] === "package") {
     for (const name of ${JSON.stringify(packageNames)}) {
@@ -158,6 +163,7 @@ childProcess.spawnSync = (command, args) => {
         Buffer.from("reviewed archive for " + name, "utf8"),
       );
     }
+    if (scenario === "extra-archive-failure") writeFileSync(${JSON.stringify(join(directory, "package", "unreviewed-1.0.0.crate"))}, "fixture");
     return ok;
   }
   if (args[0] !== "publish") return { ...ok, status: 99 };
@@ -227,6 +233,25 @@ test("every package is attested before the first upload", () => {
   assert.equal(packageCallsBeforePublish.length, 1);
   assert.ok(packageCallsBeforePublish[0].includes("--workspace"));
 });
+
+test("source exclusions are checked before packaging and all archives before uploading", () => {
+  const result = runFixture();
+  assert.equal(result.status, 0, result.stderr);
+  const packageIndex = result.calls.findIndex((call) => call[1] === "package");
+  const firstPublish = result.calls.findIndex((call) => call[1] === "publish");
+  assert.ok(result.calls.slice(0, packageIndex).some((call) => call.includes("--history")));
+  const scans = result.calls.slice(0, firstPublish).filter((call) => call.includes("--archive"));
+  assert.equal(scans.length, packageNames.length);
+  assert.ok(scans.every((call) => call.includes("--prefix")));
+});
+
+for (const scenario of ["privacy-source-failure", "privacy-archive-failure", "extra-archive-failure"]) {
+  test(`${scenario} prevents every upload`, () => {
+    const result = runFixture({ scenario });
+    assert.equal(result.status, 1);
+    assert.equal(result.calls.filter((call) => call[1] === "publish").length, 0);
+  });
+}
 
 test("published registry bytes must match the attested archive", () => {
   const result = runFixture({ scenario: "checksum-mismatch" });

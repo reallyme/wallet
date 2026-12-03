@@ -52,9 +52,9 @@ try {
 if (
   policy?.schema_version !== 1
   || policy.policy_id !== "reallyme.wallet.package-policy.v1"
-  || policy.release_version !== "0.1.2"
-  || policy.maintainer_rust_toolchain !== "1.100.0"
-  || policy.public_crate_msrv !== "1.99"
+  || policy.release_version !== "0.2.0"
+  || policy.maintainer_rust_toolchain !== "1.100.1"
+  || policy.public_crate_msrv !== "1.100"
   || !Array.isArray(policy.authorized_public_packages)
   || !Array.isArray(policy.intended_rust_release_order)
   || !Array.isArray(policy.identity_composed_wasm_packages)
@@ -94,7 +94,7 @@ if (
 
 const toolchain = readFileSync(resolve(root, "rust-toolchain.toml"), "utf8");
 for (const required of [
-  'channel = "1.100.0"',
+  'channel = "1.100.1"',
   'components = ["clippy", "rustfmt"]',
   'targets = ["wasm32-unknown-unknown"]',
   'profile = "minimal"',
@@ -239,8 +239,8 @@ if (mode === "--check-msrv") {
   const rustcVerbose = run("rustc", ["--version", "--verbose"], {
     reason: "MSRV rustc is unavailable",
   });
-  if (!/^release: 1\.99\.0$/mu.test(rustcVerbose)) {
-    fail("MSRV job must run with exactly Rust 1.99.0");
+  if (!/^release: 1\.100\.0$/mu.test(rustcVerbose)) {
+    fail("MSRV job must run with exactly Rust 1.100.0");
   }
   const checkArguments = ["check", "--locked", "--lib", "--all-features"];
   for (const name of policy.authorized_public_packages) {
@@ -256,8 +256,8 @@ if (mode === "--check-wasm") {
   const rustcVerbose = run("rustc", ["--version", "--verbose"], {
     reason: "maintainer rustc is unavailable",
   });
-  if (!/^release: 1\.100\.0$/mu.test(rustcVerbose)) {
-    fail("Wasm lane must run with exactly Rust 1.100.0");
+  if (!/^release: 1\.100\.1$/mu.test(rustcVerbose)) {
+    fail("Wasm lane must run with exactly Rust 1.100.1");
   }
   const checkArguments = [
     "check",

@@ -50,7 +50,8 @@ pub use credential_request_proof::{
 pub use error::{FlowError, FlowErrorReason, FlowResult};
 pub use exchange_pre_authorized_token::{
     bind_openid4vci_authorization_code_token, exchange_openid4vci_pre_authorized_token,
-    restore_openid4vci_access_token_handle, OpenId4VciAccessTokenHandle, OpenId4VciTokenExchanger,
+    restore_openid4vci_access_token_handle, CredentialDatasetIdentifier,
+    OpenId4VciAccessTokenHandle, OpenId4VciTokenExchanger,
 };
 pub use fragment_contact::fragment_contact_message;
 pub use guard_execution::{
@@ -64,17 +65,15 @@ pub use import_issued_credentials::{
 };
 pub use issue::{
     bind_openid4vci_wallet_unit_attestation, present_openid4vci_wallet_unit_attestation,
-    record_openid4vci_authorized, record_openid4vci_consent, start_openid4vci_issuance,
-    start_openid4vci_issuance_from_offer_uri,
+    record_openid4vci_authorized, record_openid4vci_consent, start_eu_openid4vci_issuance,
+    start_openid4vci_issuance, start_openid4vci_issuance_from_offer_uri,
     start_openid4vci_issuance_from_offer_uri_with_reuse_capabilities,
     start_openid4vci_issuance_from_offer_uri_with_verified_metadata_profile,
+    start_openid4vci_issuance_with_authorization_server_metadata,
     start_openid4vci_issuance_with_reuse_capabilities,
     start_openid4vci_issuance_with_verified_metadata_profile, DeferredIssuanceStatus,
-    IssuanceConsentDecision, IssuanceConsentProvider, IssuanceConsentRequest,
-    OpenId4VciIssuanceSession,
-};
-pub(crate) use issue::{
-    record_openid4vci_credential_response, record_openid4vci_deferred_credential_response,
+    EuIssuerRegistrationVerification, EuIssuerRegistrationVerifier, IssuanceConsentDecision,
+    IssuanceConsentProvider, IssuanceConsentRequest, OpenId4VciIssuanceSession,
 };
 pub use poll_deferred_credential::{
     build_openid4vci_deferred_credential_request, poll_openid4vci_deferred_credential,
@@ -88,7 +87,8 @@ pub use prepare_presentation_consent::prepare_presentation_consent_from_satisfac
 pub use reassemble_contact::reassemble_contact_frames;
 pub use record_issuance_credential_request::record_openid4vci_credential_request;
 pub use restore_issuance::{
-    restore_openid4vci_issuance_session, restore_openid4vci_issuance_session_with_nonce_binding,
+    restore_eu_openid4vci_issuance_session, restore_openid4vci_issuance_session,
+    restore_openid4vci_issuance_session_with_nonce_binding,
     restore_openid4vci_issuance_session_with_verified_metadata_profile,
 };
 pub use seal_issuance_checkpoint::{IssuanceCheckpointKey, IssuanceResumeProof};

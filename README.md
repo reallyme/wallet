@@ -4,7 +4,7 @@
 
 **Wallet inventory, lifecycle, consent, attestation, and audit state**
 
-[![Rust CI](https://github.com/reallyme/wallet/actions/workflows/rust-ci.yml/badge.svg)](https://github.com/reallyme/wallet/actions/workflows/rust-ci.yml)
+[![CI](https://github.com/reallyme/wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/reallyme/wallet/actions/workflows/ci.yml)
 [![EU Conformance — Pending](https://img.shields.io/badge/EU_Conformance-Pending-yellow)](conformance/MANUAL_EUDI_RUN.md#run-names-and-badges)
 [![OIDF Conformance — Pending](https://img.shields.io/badge/OIDF_Conformance-Pending-yellow)](conformance/README.md#oidf-wallet-harness)
 [![Identity-Conformance Passed: v0.3.3 — Wallet](https://img.shields.io/badge/Identity--Conformance_Passed-v0.3.3_%E2%80%94_Wallet-brightgreen)](https://github.com/reallyme/wallet/actions/runs/43433075565)
@@ -169,10 +169,10 @@ bounded QR-safe text for a host renderer.
 
 ## Development
 
-Use Rust 1.100.0, pinned in `rust-toolchain.toml`. A Wallet checkout builds with
-external dependencies from crates.io. The workspace and fuzz lockfiles record
-the resolved versions and checksums. Release preflight verifies the protocol
-and ZK archives against the reviewed [source revisions](scripts/sibling-source-provenance.json).
+Use Rust 1.100.1, pinned in `rust-toolchain.toml`. External dependencies resolve
+from crates.io. The workspace and fuzz lockfiles record their versions and
+registry checksums. Release preflight verifies the protocol and ZK archives
+against the reviewed [source revisions](scripts/sibling-source-provenance.json).
 
 For the normal Rust edit cycle:
 
@@ -197,10 +197,12 @@ dependency and fuzz checks are also available:
 ```sh
 cargo deny check
 scripts/audit_committed_lockfiles.sh
-cargo +nightly-2026-09-15 fuzz build
+cargo +nightly-2026-11-16 fuzz build
 ```
 
-Release preflight requires a manually dispatched Fuzz run for the exact release
+The canonical CI workflow runs the required policy, Rust, protobuf, security,
+fuzz smoke, and formal verification lanes. Release preflight requires successful
+Required CI and a manually dispatched Fuzz run for the exact release
 commit, including all four 300-second campaigns. The 16-run push and pull-request
 smoke checks do not satisfy this release requirement.
 
@@ -247,7 +249,7 @@ tokens, or production wallet, issuer, or verifier data in reports.
 ## Versioning
 
 Wallet is in pre-1.0 development. The seventeen Rust crates in the approved
-release set use version `0.1.2` and declare Rust 1.99 as their minimum supported
+release set use version `0.2.0` and declare Rust 1.100 as their minimum supported
 version. Conformance tooling is not published. Publication requires matching
 registry dependencies, packaged-source tests, and release preflight; the
 package manifest alone does not establish release readiness.

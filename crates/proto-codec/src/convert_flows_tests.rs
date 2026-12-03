@@ -25,8 +25,8 @@ fn presentation_snapshot_requires_stages_in_order() {
     assert!(presentation(&received));
 
     let mut selected = with_request();
-    selected.selected_query_id = "pid".to_owned();
-    selected.credential_record_ids = vec!["credential-1".to_owned()];
+    selected.selected_query_id = "pid".to_owned().into();
+    selected.credential_record_ids = vec!["credential-1".into()].into();
     assert!(presentation(&selected));
 
     let mut consent_without_request = pb::OpenId4VpPresentationSnapshot::default();
@@ -34,7 +34,7 @@ fn presentation_snapshot_requires_stages_in_order() {
     assert!(!presentation(&consent_without_request));
 
     let mut half_selected = with_request();
-    half_selected.selected_query_id = "pid".to_owned();
+    half_selected.selected_query_id = "pid".to_owned().into();
     assert!(!presentation(&half_selected));
 
     let mut consent_without_selection = with_request();

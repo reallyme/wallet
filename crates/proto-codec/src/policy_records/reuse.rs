@@ -18,12 +18,12 @@ use zeroize::Zeroizing;
 pub(super) fn reuse_instance_to_proto(v: &wallet::ReuseInstance) -> ProtoResult<pb::ReuseInstance> {
     require(v.valid_from < v.valid_until)?;
     let mut p = pb::ReuseInstance::default();
-    p.credential_id = v.credential_id.as_str().to_owned();
+    p.credential_id = v.credential_id.as_str().to_owned().into();
     p.valid_from = v.valid_from.as_seconds();
     p.valid_until = v.valid_until.as_seconds();
     p.retired = v.retired;
     p.uses = v.uses;
-    p.party_binding = v.party_binding.map_or_else(Vec::new, |d| d.to_vec());
+    p.party_binding = v.party_binding.map_or_else(Vec::new, |d| d.to_vec()).into();
     Ok(p)
 }
 
@@ -46,10 +46,10 @@ pub(super) fn reuse_instance_from_proto(
 
 pub(super) fn reuse_claim_to_proto(v: &wallet::ReuseClaim) -> pb::ReuseClaim {
     let mut p = pb::ReuseClaim::default();
-    p.operation_id = v.operation_id.to_vec();
-    p.request_digest = v.request_digest.to_vec();
-    p.party_binding = v.party_binding.to_vec();
-    p.credential_id = v.credential_id.as_str().to_owned();
+    p.operation_id = v.operation_id.to_vec().into();
+    p.request_digest = v.request_digest.to_vec().into();
+    p.party_binding = v.party_binding.to_vec().into();
+    p.credential_id = v.credential_id.as_str().to_owned().into();
     p.committed_at = v.committed_at.as_seconds();
     p
 }
@@ -67,7 +67,7 @@ pub(super) fn reuse_claim_from_proto(p: &pb::ReuseClaim) -> ProtoResult<wallet::
 
 pub(super) fn replenishment_to_proto(v: &wallet::ReplenishmentIntent) -> pb::ReplenishmentIntent {
     let mut p = pb::ReplenishmentIntent::default();
-    p.operation_id = v.operation_id.to_vec();
+    p.operation_id = v.operation_id.to_vec().into();
     p.requested_at = v.requested_at.as_seconds();
     p.fulfilled = v.fulfilled;
     p
@@ -93,13 +93,14 @@ pub(super) fn reuse_to_proto(
     )?;
     let mut p = pb::CredentialReuseState::default();
     p.schema_version = POLICY_SCHEMA_VERSION;
-    p.id = v.id.as_str().to_owned();
+    p.id = v.id.as_str().to_owned().into();
     p.policy = MessageField::some(credential_reuse_policy_to_proto(&v.policy));
     p.instances = v
         .instances
         .iter()
         .map(reuse_instance_to_proto)
-        .collect::<ProtoResult<Vec<_>>>()?;
+        .collect::<ProtoResult<Vec<_>>>()?
+        .into();
     p.next_index = v.next_index;
     p.claims = v.claims.iter().map(reuse_claim_to_proto).collect();
     p.replenishment = v.replenishment.as_ref().map(replenishment_to_proto).into();

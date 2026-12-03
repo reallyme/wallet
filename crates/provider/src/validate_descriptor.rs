@@ -100,7 +100,6 @@ pub fn build_provider_descriptor(mode: ProviderInvocationMode) -> pb::WalletProv
             .map(EnumValue::from)
             .collect(),
         max_response_bytes: MAX_PROVIDER_RESPONSE_BYTES_U32,
-        ..Default::default()
     }
 }
 

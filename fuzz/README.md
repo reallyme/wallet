@@ -29,25 +29,25 @@ fields and enums, and wrong shapes.
 Install the nightly and `cargo-fuzz` versions used by CI:
 
 ```sh
-rustup toolchain install nightly-2026-09-15
+rustup toolchain install nightly-2026-11-16
 cargo install cargo-fuzz --version 0.13.2 --locked
 ```
 
 Run from the repository root:
 
 ```sh
-cargo +nightly-2026-09-15 fuzz list
-cargo +nightly-2026-09-15 fuzz build
-cargo +nightly-2026-09-15 fuzz run wallet_proto_decode -- -max_total_time=60
-cargo +nightly-2026-09-15 fuzz run wallet_proto_json -- -max_total_time=60
-cargo +nightly-2026-09-15 fuzz run wallet_identifier -- -max_total_time=60
-cargo +nightly-2026-09-15 fuzz run wallet_state_machine -- -max_total_time=60 -max_len=1024
+cargo +nightly-2026-11-16 fuzz list
+cargo +nightly-2026-11-16 fuzz build
+cargo +nightly-2026-11-16 fuzz run wallet_proto_decode -- -max_total_time=60
+cargo +nightly-2026-11-16 fuzz run wallet_proto_json -- -max_total_time=60
+cargo +nightly-2026-11-16 fuzz run wallet_identifier -- -max_total_time=60
+cargo +nightly-2026-11-16 fuzz run wallet_state_machine -- -max_total_time=60 -max_len=1024
 ```
 
 Reproduce a crash artifact, replacing the placeholders with its target and path:
 
 ```sh
-cargo +nightly-2026-09-15 fuzz run <target> fuzz/artifacts/<target>/<crash-file>
+cargo +nightly-2026-11-16 fuzz run <target> fuzz/artifacts/<target>/<crash-file>
 ```
 
 CI builds every target. Scheduled and manually dispatched campaigns run each

@@ -23,6 +23,8 @@ mod error;
 mod key_storage;
 mod key_storage_hardware;
 mod limits;
+/// Canonical persisted operation outcomes and consumed presentation claims.
+pub mod operation_replay;
 #[cfg(feature = "zk")]
 pub mod prepared_private_token;
 mod proto_json;

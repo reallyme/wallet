@@ -106,10 +106,9 @@ fn credential_record() -> Result<wallet::CredentialRecord, wallet::WalletTypesEr
 #[tokio::test]
 async fn canonical_connect_rejects_forged_credential_receipt() -> Result<(), RouteTestError> {
     let mut request = pb::WalletOperationRequest::default();
-    request.idempotency_key = vec![0xA5; 32];
+    request.idempotency_key = vec![0xA5; 32].into();
     request.operation = pb::PutCredentialRecordRequest {
         record: MessageField::some(credential_record_to_proto(&credential_record()?)),
-        ..pb::PutCredentialRecordRequest::default()
     }
     .into();
     let response = wallet_router(state()?)
@@ -231,7 +230,7 @@ async fn canonical_connect_brotli_round_trips_typed_envelope() -> Result<(), Rou
     let message = pb::WalletOperationResponse::decode_from_slice(&bytes)
         .map_err(|_| RouteTestError::Proto)?;
     assert!(matches!(
-        message.outcome,
+        message.outcome.as_ref(),
         Some(pb::wallet_operation_response::Outcome::Error(_))
     ));
     Ok(())
@@ -287,7 +286,7 @@ async fn connect_wallet_operation_returns_domain_error_inside_envelope(
     let message = pb::WalletOperationResponse::decode_from_slice(&bytes)
         .map_err(|_| RouteTestError::Proto)?;
     assert!(matches!(
-        message.outcome,
+        message.outcome.as_ref(),
         Some(pb::wallet_operation_response::Outcome::Error(error))
             if matches!(
                 error.wallet.as_option(),
@@ -322,7 +321,7 @@ async fn canonical_connect_json_uses_strict_generated_proto_json() -> Result<(),
     let message = wallet_proto_from_json::<pb::WalletOperationResponse>(json)
         .map_err(|_| RouteTestError::Proto)?;
     assert!(matches!(
-        message.outcome,
+        message.outcome.as_ref(),
         Some(pb::wallet_operation_response::Outcome::Error(_))
     ));
     Ok(())
@@ -354,7 +353,7 @@ async fn protobuf_request_can_negotiate_json_response() -> Result<(), RouteTestE
     let message = wallet_proto_from_json::<pb::WalletOperationResponse>(json)
         .map_err(|_| RouteTestError::Proto)?;
     assert!(matches!(
-        message.outcome,
+        message.outcome.as_ref(),
         Some(pb::wallet_operation_response::Outcome::Error(_))
     ));
     Ok(())
@@ -395,10 +394,9 @@ fn assert_canonical_proto_error(
 fn create_lifecycle_request() -> Result<pb::WalletOperationRequest, RouteTestError> {
     let record = lifecycle::new_wallet_lifecycle(id("wallet-unit-1")?, timestamp_at(10)?);
     let mut request = pb::WalletOperationRequest::default();
-    request.idempotency_key = vec![0xA5; 32];
+    request.idempotency_key = vec![0xA5; 32].into();
     request.operation = pb::PutWalletLifecycleRecordRequest {
         record: MessageField::some(wallet_lifecycle_record_to_proto(&record)),
-        ..pb::PutWalletLifecycleRecordRequest::default()
     }
     .into();
     Ok(request)

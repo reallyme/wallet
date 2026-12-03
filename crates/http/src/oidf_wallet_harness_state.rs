@@ -7,8 +7,6 @@ use std::sync::{Arc, Mutex};
 use axum::http::header::{AUTHORIZATION, HOST};
 use axum::http::HeaderMap;
 use reallyme_openid4vp_wallet::AuthorizationRequestTransport;
-use serde::ser::SerializeStruct;
-use serde::{Serialize, Serializer};
 use subtle::ConstantTimeEq;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use url::Url;
@@ -361,19 +359,16 @@ impl OidfWalletHarnessMemory {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Serialize, ZeroizeOnDrop)]
+#[derive(Clone, PartialEq, Eq, ZeroizeOnDrop)]
 pub(super) struct LaunchRecord {
-    session_id: u64,
-    status: LaunchStatus,
-    transport: TransportRecord,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    flow: Option<FlowRecord>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    failure_reason: Option<OidfWalletFlowErrorReason>,
+    pub(super) session_id: u64,
+    pub(super) status: LaunchStatus,
+    pub(super) transport: TransportRecord,
+    pub(super) flow: Option<FlowRecord>,
+    pub(super) failure_reason: Option<OidfWalletFlowErrorReason>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Zeroize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub(super) enum LaunchStatus {
     Completed,
     Failed,
@@ -388,21 +383,6 @@ pub(super) struct FlowRecord {
     pub(super) redirect_uri: Option<Zeroizing<String>>,
 }
 
-impl Serialize for FlowRecord {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let field_count = if self.redirect_uri.is_some() { 2 } else { 1 };
-        let mut record = serializer.serialize_struct("FlowRecord", field_count)?;
-        record.serialize_field("status", &self.status)?;
-        if let Some(redirect_uri) = self.redirect_uri.as_ref() {
-            record.serialize_field("redirect_uri", redirect_uri.as_str())?;
-        }
-        record.end()
-    }
-}
-
 impl FlowRecord {
     pub(super) fn from_outcome(outcome: super::OidfWalletFlowOutcome) -> Self {
         let (status, redirect_uri) = outcome.into_parts();
@@ -413,8 +393,7 @@ impl FlowRecord {
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Serialize, ZeroizeOnDrop)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Clone, PartialEq, Eq, ZeroizeOnDrop)]
 pub(super) enum TransportRecord {
     RequestJwt {
         request_object_bytes: usize,
@@ -467,8 +446,7 @@ impl TransportRecord {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Zeroize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub(super) enum RequestUriMethodRecord {
     Get,
     Post,

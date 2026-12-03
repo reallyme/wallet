@@ -31,7 +31,7 @@ const workflowRun = (overrides = {}) => ({
 });
 
 test("Rust and protobuf CI retain exact first-attempt push and dispatch evidence", () => {
-  for (const workflowFile of ["rust-ci.yml", "protobuf-ci.yml"]) {
+  for (const workflowFile of ["ci.yml"]) {
     for (const event of ["push", "workflow_dispatch"]) {
       const run = workflowRun({ event, path: `.github/workflows/${workflowFile}` });
       assert.equal(selectRequiredCiRun({ workflow_runs: [run] }, { ...expected, workflowFile }).event, event);
@@ -182,7 +182,7 @@ test("release prerequisite resolution actually queries and validates the selecte
     return { runs, calls };
   };
   const valid = resolve("success");
-  assert.deepEqual(valid.runs.map(({ id }) => id), [200, 201, 202]);
+  assert.deepEqual(valid.runs.map(({ id }) => id), [200, 200, 202]);
   assert.equal(valid.calls.filter((endpoint) => endpoint.includes("/jobs?")).length, 1);
   assert.throws(() => resolve("smoke"), { name: "RequiredCiError", code: "missing-required-ci-run:fuzz.yml" });
   assert.throws(() => resolve("missing-campaign"), {
@@ -192,8 +192,8 @@ test("release prerequisite resolution actually queries and validates the selecte
 
 test("serializes the fixed prerequisite mapping", () => {
   assert.deepEqual(REQUIRED_WORKFLOWS.map(({ workflowFile }) => workflowFile), [
-    "rust-ci.yml",
-    "protobuf-ci.yml",
+    "ci.yml",
+    "ci.yml",
     "fuzz.yml",
   ]);
   assert.equal(

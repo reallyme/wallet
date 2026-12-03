@@ -21,7 +21,7 @@ pub fn wallet_lifecycle_record_to_proto(
     record: &lifecycle::WalletLifecycleRecord,
 ) -> pb::WalletLifecycleRecord {
     let mut result = pb::WalletLifecycleRecord::default();
-    result.wallet_instance_id = record.wallet_instance_id().as_str().to_owned();
+    result.wallet_instance_id = record.wallet_instance_id().as_str().to_owned().into();
     result.state = EnumValue::from(wallet_lifecycle_state_to_proto(record.state()));
     result.updated_at = MessageField::some(unix_timestamp_to_proto(record.updated_at()));
     result.last_event = record
@@ -62,7 +62,7 @@ pub fn wallet_lifecycle_record_from_proto(
         .transpose()?;
 
     lifecycle::restore_wallet_lifecycle(
-        wallet::NonEmptyIdentifier::new(record.wallet_instance_id.clone())?,
+        wallet::NonEmptyIdentifier::new(record.wallet_instance_id.as_str().to_owned())?,
         wallet_lifecycle_state_from_proto(known_enum(record.state)?)?,
         updated_at,
         last_event,
@@ -175,14 +175,14 @@ pub fn wallet_lifecycle_evidence_record_to_proto(
     record: &lifecycle::WalletLifecycleEvidenceRecord,
 ) -> pb::WalletLifecycleEvidenceRecord {
     let mut result = pb::WalletLifecycleEvidenceRecord::default();
-    result.id = record.id.as_str().to_owned();
-    result.wallet_instance_id = record.wallet_instance_id.as_str().to_owned();
+    result.id = record.id.as_str().to_owned().into();
+    result.wallet_instance_id = record.wallet_instance_id.as_str().to_owned().into();
     result.kind = EnumValue::from(wallet_lifecycle_evidence_kind_to_proto(record.kind));
     result.event = EnumValue::from(wallet_lifecycle_event_to_proto(record.event));
     result.occurred_at = MessageField::some(unix_timestamp_to_proto(record.occurred_at));
-    result.authority_id = record.authority_id.as_str().to_owned();
-    result.evidence_ref = record.evidence_ref.as_str().to_owned();
-    result.evidence_digest = record.evidence_digest.clone();
+    result.authority_id = record.authority_id.as_str().to_owned().into();
+    result.evidence_ref = record.evidence_ref.as_str().to_owned().into();
+    result.evidence_digest = record.evidence_digest.clone().into();
     result
 }
 
@@ -196,14 +196,16 @@ pub fn wallet_lifecycle_evidence_record_from_proto(
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))
         .and_then(unix_timestamp_from_proto)?;
     let evidence = lifecycle::WalletLifecycleEvidenceRecord {
-        id: wallet::NonEmptyIdentifier::new(record.id.clone())?,
-        wallet_instance_id: wallet::NonEmptyIdentifier::new(record.wallet_instance_id.clone())?,
+        id: wallet::NonEmptyIdentifier::new(record.id.as_str().to_owned())?,
+        wallet_instance_id: wallet::NonEmptyIdentifier::new(
+            record.wallet_instance_id.as_str().to_owned(),
+        )?,
         kind: wallet_lifecycle_evidence_kind_from_proto(known_enum(record.kind)?)?,
         event: wallet_lifecycle_event_from_proto(known_enum(record.event)?)?,
         occurred_at,
-        authority_id: wallet::NonEmptyIdentifier::new(record.authority_id.clone())?,
-        evidence_ref: wallet::NonEmptyIdentifier::new(record.evidence_ref.clone())?,
-        evidence_digest: record.evidence_digest.clone(),
+        authority_id: wallet::NonEmptyIdentifier::new(record.authority_id.as_str().to_owned())?,
+        evidence_ref: wallet::NonEmptyIdentifier::new(record.evidence_ref.as_str().to_owned())?,
+        evidence_digest: record.evidence_digest.to_vec(),
     };
     lifecycle::validate_wallet_lifecycle_evidence_record(&evidence)?;
     Ok(evidence)
@@ -223,22 +225,24 @@ fn optional_wallet_lifecycle_event_from_proto(
 #[must_use]
 pub fn credential_record_to_proto(record: &wallet::CredentialRecord) -> pb::CredentialRecord {
     let mut result = pb::CredentialRecord::default();
-    result.id = record.id.as_str().to_owned();
-    result.issuer_id = record.issuer_id.as_str().to_owned();
+    result.id = record.id.as_str().to_owned().into();
+    result.issuer_id = record.issuer_id.as_str().to_owned().into();
     result.signed_issuer = record
         .signed_issuer
         .as_ref()
-        .map_or_else(String::new, |value| value.as_str().to_owned());
+        .map_or_else(String::new, |value| value.as_str().to_owned())
+        .into();
     result.holder_key_handle_id = record
         .holder_key_handle_id
         .as_ref()
-        .map_or_else(String::new, |value| value.as_str().to_owned());
+        .map_or_else(String::new, |value| value.as_str().to_owned())
+        .into();
     result.status_reference = record
         .status_reference()
         .map(|reference| {
             let mut value = pb::CredentialStatusReference::default();
-            value.issuer = reference.issuer.as_str().to_owned();
-            value.list_id = reference.list_id.to_vec();
+            value.issuer = reference.issuer.as_str().to_owned().into();
+            value.list_id = reference.list_id.to_vec().into();
             value.status_index = reference.status_index;
             value.last_source_issued_at = reference
                 .last_source_issued_at()
@@ -271,8 +275,8 @@ pub fn credential_record_from_proto(
         .and_then(encrypted_record_from_proto)?;
 
     Ok(wallet::CredentialRecord::new(
-        wallet::CredentialRecordId::new(record.id.clone())?,
-        wallet::IssuerId::new(record.issuer_id.clone())?,
+        wallet::CredentialRecordId::new(record.id.as_str().to_owned())?,
+        wallet::IssuerId::new(record.issuer_id.as_str().to_owned())?,
         optional_signed_issuer_from_proto(&record.signed_issuer)?,
         optional_holder_key_handle_from_proto(&record.holder_key_handle_id)?,
         record
@@ -298,7 +302,7 @@ fn credential_status_reference_from_proto(
         .map(unix_timestamp_from_proto)
         .transpose()?;
     Ok(wallet::CredentialStatusReference::new(
-        wallet::SignedCredentialIssuer::new(reference.issuer.clone())?,
+        wallet::SignedCredentialIssuer::new(reference.issuer.as_str().to_owned())?,
         list_id,
         reference.status_index,
         last_source_issued_at,
@@ -358,11 +362,12 @@ pub fn presentation_copy_to_proto(
     copy: &wallet::OnceOnlyPresentationCopy,
 ) -> pb::OnceOnlyPresentationCopy {
     let mut result = pb::OnceOnlyPresentationCopy::default();
-    result.id = copy.id.as_str().to_owned();
-    result.credential_id = copy.credential_id.as_str().to_owned();
+    result.id = copy.id.as_str().to_owned().into();
+    result.credential_id = copy.credential_id.as_str().to_owned().into();
     result.prepared_claim_selector_digest = copy
         .prepared_claim_selector_digest
-        .map_or_else(Vec::new, |digest| digest.to_vec());
+        .map_or_else(Vec::new, |digest| digest.to_vec())
+        .into();
     result.state = EnumValue::from(batch_copy_state_to_proto(copy.state));
     result.encrypted_payload =
         MessageField::some(encrypted_record_to_proto(&copy.encrypted_payload));
@@ -389,8 +394,8 @@ pub fn presentation_copy_from_proto(
         _ => return Err(ConvertError::new(ConvertErrorReason::InvalidZkArtifact)),
     };
     Ok(wallet::OnceOnlyPresentationCopy {
-        id: wallet::PresentationCopyId::new(copy.id.clone())?,
-        credential_id: wallet::CredentialRecordId::new(copy.credential_id.clone())?,
+        id: wallet::PresentationCopyId::new(copy.id.as_str().to_owned())?,
+        credential_id: wallet::CredentialRecordId::new(copy.credential_id.as_str().to_owned())?,
         prepared_claim_selector_digest,
         state: batch_copy_state_from_proto(known_enum(copy.state)?)?,
         encrypted_payload,

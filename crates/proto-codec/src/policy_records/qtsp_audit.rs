@@ -33,7 +33,7 @@ pub fn qtsp_decision_audit_key(
     }
     let mut decision = qtsp_decision_record_to_proto(decision);
     let mut key = pb::QtspDecisionAuditKey::default();
-    key.wallet_instance_id = wallet.as_str().to_owned();
+    key.wallet_instance_id = wallet.as_str().to_owned().into();
     key.kind = decision.kind;
     key.input_sha256_b64url = core::mem::take(&mut decision.input_sha256_b64url);
     key.decided_at = core::mem::take(&mut decision.decided_at);
@@ -45,9 +45,9 @@ pub fn encode_qtsp_decision_audit_key(
     key: &pb::QtspDecisionAuditKey,
 ) -> ProtoResult<Zeroizing<Vec<u8>>> {
     let time = key.decided_at.as_option().ok_or_else(invalid_dto)?;
-    if !key.__buffa_unknown_fields.is_empty()
-        || !time.__buffa_unknown_fields.is_empty()
-        || key.input_sha256_b64url.len() != SHA256_BASE64URL_BYTES
+    // Native contracts retain no unknown fields; the bounded decoder rejects
+    // them throughout the complete message tree before structural admission.
+    if key.input_sha256_b64url.len() != SHA256_BASE64URL_BYTES
         || key
             .kind
             .as_known()
@@ -83,13 +83,7 @@ pub fn decode_qtsp_decision_audit_record(bytes: &[u8]) -> ProtoResult<pb::QtspDe
 
 fn validate_audit_record(record: &pb::QtspDecisionAuditRecord) -> ProtoResult<()> {
     let decision = record.decision.as_option().ok_or_else(invalid_dto)?;
-    if !record.__buffa_unknown_fields.is_empty()
-        || !decision.__buffa_unknown_fields.is_empty()
-        || decision
-            .decided_at
-            .as_option()
-            .is_some_and(|time| !time.__buffa_unknown_fields.is_empty())
-        || decision.input_sha256_b64url.len() != SHA256_BASE64URL_BYTES
+    if decision.input_sha256_b64url.len() != SHA256_BASE64URL_BYTES
         || record.policy_sha256.len() != TRANSACTION_LOG_HASH_BYTES
         || record.evidence_sha256.len() != TRANSACTION_LOG_HASH_BYTES
         || record.policy_sha256.iter().all(|byte| *byte == 0)

@@ -80,8 +80,10 @@ where
         &mut self,
         mut request: pb::GetCredentialRecordRequest,
     ) -> RuntimeResult<pb::GetCredentialRecordResponse> {
-        let credential_id = CredentialRecordId::new(core::mem::take(&mut request.credential_id))
-            .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
+        let credential_id = CredentialRecordId::new(crate::take_proto_text::take_proto_text(
+            &mut request.credential_id,
+        ))
+        .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
         let (record, _revision) = self
             .backend
             .get_credential_record(&credential_id)?
@@ -89,7 +91,6 @@ where
 
         Ok(pb::GetCredentialRecordResponse {
             record: MessageField::some(credential_record_to_proto(&record)),
-            ..Default::default()
         })
     }
 
@@ -98,8 +99,10 @@ where
         &mut self,
         mut request: pb::DeleteCredentialRecordRequest,
     ) -> RuntimeResult<pb::DeleteCredentialRecordResponse> {
-        let credential_id = CredentialRecordId::new(core::mem::take(&mut request.credential_id))
-            .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
+        let credential_id = CredentialRecordId::new(crate::take_proto_text::take_proto_text(
+            &mut request.credential_id,
+        ))
+        .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
         let versioned = self.backend.get_credential_record(&credential_id)?;
         let expected_revision = versioned.revision();
         core::mem::drop(versioned);
@@ -137,10 +140,14 @@ where
             ) => reallyme_wallet_storage::PresentationCopyClaimPolicy::ActiveZkCredential,
             _ => return Err(RuntimeError::new(RuntimeErrorReason::InvalidRequest)),
         };
-        let credential_id = CredentialRecordId::new(core::mem::take(&mut request.credential_id))
-            .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
-        let copy_id = PresentationCopyId::new(core::mem::take(&mut request.copy_id))
-            .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
+        let credential_id = CredentialRecordId::new(crate::take_proto_text::take_proto_text(
+            &mut request.credential_id,
+        ))
+        .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
+        let copy_id = PresentationCopyId::new(crate::take_proto_text::take_proto_text(
+            &mut request.copy_id,
+        ))
+        .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
         let selector = match policy {
             reallyme_wallet_storage::PresentationCopyClaimPolicy::Generic => {
                 if !request.prepared_claim_selector_digest.is_empty() {
@@ -150,7 +157,7 @@ where
             }
             reallyme_wallet_storage::PresentationCopyClaimPolicy::ActiveZkCredential => {
                 let bytes =
-                    Zeroizing::new(core::mem::take(&mut request.prepared_claim_selector_digest));
+                    core::mem::take(&mut request.prepared_claim_selector_digest).into_zeroizing();
                 if bytes.len() != 32 {
                     return Err(RuntimeError::new(RuntimeErrorReason::InvalidRequest));
                 }
@@ -219,7 +226,6 @@ where
 
         Ok(pb::ClaimPresentationCopyResponse {
             copy: MessageField::some(presentation_copy_to_proto(&copy)),
-            ..Default::default()
         })
     }
 
@@ -335,10 +341,9 @@ where
             .into_parts();
 
         let mut response = pb::SaveFlowSnapshotResponse::default();
-        response.snapshot_id = snapshot_id.as_str().to_owned();
+        response.snapshot_id = snapshot_id.as_str().to_owned().into();
         response.revision = MessageField::some(pb::RecordRevision {
             value: revision.value(),
-            ..Default::default()
         });
         Ok(response)
     }
@@ -348,17 +353,17 @@ where
         &mut self,
         mut request: pb::GetFlowSnapshotRequest,
     ) -> RuntimeResult<pb::GetFlowSnapshotResponse> {
-        let snapshot_id = FlowSnapshotId::new(core::mem::take(&mut request.snapshot_id))
-            .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
+        let snapshot_id = FlowSnapshotId::new(crate::take_proto_text::take_proto_text(
+            &mut request.snapshot_id,
+        ))
+        .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
         let (snapshot, revision) = self.backend.get_flow_snapshot(&snapshot_id)?.into_parts();
 
         Ok(pb::GetFlowSnapshotResponse {
             snapshot: MessageField::some(flow_snapshot_to_proto(&snapshot)),
             revision: MessageField::some(pb::RecordRevision {
                 value: revision.value(),
-                ..Default::default()
             }),
-            ..Default::default()
         })
     }
 
@@ -396,7 +401,7 @@ where
         let wallet_instance_id = self.backend.create_wallet_lifecycle_record(record)?;
 
         let mut response = pb::PutWalletLifecycleRecordResponse::default();
-        response.wallet_instance_id = wallet_instance_id.as_str().to_owned();
+        response.wallet_instance_id = wallet_instance_id.as_str().to_owned().into();
         Ok(response)
     }
 
@@ -405,9 +410,10 @@ where
         &mut self,
         mut request: pb::GetWalletLifecycleRecordRequest,
     ) -> RuntimeResult<pb::GetWalletLifecycleRecordResponse> {
-        let wallet_instance_id =
-            NonEmptyIdentifier::new(core::mem::take(&mut request.wallet_instance_id))
-                .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
+        let wallet_instance_id = NonEmptyIdentifier::new(crate::take_proto_text::take_proto_text(
+            &mut request.wallet_instance_id,
+        ))
+        .map_err(|_| RuntimeError::new(RuntimeErrorReason::InvalidRequest))?;
         self.require_bound_wallet(&wallet_instance_id)?;
         let (record, _revision) = self
             .backend
@@ -416,7 +422,6 @@ where
 
         Ok(pb::GetWalletLifecycleRecordResponse {
             record: MessageField::some(wallet_lifecycle_record_to_proto(&record)),
-            ..Default::default()
         })
     }
 

@@ -62,10 +62,9 @@ fn issuance_flow_state() -> Vec<u8> {
     state.stage =
         EnumValue::from(pb::OpenId4VciIssuanceStage::OPEN_ID4_VCI_ISSUANCE_STAGE_OFFER_RECEIVED);
     let offer = openid4vci_pb::CredentialOffer {
-        credential_issuer: "https://issuer.example".to_owned(),
-        credential_configuration_ids: vec!["pid".to_owned()],
+        credential_issuer: "https://issuer.example".to_owned().into(),
+        credential_configuration_ids: vec!["pid".into()].into(),
         grants: MessageField::none(),
-        __buffa_unknown_fields: Default::default(),
     };
     state.credential_offer = MessageField::some(offer);
     state.encode_to_vec()
@@ -98,14 +97,14 @@ fn prepared_copy_selector_requires_exact_nonzero_digest() -> Result<(), ConvertF
     let restored = presentation_copy_from_proto(&wire)?;
     assert_eq!(restored.prepared_claim_selector_digest, Some([7; 32]));
 
-    wire.prepared_claim_selector_digest = vec![7; 31];
+    wire.prepared_claim_selector_digest = vec![7; 31].into();
     assert_eq!(
         presentation_copy_from_proto(&wire)
             .err()
             .map(|error| error.reason),
         Some(ConvertErrorReason::InvalidZkArtifact)
     );
-    wire.prepared_claim_selector_digest = vec![0; 32];
+    wire.prepared_claim_selector_digest = vec![0; 32].into();
     assert_eq!(
         presentation_copy_from_proto(&wire)
             .err()
@@ -118,13 +117,9 @@ fn prepared_copy_selector_requires_exact_nonzero_digest() -> Result<(), ConvertF
 fn proto_encrypted_record_header(algorithm: crypto_pb::AeadAlgorithm) -> pb::EncryptedRecordHeader {
     pb::EncryptedRecordHeader {
         schema_version: 1,
-        key_handle_id: "key-1".to_owned(),
-        created_at: MessageField::some(pb::UnixTimestamp {
-            seconds: 1,
-            ..pb::UnixTimestamp::default()
-        }),
+        key_handle_id: "key-1".to_owned().into(),
+        created_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
         encryption_algorithm: EnumValue::from(algorithm),
-        __buffa_unknown_fields: Default::default(),
     }
 }
 
@@ -314,10 +309,14 @@ fn consent_request_round_trips_through_proto_conversion() -> Result<(), wallet::
 
 #[test]
 fn consent_conversion_rejects_hidden_predicate_and_oversized_operand(
-) -> Result<(), wallet::WalletTypesError> {
+) -> Result<(), ConvertFixtureError> {
     let request = consent_request()?;
     let mut proto = consent_request_to_proto(&request);
-    let input = &mut proto.actions[0].derivation_inputs[0];
+    let input = proto
+        .actions
+        .get_mut(0)
+        .and_then(|action| action.derivation_inputs.get_mut(0))
+        .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
     input.mode = EnumValue::from(pb::ConsentDerivationMode::CONSENT_DERIVATION_MODE_HIDDEN);
     let result = consent_request_from_proto(&proto);
     assert!(
@@ -325,10 +324,14 @@ fn consent_conversion_rejects_hidden_predicate_and_oversized_operand(
     );
 
     let mut proto = consent_request_to_proto(&request);
-    let input = &mut proto.actions[0].derivation_inputs[0];
+    let input = proto
+        .actions
+        .get_mut(0)
+        .and_then(|action| action.derivation_inputs.get_mut(0))
+        .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))?;
     input.operand_kind =
         EnumValue::from(pb::ConsentPredicateOperandKind::CONSENT_PREDICATE_OPERAND_KIND_VALUE);
-    input.value = vec![0x41; 4_097];
+    input.value = vec![0x41; 4_097].into();
     let result = consent_request_from_proto(&proto);
     assert!(
         matches!(result, Err(error) if error.reason == ConvertErrorReason::InvalidConsentAction)
@@ -394,7 +397,7 @@ fn credential_reuse_policy_round_trips_with_thresholds() -> Result<(), ConvertFi
 #[test]
 fn credential_reuse_policy_rejects_missing_method_and_invalid_thresholds() {
     let mut wire = pb::OpenId4VciCredentialReusePolicySelection::default();
-    wire.credential_configuration_id = "pid".to_owned();
+    wire.credential_configuration_id = "pid".to_owned().into();
     assert!(matches!(
         credential_reuse_policy_from_proto(&wire),
         Err(error) if error.reason == ConvertErrorReason::InvalidEnumValue
@@ -483,34 +486,25 @@ fn reallyme_zk_v1_format_round_trips() {
 #[test]
 fn rejects_unspecified_credential_format() {
     let proto = pb::CredentialRecord {
-        id: "credential-1".to_owned(),
-        issuer_id: "issuer-1".to_owned(),
-        signed_issuer: String::new(),
-        holder_key_handle_id: String::new(),
+        id: "credential-1".to_owned().into(),
+        issuer_id: "issuer-1".to_owned().into(),
+        signed_issuer: String::new().into(),
+        holder_key_handle_id: String::new().into(),
         status_reference: MessageField::none(),
         format: EnumValue::from(openid4vci_pb::CredentialFormat::CREDENTIAL_FORMAT_UNSPECIFIED),
         status: EnumValue::from(pb::CredentialLifecycleStatus::CREDENTIAL_LIFECYCLE_STATUS_ACTIVE),
-        received_at: MessageField::some(pb::UnixTimestamp {
-            seconds: 1,
-            ..pb::UnixTimestamp::default()
-        }),
+        received_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
         encrypted_payload: MessageField::some(pb::EncryptedRecord {
             header: MessageField::some(pb::EncryptedRecordHeader {
                 schema_version: 1,
-                key_handle_id: "key-1".to_owned(),
+                key_handle_id: "key-1".to_owned().into(),
                 encryption_algorithm: EnumValue::default(),
-                created_at: MessageField::some(pb::UnixTimestamp {
-                    seconds: 1,
-                    ..pb::UnixTimestamp::default()
-                }),
-                __buffa_unknown_fields: Default::default(),
+                created_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
             }),
-            nonce: vec![1; 12],
-            aad: vec![2],
-            ciphertext: vec![3; 16],
-            __buffa_unknown_fields: Default::default(),
+            nonce: vec![1; 12].into(),
+            aad: vec![2].into(),
+            ciphertext: vec![3; 16].into(),
         }),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let result = credential_record_from_proto(&proto);
@@ -524,29 +518,19 @@ fn rejects_unspecified_credential_format() {
 #[test]
 fn rejects_unspecified_status_evidence_method() {
     let proto = pb::CredentialStatusEvidence {
-        credential_id: "credential-1".to_owned(),
+        credential_id: "credential-1".to_owned().into(),
         observed_status: EnumValue::from(
             pb::CredentialLifecycleStatus::CREDENTIAL_LIFECYCLE_STATUS_ACTIVE,
         ),
         method: EnumValue::from(
             pb::CredentialStatusEvidenceMethod::CREDENTIAL_STATUS_EVIDENCE_METHOD_UNSPECIFIED,
         ),
-        source_issuer: "issuer-1".to_owned(),
-        source_list_id: vec![9; 32],
+        source_issuer: "issuer-1".to_owned().into(),
+        source_list_id: vec![9; 32].into(),
         status_index: 0,
-        source_issued_at: MessageField::some(pb::UnixTimestamp {
-            seconds: 1,
-            ..pb::UnixTimestamp::default()
-        }),
-        checked_at: MessageField::some(pb::UnixTimestamp {
-            seconds: 1,
-            ..pb::UnixTimestamp::default()
-        }),
-        valid_until: MessageField::some(pb::UnixTimestamp {
-            seconds: 2,
-            ..pb::UnixTimestamp::default()
-        }),
-        __buffa_unknown_fields: Default::default(),
+        source_issued_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
+        checked_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
+        valid_until: MessageField::some(pb::UnixTimestamp { seconds: 2 }),
     };
 
     let result = credential_status_evidence_from_proto(&proto);
@@ -560,15 +544,11 @@ fn rejects_unspecified_status_evidence_method() {
 #[test]
 fn rejects_unspecified_flow_kind() {
     let proto = pb::FlowSnapshot {
-        id: "flow-1".to_owned(),
+        id: "flow-1".to_owned().into(),
         kind: EnumValue::from(pb::FlowKind::FLOW_KIND_UNSPECIFIED),
-        state: vec![1],
+        state: vec![1].into(),
         state_schema_version: 1,
-        updated_at: MessageField::some(pb::UnixTimestamp {
-            seconds: 1,
-            ..pb::UnixTimestamp::default()
-        }),
-        __buffa_unknown_fields: Default::default(),
+        updated_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
     };
 
     let result = flow_snapshot_from_proto(&proto);
@@ -583,15 +563,11 @@ fn rejects_unspecified_flow_kind() {
 fn rejects_missing_and_unknown_flow_state_schema_versions() {
     for state_schema_version in [0, 2, u32::MAX] {
         let proto = pb::FlowSnapshot {
-            id: "flow-1".to_owned(),
+            id: "flow-1".to_owned().into(),
             kind: EnumValue::from(pb::FlowKind::FLOW_KIND_ISSUANCE),
-            state: vec![1],
-            updated_at: MessageField::some(pb::UnixTimestamp {
-                seconds: 1,
-                ..pb::UnixTimestamp::default()
-            }),
+            state: vec![1].into(),
+            updated_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
             state_schema_version,
-            __buffa_unknown_fields: Default::default(),
         };
 
         let result = flow_snapshot_from_proto(&proto);
@@ -612,15 +588,11 @@ fn rejects_malformed_empty_and_kind_mismatched_flow_state_payloads() {
         (pb::FlowKind::FLOW_KIND_PRESENTATION, issuance_flow_state()),
     ] {
         let proto = pb::FlowSnapshot {
-            id: "flow-1".to_owned(),
+            id: "flow-1".to_owned().into(),
             kind: EnumValue::from(kind),
-            state,
-            updated_at: MessageField::some(pb::UnixTimestamp {
-                seconds: 1,
-                ..pb::UnixTimestamp::default()
-            }),
+            state: state.into(),
+            updated_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
             state_schema_version: 1,
-            __buffa_unknown_fields: Default::default(),
         };
 
         let result = flow_snapshot_from_proto(&proto);
@@ -635,17 +607,13 @@ fn rejects_malformed_empty_and_kind_mismatched_flow_state_payloads() {
 #[test]
 fn rejects_unspecified_wallet_lifecycle_state() {
     let proto = pb::WalletLifecycleRecord {
-        wallet_instance_id: "wallet-unit-1".to_owned(),
+        wallet_instance_id: "wallet-unit-1".to_owned().into(),
         state: EnumValue::from(pb::WalletLifecycleState::WALLET_LIFECYCLE_STATE_UNSPECIFIED),
-        updated_at: MessageField::some(pb::UnixTimestamp {
-            seconds: 1,
-            ..pb::UnixTimestamp::default()
-        }),
+        updated_at: MessageField::some(pb::UnixTimestamp { seconds: 1 }),
         last_event: EnumValue::default(),
         resume_state: EnumValue::default(),
         failed_from: EnumValue::default(),
         last_evidence: MessageField::none(),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let result = wallet_lifecycle_record_from_proto(&proto);

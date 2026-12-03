@@ -100,11 +100,11 @@ pub fn encode_prepared_private_token(
 ) -> ProtoResult<Zeroizing<Vec<u8>>> {
     // Buffa generates ZeroizeOnDrop for this sensitive protobuf message.
     let mut message = pb::PreparedPrivateTokenPayloadV1::default();
-    message.copy_id = payload.copy_id.as_str().to_owned();
-    message.credential_id = payload.credential_id.as_str().to_owned();
-    message.prepared_credential_evidence = payload.prepared_credential_evidence.to_vec();
-    message.one_time_key_handle_id = payload.one_time_key_handle_id.as_str().to_owned();
-    message.wallet_instance_id = payload.wallet_instance_id.as_str().to_owned();
+    message.copy_id = payload.copy_id.as_str().to_owned().into();
+    message.credential_id = payload.credential_id.as_str().to_owned().into();
+    message.prepared_credential_evidence = payload.prepared_credential_evidence.to_vec().into();
+    message.one_time_key_handle_id = payload.one_time_key_handle_id.as_str().to_owned().into();
+    message.wallet_instance_id = payload.wallet_instance_id.as_str().to_owned().into();
     let limit = u32::try_from(MAX_WALLET_PROTO_MESSAGE_BYTES)
         .map_err(|_| ProtoError::new(ProtoErrorReason::MessageTooLarge))?;
     let length = message
@@ -149,15 +149,20 @@ pub fn decode_prepared_private_token(
     {
         return Err(ProtoError::new(ProtoErrorReason::InvalidDto));
     }
+    let mut copy_id = core::mem::take(&mut message.copy_id).into_zeroizing();
+    let mut credential_id = core::mem::take(&mut message.credential_id).into_zeroizing();
+    let mut one_time_key_handle_id =
+        core::mem::take(&mut message.one_time_key_handle_id).into_zeroizing();
+    let mut wallet_instance_id = core::mem::take(&mut message.wallet_instance_id).into_zeroizing();
     let payload = PreparedPrivateTokenPayload::try_new(
-        PresentationCopyId::new(core::mem::take(&mut message.copy_id))
+        PresentationCopyId::new(core::mem::take(&mut *copy_id))
             .map_err(|_| ProtoError::new(ProtoErrorReason::InvalidDto))?,
-        CredentialRecordId::new(core::mem::take(&mut message.credential_id))
+        CredentialRecordId::new(core::mem::take(&mut *credential_id))
             .map_err(|_| ProtoError::new(ProtoErrorReason::InvalidDto))?,
-        Zeroizing::new(core::mem::take(&mut message.prepared_credential_evidence)),
-        KeyHandleId::new(core::mem::take(&mut message.one_time_key_handle_id))
+        core::mem::take(&mut message.prepared_credential_evidence).into_zeroizing(),
+        KeyHandleId::new(core::mem::take(&mut *one_time_key_handle_id))
             .map_err(|_| ProtoError::new(ProtoErrorReason::InvalidDto))?,
-        NonEmptyIdentifier::new(core::mem::take(&mut message.wallet_instance_id))
+        NonEmptyIdentifier::new(core::mem::take(&mut *wallet_instance_id))
             .map_err(|_| ProtoError::new(ProtoErrorReason::InvalidDto))?,
     )?;
     let encoded = encode_prepared_private_token(&payload)?;

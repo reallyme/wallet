@@ -28,7 +28,6 @@ use reallyme_wallet_types::{
     NonEmptyIdentifier, OnceOnlyPresentationCopy, PresentationCopyId, QtspDecisionRecord,
     TransactionLogEntry, UnixTimestamp,
 };
-use zeroize::Zeroizing;
 
 use crate::provider_backend::ProtobufProviderBackend;
 use crate::provider_call_support::{
@@ -61,7 +60,7 @@ where
             return clock.trusted_now().map_err(|_| rejected());
         }
         let request = pb::ReadTrustedTimeProviderRequest::default();
-        match self
+        match &mut self
             .call(provider_request(request.into()))
             .map_err(|_| rejected())?
         {
@@ -99,13 +98,12 @@ where
         request_digest: &OperationRequestDigest,
     ) -> RuntimeResult<OperationReplayDecision> {
         let request = pb::BeginOperationProviderRequest {
-            idempotency_key: key.as_bytes().to_vec(),
-            request_digest: request_digest.as_bytes().to_vec(),
-            __buffa_unknown_fields: Default::default(),
+            idempotency_key: key.as_bytes().to_vec().into(),
+            request_digest: request_digest.as_bytes().to_vec().into(),
         };
-        match self.call(provider_request(request.into()))? {
-            pb::wallet_provider_result::Result::BeginOperation(mut response) => {
-                match response.outcome.take() {
+        match &mut self.call(provider_request(request.into()))? {
+            pb::wallet_provider_result::Result::BeginOperation(response) => {
+                match &mut response.outcome {
                     Some(pb::begin_operation_provider_response::Outcome::Execute(reservation))
                         if reservation.value != 0 =>
                     {
@@ -115,10 +113,10 @@ where
                                 RuntimeError::new(RuntimeErrorReason::IdempotencyStoreRejected)
                             })
                     }
-                    Some(pb::begin_operation_provider_response::Outcome::Replay(mut replay)) => {
-                        Ok(OperationReplayDecision::Replay(Zeroizing::new(
-                            core::mem::take(&mut replay.response),
-                        )))
+                    Some(pb::begin_operation_provider_response::Outcome::Replay(replay)) => {
+                        Ok(OperationReplayDecision::Replay(
+                            core::mem::take(&mut replay.response).into_zeroizing(),
+                        ))
                     }
                     Some(pb::begin_operation_provider_response::Outcome::Execute(_)) | None => Err(
                         RuntimeError::new(RuntimeErrorReason::IdempotencyStoreRejected),
@@ -139,12 +137,10 @@ where
         let request = pb::CommitOperationProviderRequest {
             reservation: MessageField::some(pb::OperationReservation {
                 value: reservation.value(),
-                ..Default::default()
             }),
-            response: response.to_vec(),
-            __buffa_unknown_fields: Default::default(),
+            response: response.to_vec().into(),
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::CommitOperation(_) => Ok(()),
             _ => Err(RuntimeError::new(
                 RuntimeErrorReason::IdempotencyStoreRejected,
@@ -159,13 +155,13 @@ where
         let expected_id = record.id.clone();
         let request = pb::CreateCredentialProviderRequest {
             record: MessageField::some(credential_record_to_proto(&record)),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
-            pb::wallet_provider_result::Result::CreateCredential(mut response) => {
-                let returned_id =
-                    CredentialRecordId::new(core::mem::take(&mut response.credential_id))
-                        .map_err(|_| runtime_rejected(ProviderMethod::CreateCredential))?;
+        match &mut self.call(provider_request(request.into()))? {
+            pb::wallet_provider_result::Result::CreateCredential(response) => {
+                let returned_id = CredentialRecordId::new(
+                    crate::provider_call_support::take_proto_text(&mut response.credential_id),
+                )
+                .map_err(|_| runtime_rejected(ProviderMethod::CreateCredential))?;
                 require_revision(&response.revision, ProviderMethod::CreateCredential)?;
                 if returned_id != expected_id {
                     return Err(runtime_rejected(ProviderMethod::CreateCredential));
@@ -181,10 +177,9 @@ where
         id: &CredentialRecordId,
     ) -> RuntimeResult<VersionedCredentialRecord> {
         let request = pb::GetCredentialProviderRequest {
-            credential_id: id.as_str().to_owned(),
-            __buffa_unknown_fields: Default::default(),
+            credential_id: id.as_str().to_owned().into(),
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::GetCredential(response) => {
                 let record = response
                     .record
@@ -212,13 +207,13 @@ where
         let request = pb::CompareAndSwapCredentialProviderRequest {
             record: MessageField::some(credential_record_to_proto(record)),
             expected_revision: MessageField::some(revision_to_proto(expected_revision)),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
-            pb::wallet_provider_result::Result::CompareAndSwapCredential(mut response) => {
-                let returned_id =
-                    CredentialRecordId::new(core::mem::take(&mut response.credential_id))
-                        .map_err(|_| runtime_rejected(ProviderMethod::CompareAndSwapCredential))?;
+        match &mut self.call(provider_request(request.into()))? {
+            pb::wallet_provider_result::Result::CompareAndSwapCredential(response) => {
+                let returned_id = CredentialRecordId::new(
+                    crate::provider_call_support::take_proto_text(&mut response.credential_id),
+                )
+                .map_err(|_| runtime_rejected(ProviderMethod::CompareAndSwapCredential))?;
                 let revision =
                     require_revision(&response.revision, ProviderMethod::CompareAndSwapCredential)?;
                 if returned_id != record.id || revision <= expected_revision {
@@ -236,11 +231,10 @@ where
         expected_revision: RecordRevision,
     ) -> RuntimeResult<()> {
         let request = pb::DeleteCredentialProviderRequest {
-            credential_id: id.as_str().to_owned(),
+            credential_id: id.as_str().to_owned().into(),
             expected_revision: MessageField::some(revision_to_proto(expected_revision)),
-            __buffa_unknown_fields: Default::default(),
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::DeleteCredential(_) => Ok(()),
             _ => Err(runtime_rejected(ProviderMethod::DeleteCredential)),
         }
@@ -260,10 +254,10 @@ where
             _ => return Err(runtime_rejected(ProviderMethod::ClaimPresentationCopy)),
         }
         let request = pb::ClaimPresentationCopyProviderRequest {
-            credential_id: credential_id.as_str().to_owned(),
-            copy_id: copy_id.as_str().to_owned(),
+            credential_id: credential_id.as_str().to_owned().into(),
+            copy_id: copy_id.as_str().to_owned().into(),
             prepared_claim_selector_digest: prepared_claim_selector_digest
-                .map_or_else(Vec::new, |digest| digest.to_vec()),
+                .map_or_else(Vec::new, |digest| digest.to_vec()).into(),
             policy: EnumValue::from(match policy {
                 PresentationCopyClaimPolicy::Generic => {
                     pb::PresentationCopyClaimPolicy::PRESENTATION_COPY_CLAIM_POLICY_GENERIC
@@ -272,9 +266,8 @@ where
                     pb::PresentationCopyClaimPolicy::PRESENTATION_COPY_CLAIM_POLICY_ACTIVE_ZK_CREDENTIAL
                 }
             }),
-            __buffa_unknown_fields: Default::default(),
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::ClaimPresentationCopy(response) => {
                 let copy = response
                     .copy
@@ -307,9 +300,8 @@ where
     fn append_transaction_log(&mut self, entry: TransactionLogEntry) -> RuntimeResult<()> {
         let request = pb::AppendTransactionLogProviderRequest {
             entry: MessageField::some(transaction_log_entry_to_proto(&entry)),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::AppendTransactionLog(_) => Ok(()),
             _ => Err(runtime_rejected(ProviderMethod::AppendTransactionLog)),
         }
@@ -318,9 +310,8 @@ where
     fn append_qtsp_decision(&mut self, record: QtspDecisionRecord) -> RuntimeResult<()> {
         let request = pb::AppendQtspDecisionProviderRequest {
             record: MessageField::some(qtsp_decision_record_to_proto(&record)),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::AppendQtspDecision(_) => Ok(()),
             _ => Err(runtime_rejected(ProviderMethod::AppendQtspDecision)),
         }
@@ -337,13 +328,13 @@ where
             expected_revision: expected_revision
                 .map(revision_to_proto)
                 .map_or_else(MessageField::none, MessageField::some),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
-            pb::wallet_provider_result::Result::SaveFlowSnapshot(mut response) => {
-                let returned_id =
-                    FlowSnapshotId::new(core::mem::take(&mut response.snapshot_id))
-                        .map_err(|_| runtime_rejected(ProviderMethod::SaveFlowSnapshot))?;
+        match &mut self.call(provider_request(request.into()))? {
+            pb::wallet_provider_result::Result::SaveFlowSnapshot(response) => {
+                let returned_id = FlowSnapshotId::new(
+                    crate::provider_call_support::take_proto_text(&mut response.snapshot_id),
+                )
+                .map_err(|_| runtime_rejected(ProviderMethod::SaveFlowSnapshot))?;
                 let revision =
                     require_revision(&response.revision, ProviderMethod::SaveFlowSnapshot)?;
                 if returned_id != expected_id
@@ -359,10 +350,9 @@ where
 
     fn get_flow_snapshot(&mut self, id: &FlowSnapshotId) -> RuntimeResult<VersionedFlowSnapshot> {
         let request = pb::GetFlowSnapshotProviderRequest {
-            snapshot_id: id.as_str().to_owned(),
-            __buffa_unknown_fields: Default::default(),
+            snapshot_id: id.as_str().to_owned().into(),
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::GetFlowSnapshot(response) => {
                 let snapshot = response
                     .snapshot
@@ -390,13 +380,13 @@ where
         let expected_id = record.wallet_instance_id().clone();
         let request = pb::CreateWalletLifecycleProviderRequest {
             record: MessageField::some(wallet_lifecycle_record_to_proto(&record)),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
-            pb::wallet_provider_result::Result::CreateWalletLifecycle(mut response) => {
-                let returned_id =
-                    NonEmptyIdentifier::new(core::mem::take(&mut response.wallet_instance_id))
-                        .map_err(|_| runtime_rejected(ProviderMethod::CreateWalletLifecycle))?;
+        match &mut self.call(provider_request(request.into()))? {
+            pb::wallet_provider_result::Result::CreateWalletLifecycle(response) => {
+                let returned_id = NonEmptyIdentifier::new(
+                    crate::provider_call_support::take_proto_text(&mut response.wallet_instance_id),
+                )
+                .map_err(|_| runtime_rejected(ProviderMethod::CreateWalletLifecycle))?;
                 require_revision(&response.revision, ProviderMethod::CreateWalletLifecycle)?;
                 if returned_id != expected_id {
                     return Err(runtime_rejected(ProviderMethod::CreateWalletLifecycle));
@@ -412,10 +402,9 @@ where
         wallet_instance_id: &NonEmptyIdentifier,
     ) -> RuntimeResult<VersionedWalletLifecycleRecord> {
         let request = pb::GetWalletLifecycleProviderRequest {
-            wallet_instance_id: wallet_instance_id.as_str().to_owned(),
-            __buffa_unknown_fields: Default::default(),
+            wallet_instance_id: wallet_instance_id.as_str().to_owned().into(),
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::GetWalletLifecycle(response) => {
                 let record = response
                     .record
@@ -453,15 +442,13 @@ where
             record: MessageField::some(wallet_lifecycle_record_to_proto(record)),
             expected_revision: MessageField::some(revision_to_proto(expected_revision)),
             evidence: MessageField::some(wallet_lifecycle_evidence_record_to_proto(evidence)),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
-            pb::wallet_provider_result::Result::CompareAndSwapWalletLifecycle(mut response) => {
-                let returned_id =
-                    NonEmptyIdentifier::new(core::mem::take(&mut response.wallet_instance_id))
-                        .map_err(|_| {
-                            runtime_rejected(ProviderMethod::CompareAndSwapWalletLifecycle)
-                        })?;
+        match &mut self.call(provider_request(request.into()))? {
+            pb::wallet_provider_result::Result::CompareAndSwapWalletLifecycle(response) => {
+                let returned_id = NonEmptyIdentifier::new(
+                    crate::provider_call_support::take_proto_text(&mut response.wallet_instance_id),
+                )
+                .map_err(|_| runtime_rejected(ProviderMethod::CompareAndSwapWalletLifecycle))?;
                 let revision = require_revision(
                     &response.revision,
                     ProviderMethod::CompareAndSwapWalletLifecycle,

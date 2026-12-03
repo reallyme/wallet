@@ -153,9 +153,9 @@ fn descriptor_and_typed_error_preserve_version_and_correlation() {
         ),
         capabilities: vec![EnumValue::from(
             WalletProviderCapability::WALLET_PROVIDER_CAPABILITY_BEGIN_OPERATION,
-        )],
+        )]
+        .into(),
         max_response_bytes: 4096,
-        ..Default::default()
     };
     let encoded_descriptor = descriptor.encode_to_vec();
     assert_eq!(

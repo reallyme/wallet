@@ -16,3 +16,7 @@
 /crates/inventory/ @vanderbr
 /.github/workflows/ @vanderbr
 /scripts/publish-crates-in-order.mjs @vanderbr
+/.gitignore @vanderbr
+/.gitattributes @vanderbr
+/.githooks/ @vanderbr
+/scripts/*repository_privacy* @vanderbr

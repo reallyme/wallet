@@ -11,8 +11,7 @@ pub(crate) fn token_handle_for_session(
     id: NonEmptyIdentifier,
     session: &OpenId4VciIssuanceSession,
 ) -> OpenId4VciAccessTokenHandle {
-    OpenId4VciAccessTokenHandle {
-        id,
-        credential_issuer: Some(session.credential_issuer.clone()),
-    }
+    let mut handle = OpenId4VciAccessTokenHandle::from_transport(id);
+    handle.bind_to_session(session);
+    handle
 }

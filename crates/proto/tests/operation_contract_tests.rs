@@ -109,7 +109,6 @@ fn every_operation_result_variant_round_trips_at_its_paired_field_number() {
     for (field_number, result) in result_variants() {
         let operation_result = WalletOperationResult {
             result: Some(result),
-            __buffa_unknown_fields: Default::default(),
         };
 
         let encoded = operation_result.encode_to_vec();
@@ -126,14 +125,11 @@ fn operation_response_round_trips_success_and_typed_error_outcomes() {
         outcome: Some(wallet_operation_response::Outcome::Result(Box::new(
             WalletOperationResult {
                 result: Some(PutCredentialRecordResponse::default().into()),
-                __buffa_unknown_fields: Default::default(),
             },
         ))),
-        __buffa_unknown_fields: Default::default(),
     };
     let error = WalletOperationResponse {
         outcome: Some(wallet_operation_response::Outcome::Error(Box::default())),
-        __buffa_unknown_fields: Default::default(),
     };
 
     for response in [success, error] {

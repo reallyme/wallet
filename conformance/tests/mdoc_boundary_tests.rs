@@ -31,12 +31,12 @@ const FORBIDDEN_WALLET_MANIFEST_DEPS: &[&str] = &[
 fn wallet_leaves_mdoc_presentation_envelopes_in_identity() -> Result<(), MdocBoundaryTestError> {
     let root = repository_root()?;
     let wallet_proto = read(root.join("crates/proto/proto/reallyme/wallet/v1/wallet.proto"))?;
-    // Compile against the linked registry source rather than an unrelated
+    // Compile against the resolved dependency source rather than an unrelated
     // sibling checkout whose revision may differ from Cargo.lock.
     let mut linked_mdoc =
         reallyme_ssi_proto::generated::proto::identity::presentation::v1::MdocPresentation::default(
         );
-    linked_mdoc.device_response.push(1);
+    linked_mdoc.device_response = vec![1].into();
     if linked_mdoc.device_response.len() != 1 {
         return Err(MdocBoundaryTestError::MissingExpectedContract);
     }

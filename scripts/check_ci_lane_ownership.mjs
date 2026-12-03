@@ -8,8 +8,12 @@ import { MANUAL_EUDI_WORKFLOW_PATH, verifyManualEudiWorkflow } from "./verify_ma
 
 const workflowPaths = Object.freeze({
   fuzz: ".github/workflows/fuzz.yml",
+  fuzzChecks: ".github/workflows/fuzz-checks.yml",
+  policy: ".github/workflows/release-readiness.yml",
+  ci: ".github/workflows/ci.yml",
   protobuf: ".github/workflows/protobuf-ci.yml",
   repositorySecurity: ".github/workflows/repository-security.yml",
+  repositoryPrivacy: ".github/workflows/repository-privacy.yml",
   rust: ".github/workflows/rust-ci.yml",
   secretScan: ".github/workflows/secret-scan.yml",
   preflight: ".github/workflows/crates-package-preflight.yml",
@@ -67,11 +71,11 @@ const requireCount = (source, needle, expected, reason) => {
   if (actual !== expected) fail(`${reason}; expected ${expected}, found ${actual}`);
 };
 
-for (const name of ["rust", "fuzz", "protobuf"]) {
+for (const name of ["rust", "fuzzChecks", "protobuf", "policy"]) {
   requireText(
     workflows[name],
-    "workflow_dispatch:",
-    `${name} must support exact-commit manual release qualification`,
+    "workflow_call:",
+    `${name} must expose the canonical reusable CI lane`,
   );
 }
 
@@ -79,7 +83,7 @@ for (const required of [
   "cargo check --locked --workspace --all-features",
   "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
   "cargo nextest run --locked --workspace --no-default-features --features native",
-  "cargo nextest run --locked --workspace --all-features",
+  "cargo +1.100.1 test --locked --workspace --all-features",
   "cargo doc --locked --workspace --no-deps --all-features",
   "node scripts/check_rust_release_policy.mjs --check-wasm",
   "node scripts/check_rust_release_policy.mjs --check-msrv",
@@ -87,7 +91,8 @@ for (const required of [
   "node scripts/check-published-semver.mjs",
   "node scripts/publish-crates-in-order.mjs inspect",
   "node --test scripts/*.test.mjs",
-  "cargo deny --locked check",
+  "cargo +1.100.1 deny --locked --workspace --all-features --config deny.toml check advisories licenses sources",
+  "cargo deny --locked check bans",
   "cargo deny --locked --manifest-path fuzz/Cargo.toml --config fuzz/deny.toml check",
   "scripts/audit_committed_lockfiles.sh",
 ]) {
@@ -103,11 +108,10 @@ requireText(
 
 for (const command of [
   "buf lint",
-  "buf generate",
+  "scripts/regenerate_wallet_proto.sh",
   "node scripts/check_schema_source_lock.mjs",
   "node scripts/check_wallet_schema_breaking.mjs",
-  "node scripts/harden-generated-wallet-proto.mjs --check-idempotent",
-  "node scripts/check-proto-hardening-concurrency.mjs",
+  "node --test scripts/regenerate_wallet_proto.test.mjs",
   "node scripts/check-proto-first-boundaries.mjs",
 ]) {
   requireText(workflows.protobuf, command, `protobuf CI is missing ${command}`);
@@ -121,21 +125,18 @@ for (const command of ["cargo check", "cargo test", "cargo clippy", "cargo build
   );
 }
 
+requireText(workflows.ci, "Required CI", "canonical CI must expose its fail-closed required gate");
+requireText(workflows.fuzzChecks, "Verify fuzz lockfile is current", "the smoke lane must validate its lockfile");
+requireText(workflows.fuzz, "workflow_dispatch:", "release fuzz campaigns must remain manually dispatchable");
 requireCount(
   workflows.fuzz,
-  '      - "Cargo.lock"',
-  2,
-  "fuzz CI must run for root dependency lock changes on pull requests and pushes",
-);
-requireCount(
-  workflows.fuzz,
-  "cargo +nightly-2026-09-15 fuzz build",
+  "cargo +nightly-2026-11-16 fuzz build",
   1,
   "fuzz targets must be built once",
 );
 requireText(
   workflows.fuzz,
-  "cargo +nightly-2026-09-15 metadata --locked --manifest-path fuzz/Cargo.toml",
+  "cargo +nightly-2026-11-16 metadata --locked --manifest-path fuzz/Cargo.toml",
   "fuzz CI must validate its committed lockfile",
 );
 requireText(
@@ -187,6 +188,16 @@ requireText(
   "private-vulnerability-reporting",
   "repository security CI must enforce private vulnerability reporting",
 );
+for (const required of [
+  "  pull_request:", "  push:", "  merge_group:", "fetch-depth: 0", "persist-credentials: false",
+  "python3 -B scripts/check_repository_privacy.py --worktree --history HEAD",
+]) {
+  requireText(workflows.repositoryPrivacy, required, "repository privacy CI must cover every publication ref");
+}
+for (const forbidden of ["paths:", "paths-ignore:", "branches:", "tags:", "continue-on-error:"]) {
+  rejectText(workflows.repositoryPrivacy, forbidden, "repository privacy CI must not skip ref or path classes");
+}
+requireText(localGate, "python3 -B scripts/check_repository_privacy.py --worktree --history HEAD", "local security checks must enforce repository privacy");
 
 requireText(
   workflows.preflight,

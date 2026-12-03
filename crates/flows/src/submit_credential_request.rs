@@ -11,12 +11,10 @@ use std::sync::atomic::Ordering;
 
 use crate::credential_request_proof::CredentialRequestProofVerifier;
 use crate::exchange_pre_authorized_token::OpenId4VciAccessTokenHandle;
-use crate::issue::OpenId4VciIssuanceSession;
+use crate::issue::{record_openid4vci_credential_response, OpenId4VciIssuanceSession};
 use crate::prepare_credential_request::PreparedOpenId4VciCredentialRequest;
 use crate::record_issuance_credential_request::record_openid4vci_credential_request;
-use crate::{
-    record_openid4vci_credential_response, FlowError, FlowErrorReason, FlowResult, IssuanceState,
-};
+use crate::{FlowError, FlowErrorReason, FlowResult, IssuanceState};
 
 /// Injected OpenID4VCI credential endpoint transport.
 pub trait OpenId4VciCredentialRequester {

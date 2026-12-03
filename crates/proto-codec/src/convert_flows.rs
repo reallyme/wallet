@@ -40,8 +40,11 @@ pub fn credential_reuse_policy_to_proto(
         }
     };
     let mut result = pb::OpenId4VciCredentialReusePolicySelection::default();
-    result.credential_configuration_id =
-        selection.credential_configuration_id().as_str().to_owned();
+    result.credential_configuration_id = selection
+        .credential_configuration_id()
+        .as_str()
+        .to_owned()
+        .into();
     result.method = EnumValue::from(method);
     result.batch_size = selection.batch_size();
     result.reissue_trigger_unused = selection.reissue_trigger_unused();
@@ -74,7 +77,7 @@ pub fn credential_reuse_policy_from_proto(
         }
     };
     wallet::CredentialReusePolicySelection::new(
-        wallet::NonEmptyIdentifier::new(selection.credential_configuration_id.clone())?,
+        wallet::NonEmptyIdentifier::new(selection.credential_configuration_id.as_str().to_owned())?,
         method,
         selection.batch_size,
         selection.reissue_trigger_unused,
@@ -145,9 +148,9 @@ pub fn flow_kind_from_proto(kind: pb::FlowKind) -> ConvertResult<wallet::FlowKin
 #[must_use]
 pub fn flow_snapshot_to_proto(snapshot: &wallet::FlowSnapshot) -> pb::FlowSnapshot {
     let mut result = pb::FlowSnapshot::default();
-    result.id = snapshot.id.as_str().to_owned();
+    result.id = snapshot.id.as_str().to_owned().into();
     result.kind = EnumValue::from(flow_kind_to_proto(snapshot.kind));
-    result.state = snapshot.state.clone();
+    result.state = snapshot.state.clone().into();
     result.updated_at = MessageField::some(unix_timestamp_to_proto(snapshot.updated_at));
     result.state_schema_version = snapshot.state_schema_version.as_u32();
     result
@@ -176,9 +179,9 @@ pub fn flow_snapshot_from_proto(
     validate_flow_state_payload(kind, &snapshot.state)?;
 
     Ok(wallet::FlowSnapshot {
-        id: wallet::FlowSnapshotId::new(snapshot.id.clone())?,
+        id: wallet::FlowSnapshotId::new(snapshot.id.as_str().to_owned())?,
         kind,
-        state: snapshot.state.clone(),
+        state: snapshot.state.to_vec(),
         state_schema_version,
         updated_at,
     })
@@ -370,7 +373,7 @@ fn validate_credential_reuse_policy(
         offer
             .credential_configuration_ids
             .iter()
-            .any(|identifier| identifier == &selection.credential_configuration_id)
+            .any(|identifier| identifier.as_str() == selection.credential_configuration_id.as_str())
     });
     if selection.credential_configuration_id.is_empty() || !offered {
         return Err(ConvertError::new(
@@ -390,7 +393,7 @@ fn validate_credential_reuse_policy(
                         selector,
                         openid4vci_pb::credential_selector::Selector::CredentialConfigurationId(
                             identifier
-                        ) if identifier != &selection.credential_configuration_id
+                        ) if identifier.as_str() != selection.credential_configuration_id.as_str()
                     )
                 })
         })
@@ -441,8 +444,8 @@ pub fn issuer_nonce_binding_to_proto(
     binding: &wallet::IssuerNonceBinding,
 ) -> pb::IssuerNonceBinding {
     let mut result = pb::IssuerNonceBinding::default();
-    result.nonce_digest = binding.nonce_digest.to_vec();
-    result.session_digest = binding.session_digest.to_vec();
+    result.nonce_digest = binding.nonce_digest.to_vec().into();
+    result.session_digest = binding.session_digest.to_vec().into();
     result.received_at = binding.received_at.as_seconds();
     result.expires_at = binding.expires_at.as_seconds();
     result

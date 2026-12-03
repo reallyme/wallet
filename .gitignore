@@ -31,9 +31,13 @@ target/
 # Local developer state
 llms.txt
 LLMS.txt
-/.agents/
-/.claude/
-/.codex/
+# These paths are local at every depth, including inside publishable crates.
+AGENTS.md
+.agents/
+.claude/
+.codex/
+.local/
+.build/
 
 # Generated artifacts
 /coverage/
@@ -135,7 +139,9 @@ externalNativeBuild/
 .cxx/
 **/.cxx/
 
-AGENTS.md
+# Python validation caches
+__pycache__/
+*.py[cod]
 
 # Reviewed producer evidence is source metadata, not test coverage output.
 !/contracts/coverage/
@@ -145,3 +151,6 @@ AGENTS.md
 !/conformance/taxonomy/
 /conformance/taxonomy/*
 !/conformance/taxonomy/conformance-ledger-evidence.json
+
+# Local Cargo source configuration.
+/.cargo/config.toml

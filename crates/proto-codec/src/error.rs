@@ -168,6 +168,5 @@ pub fn proto_error_to_proto(reason: ProtoErrorReason) -> pb::WalletError {
         detail: Some(pb::wallet_error::Detail::Proto(
             map_proto_detail_reason(reason).into(),
         )),
-        ..Default::default()
     }
 }

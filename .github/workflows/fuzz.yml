@@ -8,28 +8,6 @@ env:
   CARGO_FUZZ_VERSION: 0.13.2
 
 on:
-  pull_request:
-    paths:
-      - ".github/workflows/fuzz.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
-      - "conformance/tests/state_machine_models/**"
-      - "fuzz/**"
-      - "scripts/run-fuzz-smoke.sh"
-      - "!**/*.md"
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/fuzz.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
-      - "conformance/tests/state_machine_models/**"
-      - "fuzz/**"
-      - "scripts/run-fuzz-smoke.sh"
-      - "!**/*.md"
   schedule:
     - cron: "43 3 * * 1"
   workflow_dispatch:
@@ -49,26 +27,26 @@ jobs:
           path: wallet
           persist-credentials: false
       - name: Install Rust nightly
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: nightly-2026-09-15
+          toolchain: nightly-2026-11-16
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --version "$CARGO_FUZZ_VERSION" --locked
       - name: Build fuzz targets
         working-directory: wallet
         run: |
-          cargo +nightly-2026-09-15 metadata --locked --manifest-path fuzz/Cargo.toml --format-version 1 --no-deps
-          cargo +nightly-2026-09-15 fuzz build
+          cargo +nightly-2026-11-16 metadata --locked --manifest-path fuzz/Cargo.toml --format-version 1
+          cargo +nightly-2026-11-16 fuzz build
       - name: Stage fuzz executables
         working-directory: wallet
         run: |
-          host_target="$(rustc +nightly-2026-09-15 -vV | sed -n 's/^host: //p')"
+          host_target="$(rustc +nightly-2026-11-16 -vV | sed -n 's/^host: //p')"
           test -n "$host_target"
           mkdir -p fuzz-binaries
           while IFS= read -r fuzz_target; do
             test -n "$fuzz_target"
             cp "fuzz/target/${host_target}/release/${fuzz_target}" "fuzz-binaries/${fuzz_target}"
-          done < <(cargo +nightly-2026-09-15 fuzz list)
+          done < <(cargo +nightly-2026-11-16 fuzz list)
       - name: Run pull-request fuzz smoke corpus
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         working-directory: wallet

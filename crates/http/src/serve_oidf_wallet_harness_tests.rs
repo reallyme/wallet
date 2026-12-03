@@ -14,13 +14,13 @@ use zeroize::{ZeroizeOnDrop, Zeroizing};
 const TEST_CONTROL_TOKEN: &str = "test-control-token-with-at-least-thirty-two-bytes";
 
 use super::oidf_wallet_harness_state::{LaunchRecord, TransportRecord};
-use super::parse_oidf_wallet_launch::LaunchRequestBody;
 use super::{handle_launch_input, MAX_CONCURRENT_HARNESS_LAUNCHES, MAX_HARNESS_BODY_BYTES};
 use crate::{
     oidf_wallet_harness_router, OidfWalletFlowDriver, OidfWalletFlowError,
     OidfWalletFlowErrorReason, OidfWalletFlowOutcome, OidfWalletFlowRequest,
     OidfWalletHarnessError, OidfWalletHarnessState,
 };
+use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1::OidfWalletLaunchRequest;
 
 #[derive(Clone, Copy)]
 enum TestFlowDriver {
@@ -136,7 +136,7 @@ fn oidf_launch_owners_advertise_drop_time_zeroization() {
     fn assert_zeroize_on_drop<T: ZeroizeOnDrop>() {}
 
     assert_zeroize_on_drop::<OidfWalletFlowRequest>();
-    assert_zeroize_on_drop::<LaunchRequestBody>();
+    assert_zeroize_on_drop::<OidfWalletLaunchRequest>();
     assert_zeroize_on_drop::<LaunchRecord>();
     assert_zeroize_on_drop::<TransportRecord>();
 }
@@ -651,20 +651,18 @@ fn reset_during_an_inflight_launch_stays_effective() {
     use super::oidf_wallet_harness_state::LaunchStatus;
 
     let state = driven_state();
-    let before_reset = state.launch_epoch().ok().expect("epoch is readable");
-    state.reset().ok().expect("reset succeeds");
+    let before_reset = state.launch_epoch().expect("epoch is readable");
+    state.reset().expect("reset succeeds");
     state
         .record_browser_api(before_reset, 1, LaunchStatus::Completed, None, None)
-        .ok()
         .expect("late record still answers its caller");
-    assert!(state.latest().ok().expect("latest is readable").is_none());
+    assert!(state.latest().expect("latest is readable").is_none());
 
-    let after_reset = state.launch_epoch().ok().expect("epoch is readable");
+    let after_reset = state.launch_epoch().expect("epoch is readable");
     state
         .record_browser_api(after_reset, 1, LaunchStatus::Completed, None, None)
-        .ok()
         .expect("current record is stored");
-    assert!(state.latest().ok().expect("latest is readable").is_some());
+    assert!(state.latest().expect("latest is readable").is_some());
 }
 
 #[test]

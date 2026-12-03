@@ -200,6 +200,13 @@ pub fn decode_transaction_log_entry(bytes: &[u8]) -> ProtoResult<wallet::Transac
     transaction_log_entry_from_proto(&message).map_err(ProtoError::from)
 }
 
+/// Decode a bounded journal record. The caller still verifies storage provenance and binding.
+pub fn decode_presentation_reconciliation_record(
+    bytes: &[u8],
+) -> ProtoResult<pb::PresentationReconciliationRecord> {
+    decode_message(bytes)
+}
+
 /// Decode protobuf bytes into a QTSP decision record.
 pub fn decode_qtsp_decision_record(bytes: &[u8]) -> ProtoResult<wallet::QtspDecisionRecord> {
     let message = decode_message::<pb::QtspDecisionRecord>(bytes)?;

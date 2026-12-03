@@ -123,9 +123,14 @@ where
             lifecycle_request,
         )) = request.operation.as_mut()
         {
-            // The legacy caller time is ignored by the handler. Excluding it from
-            // the digest lets equivalent transitions replay the same response.
-            lifecycle_request.now = Default::default();
+            // Only authoritative fields enter the digest. Constructing a fresh
+            // request omits the retired caller-clock field without depending
+            // on a deprecated generated accessor.
+            let mut previous = core::mem::take(lifecycle_request.as_mut());
+            lifecycle_request.wallet_instance_id =
+                core::mem::take(&mut previous.wallet_instance_id);
+            lifecycle_request.event = previous.event;
+            lifecycle_request.evidence = core::mem::take(&mut previous.evidence);
         }
         let encoded_request = match encode_wallet_operation_request(&request) {
             Ok(encoded) => encoded,
@@ -151,6 +156,15 @@ where
                     )));
                 };
                 return match decode_replay_record(response.as_slice(), &request_digest) {
+                    Ok(ReplayRecord::ProtobufResponse(response)) => {
+                        if replay_answers_operation(operation, &response) {
+                            response
+                        } else {
+                            operation_response(Err(RuntimeError::new(
+                                RuntimeErrorReason::IdempotencyStoreRejected,
+                            )))
+                        }
+                    }
                     Ok(ReplayRecord::Response(encoded)) => {
                         match decode_wallet_operation_response(encoded) {
                             // The journal is provider storage. Release only a
@@ -287,52 +301,52 @@ where
 
     fn dispatch_operation(
         &mut self,
-        operation: pb::wallet_operation_request::Operation,
+        mut operation: pb::wallet_operation_request::Operation,
     ) -> Result<pb::wallet_operation_result::Result, RuntimeError> {
         use pb::wallet_operation_request::Operation;
 
-        match operation {
+        match &mut operation {
             Operation::PutWalletLifecycleRecord(request) => self
-                .put_wallet_lifecycle_record(*request)
+                .put_wallet_lifecycle_record(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::GetWalletLifecycleRecord(request) => self
-                .get_wallet_lifecycle_record(*request)
+                .get_wallet_lifecycle_record(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::ApplyWalletLifecycleEvent(request) => self
-                .apply_wallet_lifecycle_event(*request)
+                .apply_wallet_lifecycle_event(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::AppendWalletLifecycleEvidence(request) => self
-                .append_wallet_lifecycle_evidence(*request)
+                .append_wallet_lifecycle_evidence(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::PutCredentialRecord(request) => self
-                .put_credential_record(*request)
+                .put_credential_record(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::GetCredentialRecord(request) => self
-                .get_credential_record(*request)
+                .get_credential_record(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::ApplyCredentialStatusEvidence(request) => self
-                .apply_credential_status_evidence(*request)
+                .apply_credential_status_evidence(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::DeleteCredentialRecord(request) => self
-                .delete_credential_record(*request)
+                .delete_credential_record(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::ClaimPresentationCopy(request) => self
-                .claim_presentation_copy(*request)
+                .claim_presentation_copy(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::EvaluateVerifierEntitlement(request) => self
-                .evaluate_verifier_entitlement(*request)
+                .evaluate_verifier_entitlement(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::SaveFlowSnapshot(request) => self
-                .save_flow_snapshot(*request)
+                .save_flow_snapshot(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::GetFlowSnapshot(request) => self
-                .get_flow_snapshot(*request)
+                .get_flow_snapshot(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::AppendTransactionLog(request) => self
-                .append_transaction_log(*request)
+                .append_transaction_log(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
             Operation::AppendQtspDecision(request) => self
-                .append_qtsp_decision(*request)
+                .append_qtsp_decision(core::mem::take(request.as_mut()))
                 .map(pb::wallet_operation_result::Result::from),
         }
     }
@@ -417,18 +431,15 @@ fn operation_response(
             outcome: pb::wallet_operation_response::Outcome::Result(Box::new(
                 pb::WalletOperationResult {
                     result: Some(result),
-                    ..Default::default()
                 },
             ))
             .into(),
-            ..Default::default()
         },
         Err(error) => pb::WalletOperationResponse {
             outcome: pb::wallet_operation_response::Outcome::Error(Box::new(
                 runtime_error_envelope(error.reason),
             ))
             .into(),
-            ..Default::default()
         },
     }
 }

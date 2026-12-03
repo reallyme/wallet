@@ -100,10 +100,11 @@ pub fn notification_outbox_to_proto(
     entry: &wallet::OpenId4VciNotificationOutboxEntry,
 ) -> pb::OpenId4VciNotificationOutboxEntry {
     let mut result = pb::OpenId4VciNotificationOutboxEntry::default();
-    result.credential_issuer = entry.credential_issuer.as_str().to_owned();
-    result.notification_id = entry.notification_id.as_str().to_owned();
-    result.notification_endpoint = entry.notification_endpoint.as_str().to_owned();
-    result.access_token_binding_handle = entry.access_token_binding_handle.as_str().to_owned();
+    result.credential_issuer = entry.credential_issuer.as_str().to_owned().into();
+    result.notification_id = entry.notification_id.as_str().to_owned().into();
+    result.notification_endpoint = entry.notification_endpoint.as_str().to_owned().into();
+    result.access_token_binding_handle =
+        entry.access_token_binding_handle.as_str().to_owned().into();
     result.delivery_state =
         EnumValue::from(notification_delivery_state_to_proto(entry.delivery_state));
     result.delivery_attempts = entry.delivery_attempts;
@@ -121,14 +122,18 @@ pub fn notification_outbox_from_proto(
         .ok_or(ConvertError::new(ConvertErrorReason::MissingRequiredField))
         .and_then(unix_timestamp_from_proto)?;
     Ok(wallet::OpenId4VciNotificationOutboxEntry {
-        credential_issuer: wallet::SignedCredentialIssuer::new(entry.credential_issuer.clone())?,
-        notification_id: wallet::NonEmptyIdentifier::new(entry.notification_id.clone())?,
+        credential_issuer: wallet::SignedCredentialIssuer::new(
+            entry.credential_issuer.as_str().to_owned(),
+        )?,
+        notification_id: wallet::NonEmptyIdentifier::new(
+            entry.notification_id.as_str().to_owned(),
+        )?,
         notification_endpoint: wallet::OpenId4VciNotificationEndpoint::new(
-            entry.notification_endpoint.clone(),
+            entry.notification_endpoint.as_str().to_owned(),
             &entry.credential_issuer,
         )?,
         access_token_binding_handle: wallet::NonEmptyIdentifier::new(
-            entry.access_token_binding_handle.clone(),
+            entry.access_token_binding_handle.as_str().to_owned(),
         )?,
         delivery_state: notification_delivery_state_from_proto(known_enum(entry.delivery_state)?)?,
         delivery_attempts: entry.delivery_attempts,
@@ -140,7 +145,7 @@ pub fn notification_outbox_from_proto(
 #[must_use]
 pub fn issuance_commit_to_proto(commit: &OpenId4VciIssuanceCommit) -> pb::OpenId4VciIssuanceCommit {
     let mut result = canonical_issuance_commit_to_proto(commit);
-    result.request_digest = commit.request_digest().to_vec();
+    result.request_digest = commit.request_digest().to_vec().into();
     result
 }
 
@@ -148,7 +153,7 @@ fn canonical_issuance_commit_to_proto(
     commit: &OpenId4VciIssuanceCommit,
 ) -> pb::OpenId4VciIssuanceCommit {
     let mut result = pb::OpenId4VciIssuanceCommit::default();
-    result.idempotency_key = commit.idempotency_key().to_vec();
+    result.idempotency_key = commit.idempotency_key().to_vec().into();
     result.credential_records = commit
         .credential_records()
         .iter()
@@ -311,7 +316,7 @@ fn validate_snapshot_binding(
 }
 
 fn holder_key_sets_match(
-    snapshot_handles: &[String],
+    snapshot_handles: &[impl AsRef<str>],
     credential_records: &[wallet::CredentialRecord],
 ) -> bool {
     if snapshot_handles.len() != credential_records.len() {
@@ -319,7 +324,7 @@ fn holder_key_sets_match(
     }
     let expected = snapshot_handles
         .iter()
-        .map(String::as_str)
+        .map(AsRef::as_ref)
         .collect::<std::collections::BTreeSet<_>>();
     if expected.len() != snapshot_handles.len() {
         return false;
@@ -346,7 +351,7 @@ fn validate_notification_binding(
             && snapshot.notification_endpoint.is_empty()
             && (snapshot.access_token_binding_handle.is_empty()
                 || wallet::NonEmptyIdentifier::new(
-                    snapshot.access_token_binding_handle.clone(),
+                    snapshot.access_token_binding_handle.as_str().to_owned(),
                 )
                 .is_ok()) =>
         {

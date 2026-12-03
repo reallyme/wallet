@@ -18,10 +18,8 @@ use axum::http::{HeaderName, HeaderValue, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
-use reallyme_openid4vp_wallet::{
-    parse_authorization_request_transport, RequestTransportPolicy, WalletErrorReason,
-};
-use serde::Serialize;
+use reallyme_openid4vp_wallet::{parse_authorization_request_transport, RequestTransportPolicy};
+use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1 as pb;
 use zeroize::Zeroizing;
 
 const DEFAULT_HARNESS_MAX_BODY_BYTES: usize = 64 * 1024;
@@ -51,18 +49,6 @@ const WALLET_ERROR_HTML: &str = r#"<!doctype html>
 </main>
 </body>
 </html>"#;
-const INVALID_REQUEST_BODY: &str =
-    "{\"type\":\"about:blank\",\"title\":\"invalid_request\",\"status\":400,\"error\":\"invalid_request\"}";
-const PAYLOAD_TOO_LARGE_BODY: &str =
-    "{\"type\":\"about:blank\",\"title\":\"payload_too_large\",\"status\":413,\"error\":\"payload_too_large\"}";
-const NOT_FOUND_BODY: &str =
-    "{\"type\":\"about:blank\",\"title\":\"not_found\",\"status\":404,\"error\":\"not_found\"}";
-const UNSUPPORTED_BODY: &str =
-    "{\"type\":\"about:blank\",\"title\":\"unsupported\",\"status\":501,\"error\":\"unsupported\"}";
-const CAPACITY_UNAVAILABLE_BODY: &str =
-    "{\"type\":\"about:blank\",\"title\":\"capacity_unavailable\",\"status\":503,\"error\":\"capacity_unavailable\"}";
-const SERVER_ERROR_BODY: &str =
-    "{\"type\":\"about:blank\",\"title\":\"server_error\",\"status\":500,\"error\":\"server_error\"}";
 
 /// Construction errors for the OIDF wallet harness.
 #[derive(Debug, thiserror::Error, Clone, Copy, PartialEq, Eq)]
@@ -80,6 +66,15 @@ pub enum OidfWalletHarnessError {
     #[error("invalid_host")]
     InvalidHost,
 }
+
+#[path = "oidf_harness_contract.rs"]
+mod oidf_harness_contract;
+#[path = "oidf_harness_problem.rs"]
+mod oidf_harness_problem;
+use oidf_harness_problem::{problem_response, wallet_problem_response, Problem};
+
+#[path = "oidf_harness_json.rs"]
+mod oidf_harness_json;
 
 #[path = "oidf_wallet_flow.rs"]
 mod oidf_wallet_flow;
@@ -135,18 +130,11 @@ async fn handle_health(
     if !state.allows_host(request.headers()) {
         return problem_response(Problem::InvalidRequest);
     }
-    json_message_response(&HealthResponse {
-        status: "ok",
-        service: "oidf_wallet_harness",
-        composed_flow_driver_enabled: state.has_flow_driver(),
+    json_message_response(&pb::OidfHarnessHealthResponse {
+        status: pb::OidfHarnessHealthStatus::OIDF_HARNESS_HEALTH_STATUS_OK.into(),
+        service: "oidf_wallet_harness".into(),
+        composed_flow_driver_enabled: Some(state.has_flow_driver()),
     })
-}
-
-#[derive(Serialize)]
-struct HealthResponse {
-    status: &'static str,
-    service: &'static str,
-    composed_flow_driver_enabled: bool,
 }
 
 async fn handle_authorize_get(
@@ -204,7 +192,7 @@ async fn handle_latest(
         return problem_response(Problem::InvalidRequest);
     }
     match state.latest() {
-        Ok(Some(record)) => json_message_response(&record),
+        Ok(Some(record)) => launch_record_response(&record),
         Ok(None) => problem_response(Problem::NotFound),
         Err(problem) => problem_response(problem),
     }
@@ -324,7 +312,7 @@ async fn handle_launch_input(state: OidfWalletHarnessState, launch_input: String
         Some(FlowRecord::from_outcome(flow_outcome)),
         None,
     ) {
-        Ok(record) => json_message_response(&record),
+        Ok(record) => launch_record_response(&record),
         Err(problem) => problem_response(problem),
     }
 }
@@ -392,7 +380,7 @@ async fn handle_browser_api_launch(
         Some(FlowRecord::from_outcome(flow_outcome)),
         None,
     ) {
-        Ok(record) => json_message_response(&record),
+        Ok(record) => launch_record_response(&record),
         Err(problem) => problem_response(problem),
     }
 }
@@ -407,60 +395,18 @@ async fn read_body_bytes(
         .map_err(|_| Problem::PayloadTooLarge)
 }
 
-#[derive(Clone, Copy)]
-enum Problem {
-    InvalidRequest,
-    NotFound,
-    PayloadTooLarge,
-    Unsupported,
-    CapacityUnavailable,
-    ServerError,
-}
-
-fn wallet_problem_response(_reason: WalletErrorReason) -> Response {
-    problem_response(Problem::InvalidRequest)
-}
-
-fn problem_response(problem: Problem) -> Response {
-    match problem {
-        Problem::InvalidRequest => problem_body(
-            StatusCode::BAD_REQUEST,
-            INVALID_REQUEST_BODY.as_bytes().to_vec(),
-        ),
-        Problem::NotFound => {
-            problem_body(StatusCode::NOT_FOUND, NOT_FOUND_BODY.as_bytes().to_vec())
-        }
-        Problem::PayloadTooLarge => problem_body(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            PAYLOAD_TOO_LARGE_BODY.as_bytes().to_vec(),
-        ),
-        Problem::Unsupported => problem_body(
-            StatusCode::NOT_IMPLEMENTED,
-            UNSUPPORTED_BODY.as_bytes().to_vec(),
-        ),
-        Problem::CapacityUnavailable => problem_body(
-            StatusCode::SERVICE_UNAVAILABLE,
-            CAPACITY_UNAVAILABLE_BODY.as_bytes().to_vec(),
-        ),
-        Problem::ServerError => problem_body(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            SERVER_ERROR_BODY.as_bytes().to_vec(),
-        ),
+fn launch_record_response(record: &oidf_wallet_harness_state::LaunchRecord) -> Response {
+    match record.to_proto() {
+        Ok(message) => json_message_response(&message),
+        Err(problem) => problem_response(problem),
     }
 }
 
-fn json_message_response<M>(message: &M) -> Response
-where
-    M: Serialize,
-{
-    match serde_json::to_vec(message) {
+fn json_message_response<M: oidf_harness_json::HarnessProtoJson>(message: &M) -> Response {
+    match oidf_harness_json::encode(message) {
         Ok(body) => json_response(StatusCode::OK, body),
-        Err(_) => problem_response(Problem::ServerError),
+        Err(problem) => problem_response(problem),
     }
-}
-
-fn problem_body(status: StatusCode, body: Vec<u8>) -> Response {
-    response_with_content_type(status, PROBLEM_JSON, body)
 }
 
 fn json_response(status: StatusCode, body: Vec<u8>) -> Response {

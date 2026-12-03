@@ -12,11 +12,9 @@ fn result_response(result: pb::wallet_operation_result::Result) -> pb::WalletOpe
         outcome: pb::wallet_operation_response::Outcome::Result(Box::new(
             pb::WalletOperationResult {
                 result: Some(result),
-                ..Default::default()
             },
         ))
         .into(),
-        ..Default::default()
     }
 }
 
@@ -37,7 +35,6 @@ fn replay_releases_a_stored_error() {
             RuntimeErrorReason::CredentialRevisionConflict,
         )))
         .into(),
-        ..Default::default()
     };
     assert!(replay_answers_operation(&delete_request(), &response));
 }

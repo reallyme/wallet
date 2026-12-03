@@ -110,14 +110,14 @@ fn every_public_prepared_stage_round_trips_with_authenticated_circuit_identity()
 fn tampered_scope_and_request_binding_fail_decode() {
     let record = fixture(ZkArtifactKind::Witness);
     let mut message = zk_artifact_to_proto(&record);
-    message.claim_scope_digest[0] ^= 1;
+    message.claim_scope_digest.as_mut_slice()[0] ^= 1;
     let error = decode_zk_artifact(&message.encode_to_vec())
         .err()
         .expect("tampered scope rejected");
     assert_eq!(error.reason, ProtoErrorReason::InvalidDto);
 
     let mut message = zk_artifact_to_proto(&record);
-    message.audience_hash[0] ^= 1;
+    message.audience_hash.as_mut_slice()[0] ^= 1;
     let error = decode_zk_artifact(&message.encode_to_vec())
         .err()
         .expect("tampered binding rejected");
@@ -130,7 +130,7 @@ fn malformed_and_oversized_artifacts_fail_before_domain_use() {
     let mut message = zk_artifact_to_proto(&record);
     message
         .credential_record_ids
-        .push("credential-1".to_owned());
+        .push("credential-1".to_owned().into());
     let error = decode_zk_artifact(&message.encode_to_vec())
         .err()
         .expect("duplicate credential rejected");

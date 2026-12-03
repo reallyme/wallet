@@ -15,6 +15,16 @@ map framing and codec failures into `WalletOperationResponse.error` with typed
 details. HTTP status and content encoding remain transport metadata. Connect
 clients and platform bindings belong to Identity.
 
+Operation journals write canonical `OperationReplayRecord` messages bound to
+the request digest. Read-only decoding of previous records preserves committed
+outcomes and consumed-copy markers across upgrades; discarding those records
+could make a single-use operation reusable.
+
+The optional OIDF control plane also uses generated contracts. Its HTTP profile
+projects generated counters to JSON numbers and enum symbols to lowercase
+names. Embedded Digital Credentials API requests and Apple/Google Wallet
+artifacts retain the external standards' required formats.
+
 | Boundary | Limit |
 | --- | --- |
 | Wallet protobuf message | 2,097,152 bytes (2 MiB) |

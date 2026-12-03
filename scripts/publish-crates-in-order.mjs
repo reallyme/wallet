@@ -387,6 +387,11 @@ if (mode === MODE_ORDER) {
 const unpackDirectory = path.join(packageDirectory, "release-preflight");
 
 function packageApprovedWorkspace() {
+  // Cargo's include lists can override Git exclusions. Check both source
+  // history and the resulting archive bytes before extracting or uploading.
+  const privacyScript = fileURLToPath(new URL("./check_repository_privacy.py", import.meta.url));
+  const sourcePrivacy = run("python3", ["-B", privacyScript, "--worktree", "--history", "HEAD"]);
+  if (sourcePrivacy.status !== 0) process.exit(sourcePrivacy.status ?? 1);
   // This workspace intentionally contains source-only implementation crates.
   // Package the reviewed set as one workspace operation so Cargo can normalize
   // dependencies whose earlier versions do not exist in the registry yet.
@@ -404,6 +409,23 @@ function packageApprovedWorkspace() {
   const packageResult = run("cargo", packageArgs);
   if (packageResult.status !== 0) {
     process.exit(packageResult.status ?? 1);
+  }
+  const expectedArchives = new Set(ordered.map((pkg) => `${pkg.name}-${pkg.version}.crate`));
+  if (fs.readdirSync(packageDirectory).some((name) => name.endsWith(".crate") && !expectedArchives.has(name))) {
+    console.error("package directory contains archives outside the reviewed release set");
+    process.exit(1);
+  }
+  for (const pkg of ordered) {
+    if (typeof pkg.manifest_path !== "string") {
+      console.error("package manifest privacy boundary is invalid");
+      process.exit(1);
+    }
+    const prefix = path.relative(process.cwd(), path.dirname(pkg.manifest_path)).split(path.sep).join("/");
+    const archivePrivacy = run("python3", [
+      "-B", privacyScript, "--archive", path.join(packageDirectory, `${pkg.name}-${pkg.version}.crate`),
+      "--prefix", prefix,
+    ]);
+    if (archivePrivacy.status !== 0) process.exit(archivePrivacy.status ?? 1);
   }
 }
 

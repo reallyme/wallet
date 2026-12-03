@@ -34,9 +34,7 @@ fn receipt_audit_messages_are_zeroizing_and_round_trip_at_the_size_limit() -> Re
     requires_zeroize::<pb::QtspDecisionAuditRecord>();
 
     let mut message = audit_message()?;
-    message
-        .signed_receipt
-        .resize(MAX_QTSP_DECISION_RECEIPT_BYTES, 0xa5);
+    message.signed_receipt = vec![0xa5; MAX_QTSP_DECISION_RECEIPT_BYTES].into();
     let encoded = encode_qtsp_decision_audit_record(&message)?;
     assert_eq!(decode_qtsp_decision_audit_record(&encoded)?, message);
     Ok(())
@@ -58,9 +56,7 @@ fn invalid_bounded_and_noncanonical_audit_records_fail_closed() -> Result<(), Te
         decode_qtsp_decision_audit_record(&unknown),
         Err(error) if error.reason == ProtoErrorReason::UnknownFieldLimitExceeded
     ));
-    message
-        .signed_receipt
-        .resize(MAX_QTSP_DECISION_RECEIPT_BYTES + 1, 0xa5);
+    message.signed_receipt = vec![0xa5; MAX_QTSP_DECISION_RECEIPT_BYTES + 1].into();
     assert!(matches!(
         encode_qtsp_decision_audit_record(&message),
         Err(error) if error.reason == ProtoErrorReason::InvalidDto
@@ -91,11 +87,10 @@ fn audit_key_scopes_the_wallet_and_excludes_outcome() -> Result<(), TestError> {
 fn audit_message() -> Result<pb::QtspDecisionAuditRecord, TestError> {
     Ok(pb::QtspDecisionAuditRecord {
         decision: MessageField::some(qtsp_decision_record_to_proto(&decision()?)),
-        wallet_instance_id: "unit".to_owned(),
-        policy_sha256: vec![1; 32],
-        evidence_sha256: vec![2; 32],
-        signed_receipt: vec![3; 32],
-        __buffa_unknown_fields: Default::default(),
+        wallet_instance_id: "unit".to_owned().into(),
+        policy_sha256: vec![1; 32].into(),
+        evidence_sha256: vec![2; 32].into(),
+        signed_receipt: vec![3; 32].into(),
     })
 }
 

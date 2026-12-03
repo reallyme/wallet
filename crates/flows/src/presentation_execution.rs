@@ -14,8 +14,7 @@ use reallyme_wallet_lifecycle::{
     wallet_execution_input_commitment, WalletExecutionAuthorization, WalletExecutionFence,
     WalletExecutionGeneration, WalletExecutionKind,
 };
-use reallyme_wallet_log::chain_transaction_log_entry;
-use reallyme_wallet_storage::{StorageErrorReason, TransactionLogStore};
+use reallyme_wallet_storage::TransactionLogStore;
 use reallyme_wallet_types::{
     ConsentCapture, ConsentScope, DisclosedAttribute, NonEmptyIdentifier, TransactionLogEntry,
     TransactionLogEntryId, TransactionPurpose, UnixTimestamp,
@@ -27,14 +26,20 @@ use crate::{
     PresentationState,
 };
 
+#[path = "append_presentation_audit.rs"]
+mod audit;
+pub use audit::DispatchedPresentation;
+use audit::{append_audit, audit_rejected, presentation_audit_id};
+
 #[path = "presentation_execution_error.rs"]
 mod error;
+#[path = "presentation_reconciliation_journal.rs"]
+mod journal;
 
 pub use error::{
     PresentationExecutionError, PresentationExecutionErrorReason, PresentationExecutionResult,
 };
-
-const PRESENTATION_AUDIT_DOMAIN: &[u8] = b"reallyme.wallet/presentation-audit/v1";
+pub use journal::PresentationReconciliationJournal;
 
 #[derive(PartialEq, Eq, ZeroizeOnDrop)]
 pub(crate) struct PresentationGeneration {
@@ -144,15 +149,7 @@ pub fn prepare_fenced_direct_post(
         body.as_slice(),
     ])
     .map_err(|_| refused())?;
-    let audit_digest = wallet_execution_input_commitment(&[
-        PRESENTATION_AUDIT_DOMAIN,
-        generation.wallet.as_str().as_bytes(),
-        &operation_id,
-    ])
-    .map_err(|_| refused())?;
-    let audit_id =
-        TransactionLogEntryId::new(reallyme_codec::base64url::bytes_to_base64url(&audit_digest))
-            .map_err(|_| refused())?;
+    let audit_id = presentation_audit_id(&generation.wallet, &operation_id)?;
     let authorization = WalletExecutionAuthorization::new(
         generation.wallet.clone(),
         generation.generation,
@@ -207,6 +204,45 @@ impl FencedDirectPost {
             &[u8],
         ) -> PresentationExecutionResult<T>,
     ) -> PresentationExecutionResult<PresentationDispatch<T>> {
+        self.dispatch_with_optional_journal(fence, clock, None, transport)
+    }
+
+    /// Commit recovery context to protected storage before sending the response.
+    ///
+    /// The transport must return success only for terminal acceptance of the
+    /// exact submission.
+    ///
+    /// Keep the journal entry until both the audit append and reservation completion
+    /// are durable. After a restart, use it with [PendingPresentation::restore_from_journal]
+    /// and an authenticated, read-only acceptance lookup.
+    ///
+    /// Reservation precedes the journal write. An exit between those commits can
+    /// leave an open reservation, but the transport has not run at that point.
+    pub fn dispatch_with_recovery_journal<T>(
+        self,
+        fence: &dyn WalletExecutionFence,
+        clock: &dyn TrustedConsentClock,
+        journal: &mut dyn PresentationReconciliationJournal,
+        transport: impl FnOnce(
+            &WalletExecutionAuthorization,
+            &str,
+            &[u8],
+        ) -> PresentationExecutionResult<T>,
+    ) -> PresentationExecutionResult<PresentationDispatch<T>> {
+        self.dispatch_with_optional_journal(fence, clock, Some(journal), transport)
+    }
+
+    fn dispatch_with_optional_journal<T>(
+        self,
+        fence: &dyn WalletExecutionFence,
+        clock: &dyn TrustedConsentClock,
+        journal: Option<&mut dyn PresentationReconciliationJournal>,
+        transport: impl FnOnce(
+            &WalletExecutionAuthorization,
+            &str,
+            &[u8],
+        ) -> PresentationExecutionResult<T>,
+    ) -> PresentationExecutionResult<PresentationDispatch<T>> {
         let scope = self.disclosure.disclosed_scope();
         let mut disclosed_attributes = Vec::new();
         disclosed_attributes
@@ -240,6 +276,7 @@ impl FencedDirectPost {
             clock,
             captured_at,
             self.disclosure.valid_until(),
+            journal,
             |authorization, endpoint| transport(authorization, endpoint, &self.body),
         )
     }
@@ -275,17 +312,42 @@ fn dispatch_and_record<T>(
     clock: &dyn TrustedConsentClock,
     captured_at: UnixTimestamp,
     valid_until: UnixTimestamp,
+    journal: Option<&mut dyn PresentationReconciliationJournal>,
     transport: impl FnOnce(&WalletExecutionAuthorization, &str) -> PresentationExecutionResult<T>,
 ) -> PresentationExecutionResult<PresentationDispatch<T>> {
-    let (output, sent_at) = dispatch_at_generation(
+    let output = dispatch_at_generation(
         fence,
         &pending.authorization,
         clock,
         captured_at,
         valid_until,
-        || Ok(transport(&pending.authorization, &pending.endpoint)),
+        |started_at| {
+            pending.entry.occurred_at = started_at;
+            if let Some(journal) = journal {
+                if let Err(error) = journal::persist(
+                    journal,
+                    &pending.authorization,
+                    &pending.endpoint,
+                    &pending.entry,
+                ) {
+                    // We have not called the transport. Retire the reservation even
+                    // if the adapter lost the acknowledgement of its journal write.
+                    fence
+                        .finish_execution(&pending.authorization)
+                        .map_err(|_| refused())?;
+                    return Err(error);
+                }
+                let dispatch_time = clock.now();
+                if dispatch_time < started_at || dispatch_time >= valid_until {
+                    fence
+                        .finish_execution(&pending.authorization)
+                        .map_err(|_| refused())?;
+                    return Err(expired());
+                }
+            }
+            Ok(transport(&pending.authorization, &pending.endpoint))
+        },
     )?;
-    pending.entry.occurred_at = sent_at;
     Ok(match output {
         Ok(output) => PresentationDispatch::Accepted(DispatchedPresentation {
             output,
@@ -377,28 +439,8 @@ fn acceptance_matches(
 }
 
 #[cfg(kani)]
-mod proofs {
-    use super::acceptance_matches;
-
-    #[kani::proof]
-    #[kani::unwind(34)]
-    fn acceptance_requires_exact_operation_and_input() {
-        let (expected_operation, expected_input): ([u8; 32], [u8; 32]) = kani::any();
-        let (actual_operation, actual_input): ([u8; 32], [u8; 32]) = kani::any();
-        let operation_matches = expected_operation == actual_operation;
-        let input_matches = expected_input == actual_input;
-        let accepted = acceptance_matches(
-            &expected_operation,
-            &expected_input,
-            &actual_operation,
-            &actual_input,
-        );
-        assert_eq!(accepted, operation_matches && input_matches);
-        kani::cover!(accepted);
-        kani::cover!(operation_matches && !input_matches);
-        kani::cover!(!operation_matches && input_matches);
-    }
-}
+#[path = "presentation_acceptance_proof_tests.rs"]
+mod proofs;
 
 fn dispatch_at_generation<T>(
     fence: &dyn WalletExecutionFence,
@@ -406,8 +448,8 @@ fn dispatch_at_generation<T>(
     clock: &dyn TrustedConsentClock,
     captured_at: UnixTimestamp,
     valid_until: UnixTimestamp,
-    dispatch: impl FnOnce() -> PresentationExecutionResult<T>,
-) -> PresentationExecutionResult<(T, UnixTimestamp)> {
+    dispatch: impl FnOnce(UnixTimestamp) -> PresentationExecutionResult<T>,
+) -> PresentationExecutionResult<T> {
     let checked_at = clock.now();
     if checked_at < captured_at || checked_at >= valid_until {
         return Err(expired());
@@ -423,84 +465,7 @@ fn dispatch_at_generation<T>(
             .map_err(|_| refused())?;
         return Err(expired());
     }
-    let output = dispatch()?;
-    Ok((output, sent_at))
-}
-
-/// A successful dispatch and its fixed user-visible audit metadata.
-pub struct DispatchedPresentation<T> {
-    output: T,
-    entry: TransactionLogEntry,
-    authorization: WalletExecutionAuthorization,
-    audited: bool,
-}
-
-impl<T> DispatchedPresentation<T> {
-    /// Return the terminal result after the matching audit record is durable.
-    pub fn output(&self) -> PresentationExecutionResult<&T> {
-        if !self.audited {
-            return Err(audit_rejected());
-        }
-        Ok(&self.output)
-    }
-
-    /// Append the exact accepted presentation and finish its execution reservation.
-    ///
-    /// Only a confirmed dispatch creates this receipt. A lost append response can be retried
-    /// with the same receipt and identity, even after other log entries have been appended.
-    pub fn complete_audit(
-        &mut self,
-        fence: &dyn WalletExecutionFence,
-        store: &mut dyn TransactionLogStore,
-    ) -> PresentationExecutionResult<()> {
-        append_audit(&self.entry, store)?;
-        fence
-            .finish_execution(&self.authorization)
-            .map_err(|_| audit_rejected())?;
-        self.audited = true;
-        Ok(())
-    }
-}
-
-fn append_audit(
-    entry: &TransactionLogEntry,
-    store: &mut dyn TransactionLogStore,
-) -> PresentationExecutionResult<()> {
-    match store.get_transaction_log_entry(&entry.id) {
-        Ok(existing) => return require_same_audit(entry, &existing),
-        Err(error) if error.reason == StorageErrorReason::RecordNotFound => {}
-        Err(_) => return Err(audit_rejected()),
-    }
-    let (sequence, hash) = store.transaction_log_head().map_err(|_| audit_rejected())?;
-    let next = sequence.checked_add(1).ok_or_else(audit_rejected)?;
-    let chained =
-        chain_transaction_log_entry(entry.clone(), next, hash).map_err(|_| audit_rejected())?;
-    if store.append_transaction_log_entry(chained).is_ok() {
-        return Ok(());
-    }
-    let existing = store
-        .get_transaction_log_entry(&entry.id)
-        .map_err(|_| audit_rejected())?;
-    require_same_audit(entry, &existing)
-}
-
-fn require_same_audit(
-    expected: &TransactionLogEntry,
-    actual: &TransactionLogEntry,
-) -> PresentationExecutionResult<()> {
-    if expected.id != actual.id
-        || expected.purpose != actual.purpose
-        || expected.relying_party_id != actual.relying_party_id
-        || expected.disclosed_attributes != actual.disclosed_attributes
-        || expected.occurred_at != actual.occurred_at
-    {
-        return Err(audit_rejected());
-    }
-    reallyme_wallet_log::validate_transaction_log_entry(actual).map_err(|_| audit_rejected())
-}
-
-const fn audit_rejected() -> PresentationExecutionError {
-    PresentationExecutionError::new(PresentationExecutionErrorReason::AuditRejected)
+    dispatch(sent_at)
 }
 
 const fn expired() -> PresentationExecutionError {

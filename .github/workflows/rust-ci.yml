@@ -5,30 +5,18 @@
 name: Rust CI
 
 env:
-  CARGO_AUDIT_VERSION: 0.22.2
-  CARGO_DENY_VERSION: 0.20.2
-  CARGO_NEXTEST_VERSION: 0.9.140
-  CARGO_SEMVER_CHECKS_VERSION: 0.50.0
+  CARGO_AUDIT_VERSION: 0.23.0
+  CARGO_NEXTEST_VERSION: 0.9.152
+  CARGO_SEMVER_CHECKS_VERSION: 0.52.0
 
 on:
-  workflow_dispatch:
-  pull_request:
-    paths-ignore:
-      - "**/*.md"
-  push:
-    branches:
-      - main
-    # Release preflight requires a successful CI run for the exact release
-    # commit. Dispatch this workflow manually if that commit only changes Markdown.
-    paths-ignore:
-      - "**/*.md"
+  workflow_call:
+    outputs:
+      verified_sha:
+        value: ${{ jobs.verified.outputs.verified_sha }}
 
 permissions:
   contents: read
-
-concurrency:
-  group: rust-ci-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   semver:
@@ -39,27 +27,25 @@ jobs:
       - name: Checkout wallet
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: wallet
           persist-credentials: false
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
       - name: Install Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: wallet
+          workspaces: .
           cache-bin: false
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-semver-checks@${{ env.CARGO_SEMVER_CHECKS_VERSION }}
       - name: Check public crate versions against crates.io
-        working-directory: wallet
         run: node scripts/check-published-semver.mjs
 
   rust:
@@ -70,114 +56,135 @@ jobs:
       - name: Checkout wallet
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: wallet
           fetch-depth: 0
           persist-credentials: false
       - name: Checkout release-readiness runner
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: reallyme/release-readiness
-          ref: 18a6d91d99837e80f92e41fe04effb0b043d754e
-          path: wallet/.release-readiness
+          ref: 6586332b039ac6ca9723bc09bfc3003359132a6f
+          path: .release-readiness
           persist-credentials: false
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
       - name: Install Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: wallet
+          workspaces: .
           cache-bin: false
       - name: Install nextest
-        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest@${{ env.CARGO_NEXTEST_VERSION }}
       - name: Install cargo-deny
-        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
-          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
+          tool: cargo-deny@0.22.2
+          fallback: none
       - name: Install cargo-audit
-        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-audit@${{ env.CARGO_AUDIT_VERSION }}
       - name: Check CI lane ownership
-        working-directory: wallet
         run: node scripts/check_ci_lane_ownership.mjs
       - name: Format
-        working-directory: wallet
         run: cargo fmt --check
       - name: Check all features with warnings denied
-        working-directory: wallet
         env:
           RUSTFLAGS: -Dwarnings
         run: cargo check --locked --workspace --all-features
       - name: Clippy
-        working-directory: wallet
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: Test native lane
-        working-directory: wallet
         run: cargo nextest run --locked --workspace --no-default-features --features native
-      - name: Test all features
-        working-directory: wallet
-        run: cargo nextest run --locked --workspace --all-features
+      - name: Test on the release toolchain
+        run: cargo +1.100.1 test --locked --workspace --all-features
       - name: Build documentation
-        working-directory: wallet
         env:
           RUSTDOCFLAGS: -Dwarnings
         run: cargo doc --locked --workspace --no-deps --all-features
       - name: Check wasm32 lane
-        working-directory: wallet
         run: node scripts/check_rust_release_policy.mjs --check-wasm
       - name: Check every intended Rust package surface
-        working-directory: wallet
         run: node scripts/check_rust_package_surfaces.mjs
       - name: Check shared release readiness policy
-        working-directory: wallet
         run: node .release-readiness/scripts/run-consumer-check.mjs --policy-only
       - name: Test release tooling
-        working-directory: wallet
         run: node --test scripts/*.test.mjs
-      - name: Dependency policy
-        working-directory: wallet
-        run: cargo deny --locked check
+      - name: Check locked dependencies
+        run: cargo +1.100.1 deny --locked --workspace --all-features --config deny.toml check advisories licenses sources
+      - name: Dependency duplicate policy
+        run: cargo deny --locked check bans
       - name: Fuzz dependency policy
-        working-directory: wallet
         run: cargo deny --locked --manifest-path fuzz/Cargo.toml --config fuzz/deny.toml check
       - name: Security advisory audit
-        working-directory: wallet
         run: scripts/audit_committed_lockfiles.sh
 
   msrv:
-    name: published crates on Rust 1.99
+    name: published crates on Rust 1.100
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout wallet
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: wallet
           persist-credentials: false
       - name: Install minimum supported Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: 1.99.0
+          toolchain: 1.100.0
       - name: Install Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
       - name: Check published crates at the declared MSRV
-        working-directory: wallet
         env:
           RUSTFLAGS: -Dwarnings
-          RUSTUP_TOOLCHAIN: 1.99.0
+          RUSTUP_TOOLCHAIN: 1.100.0
         run: node scripts/check_rust_release_policy.mjs --check-msrv
+
+      - name: Test reallyme-wallet-types at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-types --all-features
+      - name: Test reallyme-wallet-keystore at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-keystore --all-features
+      - name: Test reallyme-wallet-lifecycle at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-lifecycle --all-features
+      - name: Test reallyme-wallet-log at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-log --all-features
+      - name: Test reallyme-wallet-attestation at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-attestation --all-features
+      - name: Test reallyme-wallet-storage at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-storage --all-features
+      - name: Test reallyme-wallet-render at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-render --all-features
+      - name: Test reallyme-wallet-inventory at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-inventory --all-features
+      - name: Test reallyme-wallet-consent at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-consent --all-features
+      - name: Test reallyme-wallet-proto at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-proto --all-features
+      - name: Test reallyme-wallet-flows at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-flows --all-features
+      - name: Test reallyme-wallet-proto-codec at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-proto-codec --all-features
+      - name: Test reallyme-wallet-zk at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-zk --all-features
+      - name: Test reallyme-wallet-runtime at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-runtime --all-features
+      - name: Test reallyme-wallet-http at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-http --all-features
+      - name: Test reallyme-wallet-provider at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet-provider --all-features
+      - name: Test reallyme-wallet at its declared MSRV
+        run: cargo +1.100.0 test --locked --package reallyme-wallet --all-features
 
   package-archives:
     name: Inspect and test normalized crate archives
@@ -187,16 +194,25 @@ jobs:
       - name: Checkout wallet
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: wallet
           persist-credentials: false
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: 1.100.0
+          toolchain: 1.100.1
       - name: Install Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
       - name: Inspect and test normalized crate archives
-        working-directory: wallet
         run: node scripts/publish-crates-in-order.mjs inspect
+
+  verified:
+    name: Record verified source
+    needs: [semver, rust, msrv, package-archives]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      verified_sha: ${{ github.sha }}
+    steps:
+      - name: Require successful verification
+        run: test -n "$GITHUB_SHA"

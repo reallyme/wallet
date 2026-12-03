@@ -129,8 +129,8 @@ fn a_cached_copy_claim_cannot_replay_after_suspension() -> Result<(), TestError>
         .insert("credential-1".to_owned(), presentation_copy()?);
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut claim = pb::ClaimPresentationCopyRequest::default();
-    claim.credential_id = "credential-1".to_owned();
-    claim.copy_id = "copy-1".to_owned();
+    claim.credential_id = "credential-1".to_owned().into();
+    claim.copy_id = "copy-1".to_owned().into();
     claim.policy = super::EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     let request = mutating_operation_request(claim.into());
     let first = runtime.execute_operation(request.clone());
@@ -162,8 +162,8 @@ fn an_unbound_claim_does_not_reserve_an_idempotency_key() -> Result<(), TestErro
         .insert("credential-1".to_owned(), presentation_copy()?);
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut claim = pb::ClaimPresentationCopyRequest::default();
-    claim.credential_id = "credential-1".to_owned();
-    claim.copy_id = "copy-1".to_owned();
+    claim.credential_id = "credential-1".to_owned().into();
+    claim.copy_id = "copy-1".to_owned().into();
     claim.policy = super::EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
 
     let response = runtime.execute_operation(mutating_operation_request(claim.into()));
@@ -195,9 +195,7 @@ fn protobuf_entitlement_operation_rejects_forged_registration_claims() -> Result
             requested_scope: MessageField::some(consent_scope_to_proto(&scope)),
             now: MessageField::some(pb::UnixTimestamp {
                 seconds: timestamp()?.as_seconds(),
-                ..pb::UnixTimestamp::default()
             }),
-            ..pb::EvaluateVerifierEntitlementRequest::default()
         }
         .into(),
     );
@@ -218,7 +216,6 @@ fn operation_executor_rejects_forged_credential_receipt() -> Result<(), TestErro
     let request = mutating_operation_request(
         pb::PutCredentialRecordRequest {
             record: MessageField::some(credential_record_to_proto(&credential_record()?)),
-            ..Default::default()
         }
         .into(),
     );
@@ -242,8 +239,8 @@ fn once_only_copy_replay_never_returns_the_copy_again() -> Result<(), TestError>
         .insert("credential-1".to_owned(), presentation_copy()?);
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut claim = pb::ClaimPresentationCopyRequest::default();
-    claim.credential_id = "credential-1".to_owned();
-    claim.copy_id = "copy-1".to_owned();
+    claim.credential_id = "credential-1".to_owned().into();
+    claim.copy_id = "copy-1".to_owned().into();
     claim.policy = super::EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     let request = mutating_operation_request(claim.into());
 
@@ -255,7 +252,10 @@ fn once_only_copy_replay_never_returns_the_copy_again() -> Result<(), TestError>
     let journal_entry = runtime.backend().journal.get(&[0xA5; 32]);
     assert!(
         matches!(journal_entry, Some(JournalEntry::Complete { response, .. })
-        if response.starts_with(b"RMWRP002") && response.len() < 512 && !response.windows(16).any(|part| part == [3; 16]))
+        if reallyme_wallet_proto_codec::operation_replay::decode_operation_replay_record(response)
+            .is_ok_and(|record| matches!(record.outcome.as_ref(),
+                Some(pb::operation_replay_record::Outcome::ConsumedPresentationClaim(_))))
+            && response.len() < 512 && !response.windows(16).any(|part| part == [3; 16]))
     );
 
     let replay = runtime.execute_operation(request);
@@ -276,8 +276,8 @@ fn oversized_post_claim_response_commits_a_terminal_error() -> Result<(), TestEr
     backend.copies.insert("credential-1".to_owned(), copy);
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut claim = pb::ClaimPresentationCopyRequest::default();
-    claim.credential_id = "credential-1".to_owned();
-    claim.copy_id = "copy-1".to_owned();
+    claim.credential_id = "credential-1".to_owned().into();
+    claim.copy_id = "copy-1".to_owned().into();
     claim.policy = super::EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     let request = mutating_operation_request(claim.into());
 
@@ -304,7 +304,7 @@ fn canonical_mutation_requires_a_nonzero_fixed_size_idempotency_key() -> Result<
         ..MemoryBackend::default()
     });
     let mut missing = create_lifecycle_operation_request(0x21, "credential-1")?;
-    missing.idempotency_key = Vec::new();
+    missing.idempotency_key = Vec::new().into();
 
     let missing_response = runtime.execute_operation(missing);
     assert!(response_has_runtime_reason(
@@ -315,7 +315,7 @@ fn canonical_mutation_requires_a_nonzero_fixed_size_idempotency_key() -> Result<
 
     for invalid_key in [vec![0x11; 31], vec![0_u8; 32], vec![0x11; 33]] {
         let mut request = create_lifecycle_operation_request(0x22, "credential-1")?;
-        request.idempotency_key = invalid_key;
+        request.idempotency_key = invalid_key.into();
         let response = runtime.execute_operation(request);
         assert!(response_has_runtime_reason(
             &response,
@@ -331,9 +331,9 @@ fn canonical_mutation_requires_a_nonzero_fixed_size_idempotency_key() -> Result<
 fn canonical_read_rejects_an_idempotency_key() -> Result<(), TestError> {
     let mut runtime = WalletCoreRuntime::new(active_backend()?);
     let mut get = pb::GetCredentialRecordRequest::default();
-    get.credential_id = "credential-1".to_owned();
+    get.credential_id = "credential-1".to_owned().into();
     let mut request = read_operation_request(get.into());
-    request.idempotency_key = vec![0x33; 32];
+    request.idempotency_key = vec![0x33; 32].into();
 
     let response = runtime.execute_operation(request);
 
@@ -369,6 +369,10 @@ fn canonical_mutation_replay_returns_the_exact_response_without_reexecution(
 }
 
 #[test]
+#[allow(
+    deprecated,
+    reason = "Legacy wire timestamps are exercised as untrusted inputs."
+)]
 fn lifecycle_replay_ignores_legacy_caller_time() -> Result<(), TestError> {
     let mut backend = MemoryBackend::default();
     backend
@@ -381,7 +385,7 @@ fn lifecycle_replay_ignores_legacy_caller_time() -> Result<(), TestError> {
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut transition = pb::ApplyWalletLifecycleEventRequest::default();
-    transition.wallet_instance_id = "wallet-unit-1".to_owned();
+    transition.wallet_instance_id = "wallet-unit-1".to_owned().into();
     transition.event = super::EnumValue::from(
         pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING,
     );
@@ -391,12 +395,8 @@ fn lifecycle_replay_ignores_legacy_caller_time() -> Result<(), TestError> {
     let mut replay_transition = transition.clone();
     transition.now = MessageField::some(pb::UnixTimestamp {
         seconds: 4_102_444_800,
-        ..Default::default()
     });
-    replay_transition.now = MessageField::some(pb::UnixTimestamp {
-        seconds: 11,
-        ..Default::default()
-    });
+    replay_transition.now = MessageField::some(pb::UnixTimestamp { seconds: 11 });
 
     let first = runtime.execute_operation(mutating_operation_request(transition.into()));
     let replay = runtime.execute_operation(mutating_operation_request(replay_transition.into()));
@@ -508,10 +508,9 @@ fn idempotency_key_reuse_for_a_different_request_fails_closed() -> Result<(), Te
     );
     let changed = pb::PutWalletLifecycleRecordRequest {
         record: MessageField::some(super::wallet_lifecycle_record_to_proto(&changed_record)),
-        ..Default::default()
     };
     let mut changed_request = mutating_operation_request(changed.into());
-    changed_request.idempotency_key = vec![0x55; 32];
+    changed_request.idempotency_key = vec![0x55; 32].into();
     let conflict = runtime.execute_operation(changed_request);
 
     assert!(response_has_runtime_reason(
@@ -581,7 +580,7 @@ fn operation_executor_returns_typed_error_for_missing_variant() {
     let response = runtime.execute_operation(pb::WalletOperationRequest::default());
 
     assert!(matches!(
-        response.outcome,
+        response.outcome.as_ref(),
         Some(pb::wallet_operation_response::Outcome::Error(error))
             if matches!(
                 error.wallet.as_option(),
@@ -602,13 +601,13 @@ fn operation_executor_returns_typed_error_for_missing_variant() {
 fn operation_executor_preserves_backend_failure_category() -> Result<(), TestError> {
     let mut runtime = WalletCoreRuntime::new(active_backend()?);
     let mut get = pb::GetCredentialRecordRequest::default();
-    get.credential_id = "missing-credential".to_owned();
+    get.credential_id = "missing-credential".to_owned().into();
     let request = read_operation_request(get.into());
 
     let response = runtime.execute_operation(request);
 
     assert!(matches!(
-        response.outcome,
+        response.outcome.as_ref(),
         Some(pb::wallet_operation_response::Outcome::Error(error))
             if matches!(
                 error.wallet.as_option(),
@@ -634,7 +633,6 @@ fn versioned_byte_adapter_rejects_forged_credential_receipt() -> Result<(), Test
     let request = mutating_operation_request(
         pb::PutCredentialRecordRequest {
             record: MessageField::some(credential_record_to_proto(&credential_record()?)),
-            ..Default::default()
         }
         .into(),
     );
@@ -696,7 +694,7 @@ fn versioned_byte_adapter_encodes_domain_error_response() -> Result<(), TestErro
         .map_err(|_| TestError::OperationCodec)?;
 
     assert!(matches!(
-        response.outcome,
+        response.outcome.as_ref(),
         Some(pb::wallet_operation_response::Outcome::Error(_))
     ));
     Ok(())

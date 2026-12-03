@@ -94,9 +94,41 @@ pub struct OpenId4VciIssuanceSession {
     pub(crate) credential_response: Option<CredentialResponse>,
     pub(crate) deferred_issuance: Option<DeferredIssuanceStatus>,
     pub(crate) access_token_binding_handle: Option<NonEmptyIdentifier>,
+    pub(crate) authorized_credential_dataset: Option<crate::CredentialDatasetIdentifier>,
 }
 
 impl OpenId4VciIssuanceSession {
+    /// Return the approved configuration of the recorded credential request.
+    ///
+    /// The request may use a token-authorized dataset selector on the wire.
+    #[must_use]
+    pub fn requested_credential_configuration_id(&self) -> Option<&str> {
+        self.credential_request
+            .as_ref()
+            .and_then(|request| self.request_configuration(request))
+    }
+
+    pub(crate) fn request_configuration(&self, request: &CredentialRequest) -> Option<&str> {
+        match (
+            self.authorized_credential_dataset.as_ref(),
+            request.credential_identifier.as_deref(),
+            request.credential_configuration_id.as_deref(),
+        ) {
+            (Some(expected), Some(identifier), None) if expected.as_str() == identifier => {
+                match self.credential_configuration_ids.as_slice() {
+                    [configuration] => Some(configuration.as_str()),
+                    _ => None,
+                }
+            }
+            (None, None, Some(requested)) => self
+                .credential_configuration_ids
+                .iter()
+                .find(|configuration| configuration.as_str() == requested)
+                .map(String::as_str),
+            _ => None,
+        }
+    }
+
     /// Borrow the immutable authenticated nonce binding retained in snapshots.
     pub const fn issuer_nonce_binding(&self) -> Option<&reallyme_wallet_types::IssuerNonceBinding> {
         self.issuer_nonce_binding.as_ref()

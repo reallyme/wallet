@@ -14,15 +14,16 @@ use reallyme_wallet_types::{NonEmptyIdentifier, UnixTimestamp, WalletTypesError}
 use serde_json::json;
 
 use crate::exchange_pre_authorized_token::test_support::token_handle_for_session;
+use crate::issue::record_openid4vci_credential_response;
 use crate::record_issuance_token_exchange::record_openid4vci_token_exchanged;
 use crate::test_support::{prepared_credential_request, start_authorization_code_issuance};
 use crate::{
     bind_openid4vci_wallet_unit_attestation, build_openid4vci_deferred_credential_request,
     poll_openid4vci_deferred_credential, record_openid4vci_authorized, record_openid4vci_consent,
     record_openid4vci_credential_request as record_verified_credential_request,
-    record_openid4vci_credential_response, CredentialProofBinding, CredentialRequestProofBinding,
-    CredentialRequestProofVerifier, FlowError, FlowErrorReason, FlowResult, IssuanceState,
-    OpenId4VciAccessTokenHandle, OpenId4VciDeferredCredentialRequester, OpenId4VciIssuanceSession,
+    CredentialProofBinding, CredentialRequestProofBinding, CredentialRequestProofVerifier,
+    FlowError, FlowErrorReason, FlowResult, IssuanceState, OpenId4VciAccessTokenHandle,
+    OpenId4VciDeferredCredentialRequester, OpenId4VciIssuanceSession,
     PreparedOpenId4VciCredentialRequest,
 };
 

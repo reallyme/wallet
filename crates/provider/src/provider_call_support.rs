@@ -24,7 +24,6 @@ pub(crate) fn provider_request(
 pub(crate) fn revision_to_proto(revision: RecordRevision) -> pb::RecordRevision {
     pb::RecordRevision {
         value: revision.value(),
-        ..Default::default()
     }
 }
 
@@ -144,3 +143,10 @@ pub(crate) fn map_provider_error(
 #[cfg(test)]
 #[path = "provider_call_support_tests.rs"]
 mod tests;
+
+// Identifier constructors own and wipe rejected text. Transfer its allocation
+// directly into that domain boundary without creating an intermediate clone.
+pub(crate) fn take_proto_text(value: &mut reallyme_wallet_proto::SecretString) -> String {
+    let mut owner = core::mem::take(value).into_zeroizing();
+    core::mem::take(&mut *owner)
+}

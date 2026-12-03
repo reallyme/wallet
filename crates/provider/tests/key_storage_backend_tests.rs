@@ -53,13 +53,10 @@ impl ProviderTransport for DidStorageTransport {
 
         let mut saved = pb::SaveDidStorageRecordProviderResponse::default();
         saved.record_id = match self.response {
-            SaveResponse::Exact => record_id.to_owned(),
-            SaveResponse::WrongRecord => "wrong-record".to_owned(),
+            SaveResponse::Exact => record_id.to_owned().into(),
+            SaveResponse::WrongRecord => "wrong-record".to_owned().into(),
         };
-        saved.revision = MessageField::some(pb::RecordRevision {
-            value: 1,
-            ..Default::default()
-        });
+        saved.revision = MessageField::some(pb::RecordRevision { value: 1 });
         let mut result = pb::WalletProviderResult::default();
         result.result = saved.into();
         let mut response = pb::WalletProviderResponse::default();
@@ -152,15 +149,12 @@ fn backend(
 #[allow(clippy::field_reassign_with_default)]
 fn did_record() -> pb::DidStorageRecord {
     let mut record = pb::DidStorageRecord::default();
-    record.record_id = "did-record-provider-1".to_owned();
+    record.record_id = "did-record-provider-1".to_owned().into();
     record.document = MessageField::some(Default::default());
     if let Some(document) = record.document.as_option_mut() {
-        document.id = "did:example:provider-holder".to_owned();
+        document.id = "did:example:provider-holder".to_owned().into();
     }
-    record.updated_at = MessageField::some(pb::UnixTimestamp {
-        seconds: 1,
-        ..Default::default()
-    });
+    record.updated_at = MessageField::some(pb::UnixTimestamp { seconds: 1 });
     record
 }
 

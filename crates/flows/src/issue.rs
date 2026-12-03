@@ -5,7 +5,13 @@
 //! Holder-side OpenID4VCI issuance sequencing.
 
 mod offer_uri;
+mod verify_eu_issuer_registration;
+pub use verify_eu_issuer_registration::{
+    EuIssuerRegistrationVerification, EuIssuerRegistrationVerifier,
+};
+mod select_issuer_policy;
 mod session;
+use select_issuer_policy::{select_credential_reuse_policies, validate_issuer_metadata_profile};
 
 pub use offer_uri::{
     start_openid4vci_issuance_from_offer_uri,
@@ -17,20 +23,15 @@ pub use session::{
     IssuanceConsentRequest, OpenId4VciIssuanceSession,
 };
 
-use openid4vci_profiles::{
-    parse_credential_reuse_policy, ReuseMethodSet, SelectedCredentialReusePolicy,
-};
+use openid4vci_profiles::ReuseMethodSet;
 use openid4vci_types::{CredentialOffer, CredentialResponse, IssuerMetadata};
-use reallyme_etsi_eaa_conformance::{validate_issuer_information, IssuerInformationEntry};
 use reallyme_openid4vci_wallet::{
     CredentialOfferGrantType, SignedMetadataSignerTrustPurpose, ValidatedIssuance,
     VerifiedSignedIssuerMetadata,
 };
+use reallyme_openid_oauth::AuthorizationServerMetadata;
 use reallyme_wallet_attestation::{validate_wallet_unit_attestation, WalletUnitAttestation};
-use reallyme_wallet_types::{
-    CredentialReuseMethod, CredentialReusePolicySelection, NonEmptyIdentifier,
-    OpenId4VciIssuerMetadataProfile, UnixTimestamp,
-};
+use reallyme_wallet_types::{NonEmptyIdentifier, OpenId4VciIssuerMetadataProfile, UnixTimestamp};
 
 use crate::{capture_issuance_consent, FlowError, FlowErrorReason, FlowResult, IssuanceState};
 
@@ -50,6 +51,27 @@ pub fn start_openid4vci_issuance(
         issuer_metadata,
         grant_type,
         authorization_server,
+        supported,
+    )
+}
+
+/// Start issuance using authenticated metadata for the selected authorization server.
+///
+/// This entry point also supports offers without a recognized grant object.
+pub fn start_openid4vci_issuance_with_authorization_server_metadata(
+    offer: CredentialOffer,
+    issuer_metadata: &IssuerMetadata,
+    grant_type: CredentialOfferGrantType,
+    server_metadata: &AuthorizationServerMetadata,
+) -> FlowResult<OpenId4VciIssuanceSession> {
+    let supported = ReuseMethodSet::new(0)
+        .map_err(|_| FlowError::new(FlowErrorReason::InvalidCredentialReusePolicy))?;
+    start_issuance(
+        offer,
+        issuer_metadata,
+        OpenId4VciIssuerMetadataProfile::OpenId4Vci,
+        grant_type,
+        IssuanceAuthorizationServer::Discovered(server_metadata),
         supported,
     )
 }
@@ -90,7 +112,7 @@ pub fn start_openid4vci_issuance_with_verified_metadata_profile(
     authorization_server: String,
     supported_reuse_methods: ReuseMethodSet,
 ) -> FlowResult<OpenId4VciIssuanceSession> {
-    if issuer_metadata_profile == OpenId4VciIssuerMetadataProfile::OpenId4Vci {
+    if issuer_metadata_profile != OpenId4VciIssuerMetadataProfile::EtsiTs119472Part3 {
         return Err(FlowError::new(
             FlowErrorReason::InvalidIssuerMetadataProfile,
         ));
@@ -114,6 +136,31 @@ pub fn start_openid4vci_issuance_with_verified_metadata_profile(
     )
 }
 
+/// Starts EU-profiled issuance after authenticating the provider registration
+/// certificate for every usable configuration in the offer.
+pub fn start_eu_openid4vci_issuance(
+    offer: CredentialOffer,
+    verified_issuer_metadata: &VerifiedSignedIssuerMetadata,
+    grant_type: CredentialOfferGrantType,
+    authorization_server: &AuthorizationServerMetadata,
+    supported_reuse_methods: ReuseMethodSet,
+    registration: &EuIssuerRegistrationVerification<'_>,
+) -> FlowResult<OpenId4VciIssuanceSession> {
+    let session = start_issuance(
+        offer,
+        verified_issuer_metadata.metadata(),
+        OpenId4VciIssuerMetadataProfile::EuEtsiTs119472Part3,
+        grant_type,
+        IssuanceAuthorizationServer::Discovered(authorization_server),
+        supported_reuse_methods,
+    )?;
+    registration.verify(
+        verified_issuer_metadata,
+        session.credential_configuration_ids(),
+    )?;
+    Ok(session)
+}
+
 pub(crate) fn start_openid4vci_issuance_with_profile(
     offer: CredentialOffer,
     issuer_metadata: &IssuerMetadata,
@@ -122,17 +169,34 @@ pub(crate) fn start_openid4vci_issuance_with_profile(
     authorization_server: String,
     supported_reuse_methods: ReuseMethodSet,
 ) -> FlowResult<OpenId4VciIssuanceSession> {
+    start_issuance(
+        offer,
+        issuer_metadata,
+        issuer_metadata_profile,
+        grant_type,
+        IssuanceAuthorizationServer::Selected(authorization_server),
+        supported_reuse_methods,
+    )
+}
+
+enum IssuanceAuthorizationServer<'a> {
+    Selected(String),
+    Discovered(&'a AuthorizationServerMetadata),
+}
+
+fn start_issuance(
+    offer: CredentialOffer,
+    issuer_metadata: &IssuerMetadata,
+    issuer_metadata_profile: OpenId4VciIssuerMetadataProfile,
+    grant_type: CredentialOfferGrantType,
+    authorization_server: IssuanceAuthorizationServer<'_>,
+    supported_reuse_methods: ReuseMethodSet,
+) -> FlowResult<OpenId4VciIssuanceSession> {
     offer
         .validate()
         .map_err(|_| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
     validate_issuer_metadata_profile(issuer_metadata, issuer_metadata_profile)?;
     let credential_issuer = offer.credential_issuer.clone();
-    let credential_configuration_ids = offer.credential_configuration_ids.clone();
-    let credential_reuse_policies = select_credential_reuse_policies(
-        &credential_configuration_ids,
-        issuer_metadata,
-        supported_reuse_methods,
-    )?;
     let transaction_code = offer
         .grants
         .as_ref()
@@ -144,8 +208,27 @@ pub(crate) fn start_openid4vci_issuance_with_profile(
         .and_then(|grants| grants.authorization_code.as_ref())
         .and_then(|grant| grant.issuer_state.clone());
     let offer_digest = crate::seal_issuance_checkpoint::offer_digest(&offer)?;
-    let issuance = ValidatedIssuance::new(offer, issuer_metadata, grant_type, authorization_server)
-        .map_err(|_| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
+    let issuance = match authorization_server {
+        IssuanceAuthorizationServer::Selected(server) => {
+            ValidatedIssuance::new(offer, issuer_metadata, grant_type, server)
+        }
+        IssuanceAuthorizationServer::Discovered(metadata) => {
+            ValidatedIssuance::new_with_authorization_server_metadata(
+                offer,
+                issuer_metadata,
+                grant_type,
+                metadata,
+            )
+        }
+    }
+    .map_err(|_| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
+    let credential_configuration_ids = issuance.credential_configuration_ids().to_vec();
+    let credential_reuse_policies = select_credential_reuse_policies(
+        &credential_configuration_ids,
+        issuer_metadata,
+        issuer_metadata_profile,
+        supported_reuse_methods,
+    )?;
 
     Ok(OpenId4VciIssuanceSession {
         offer_digest,
@@ -169,103 +252,8 @@ pub(crate) fn start_openid4vci_issuance_with_profile(
         credential_response: None,
         deferred_issuance: None,
         access_token_binding_handle: None,
+        authorized_credential_dataset: None,
     })
-}
-
-fn validate_issuer_metadata_profile(
-    issuer_metadata: &IssuerMetadata,
-    profile: OpenId4VciIssuerMetadataProfile,
-) -> FlowResult<()> {
-    if profile == OpenId4VciIssuerMetadataProfile::OpenId4Vci {
-        return Ok(());
-    }
-    let issuer_information = issuer_metadata
-        .issuer_info
-        .as_deref()
-        .ok_or_else(|| FlowError::new(FlowErrorReason::InvalidIssuerMetadataProfile))?;
-    let entries = issuer_information
-        .iter()
-        .map(|entry| IssuerInformationEntry {
-            format: entry.format.as_str(),
-            data: &entry.data,
-        })
-        .collect::<Vec<_>>();
-    let summary = validate_issuer_information(&entries)
-        .map_err(|_| FlowError::new(FlowErrorReason::InvalidIssuerMetadataProfile))?;
-    if profile == OpenId4VciIssuerMetadataProfile::EuEtsiTs119472Part3
-        && !summary.registration_certificate_present()
-    {
-        return Err(FlowError::new(
-            FlowErrorReason::InvalidIssuerMetadataProfile,
-        ));
-    }
-    Ok(())
-}
-
-fn select_credential_reuse_policies(
-    credential_configuration_ids: &[String],
-    issuer_metadata: &IssuerMetadata,
-    supported_reuse_methods: ReuseMethodSet,
-) -> FlowResult<Vec<CredentialReusePolicySelection>> {
-    credential_configuration_ids
-        .iter()
-        .map(|configuration_id| {
-            let configuration = issuer_metadata
-                .credential_configurations_supported
-                .get(configuration_id)
-                .ok_or_else(|| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
-            let policy = parse_credential_reuse_policy(configuration.credential_metadata.as_ref())
-                .map_err(|_| FlowError::new(FlowErrorReason::InvalidCredentialReusePolicy))?;
-            let selected = policy
-                .select_first_supported_policy(supported_reuse_methods)
-                .ok_or_else(|| FlowError::new(FlowErrorReason::UnsupportedCredentialReusePolicy))?;
-            build_credential_reuse_selection(configuration_id, selected)
-        })
-        .collect()
-}
-
-fn build_credential_reuse_selection(
-    configuration_id: &str,
-    selected: SelectedCredentialReusePolicy,
-) -> FlowResult<CredentialReusePolicySelection> {
-    let credential_configuration_id = NonEmptyIdentifier::new(configuration_id.to_owned())
-        .map_err(|_| FlowError::new(FlowErrorReason::InvalidCredentialReusePolicy))?;
-    let (method, batch_size, reissue_trigger_unused, lifetime_left) = match selected {
-        SelectedCredentialReusePolicy::Unrestricted => {
-            (CredentialReuseMethod::Unrestricted, None, None, None)
-        }
-        SelectedCredentialReusePolicy::ArfAnnexIi {
-            method,
-            batch_size,
-            reissue_trigger_unused,
-            reissue_trigger_lifetime_left_seconds,
-        } => {
-            let method = match method {
-                openid4vci_profiles::ReuseMethod::OnceOnly => CredentialReuseMethod::OnceOnly,
-                openid4vci_profiles::ReuseMethod::LimitedTime => CredentialReuseMethod::LimitedTime,
-                openid4vci_profiles::ReuseMethod::RotatingBatch => {
-                    CredentialReuseMethod::RotatingBatch
-                }
-                openid4vci_profiles::ReuseMethod::PerRelyingParty => {
-                    CredentialReuseMethod::PerRelyingParty
-                }
-            };
-            (
-                method,
-                batch_size,
-                reissue_trigger_unused,
-                reissue_trigger_lifetime_left_seconds,
-            )
-        }
-    };
-    CredentialReusePolicySelection::new(
-        credential_configuration_id,
-        method,
-        batch_size,
-        reissue_trigger_unused,
-        lifetime_left,
-    )
-    .map_err(|_| FlowError::new(FlowErrorReason::InvalidCredentialReusePolicy))
 }
 
 /// Record explicit user consent before authorization/token work is performed by adapters.

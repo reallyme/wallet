@@ -25,7 +25,7 @@ scripts/check_security_gates.sh
 ```
 
 The gate requires Rust, Node.js, npm, Buf, `cargo-audit`, `cargo-deny`,
-`cargo-fuzz`, and `nightly-2026-09-15`. It runs schema linting, boundary policy,
+`cargo-fuzz`, and `nightly-2026-11-16`. It runs schema linting, boundary policy,
 formatting, Clippy with warnings denied, tests, the composed Wasm check,
 `cargo deny check`, an advisory audit of every committed Cargo lockfile,
 package inspection, release-readiness checks, and fuzz-target builds.
@@ -45,13 +45,13 @@ The [fuzz guide](fuzz/README.md) covers protobuf, ProtoJSON, and identifier
 boundaries. Build all targets with the pinned nightly:
 
 ```sh
-cargo +nightly-2026-09-15 fuzz build -Z cargo-lints
+cargo +nightly-2026-11-16 fuzz build -Z cargo-lints
 ```
 
 Run a bounded campaign for a changed boundary:
 
 ```sh
-cargo +nightly-2026-09-15 fuzz run wallet_proto_decode -Z cargo-lints -- -max_total_time=300
+cargo +nightly-2026-11-16 fuzz run wallet_proto_decode -Z cargo-lints -- -max_total_time=300
 ```
 
 Review crash artifacts before sharing them. They can contain input derived from

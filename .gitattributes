@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+# Defense in depth for source archives; the privacy gate also rejects tracking.
+AGENTS.md export-ignore
+**/AGENTS.md export-ignore
+.agents export-ignore
+**/.agents export-ignore
+.claude export-ignore
+**/.claude export-ignore
+.codex export-ignore
+**/.codex export-ignore
+.local export-ignore
+**/.local export-ignore
+.build export-ignore
+**/.build export-ignore

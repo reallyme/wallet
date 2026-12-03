@@ -64,9 +64,8 @@ where
         let request = pb::SaveDidStorageRecordProviderRequest {
             record: MessageField::some(record),
             expected_revision: optional_revision(expected_revision),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::SaveDidStorageRecord(response)
                 if response.record_id == expected_id =>
             {
@@ -88,8 +87,8 @@ where
     ) -> RuntimeResult<VersionedKeyStorageRecord<pb::DidStorageRecord>> {
         let record_id = require_record_id(record_id, ProviderMethod::GetDidStorageRecord)?;
         let mut request = pb::GetDidStorageRecordProviderRequest::default();
-        request.record_id = record_id.as_str().to_owned();
-        match self.call(provider_request(request.into()))? {
+        request.record_id = record_id.as_str().to_owned().into();
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::GetDidStorageRecord(response) => {
                 let record = response
                     .record
@@ -121,9 +120,9 @@ where
         )?;
         let record_id = require_record_id(record_id, ProviderMethod::DeleteDidStorageRecord)?;
         let mut request = pb::DeleteDidStorageRecordProviderRequest::default();
-        request.record_id = record_id.as_str().to_owned();
+        request.record_id = record_id.as_str().to_owned().into();
         request.expected_revision = MessageField::some(revision_to_proto(expected_revision));
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::DeleteDidStorageRecord(_) => Ok(()),
             _ => Err(runtime_rejected(ProviderMethod::DeleteDidStorageRecord)),
         }
@@ -145,9 +144,8 @@ where
         let request = pb::SavePortableKeyStorageRecordProviderRequest {
             record: MessageField::some(record),
             expected_revision: optional_revision(expected_revision),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::SavePortableKeyStorageRecord(response)
                 if response.record_id == expected_id =>
             {
@@ -171,8 +169,8 @@ where
     ) -> RuntimeResult<VersionedKeyStorageRecord<pb::PortableKeyStorageRecord>> {
         let record_id = require_record_id(record_id, ProviderMethod::GetPortableKeyStorageRecord)?;
         let mut request = pb::GetPortableKeyStorageRecordProviderRequest::default();
-        request.record_id = record_id.as_str().to_owned();
-        match self.call(provider_request(request.into()))? {
+        request.record_id = record_id.as_str().to_owned().into();
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::GetPortableKeyStorageRecord(response) => {
                 let record =
                     response.record.as_option().cloned().ok_or_else(|| {
@@ -210,9 +208,9 @@ where
         let record_id =
             require_record_id(record_id, ProviderMethod::DeletePortableKeyStorageRecord)?;
         let mut request = pb::DeletePortableKeyStorageRecordProviderRequest::default();
-        request.record_id = record_id.as_str().to_owned();
+        request.record_id = record_id.as_str().to_owned().into();
         request.expected_revision = MessageField::some(revision_to_proto(expected_revision));
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::DeletePortableKeyStorageRecord(_) => Ok(()),
             _ => Err(runtime_rejected(
                 ProviderMethod::DeletePortableKeyStorageRecord,
@@ -236,9 +234,8 @@ where
         let request = pb::SaveHardwareKeyBindingRecordProviderRequest {
             record: MessageField::some(record),
             expected_revision: optional_revision(expected_revision),
-            ..Default::default()
         };
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::SaveHardwareKeyBindingRecord(response)
                 if response.record_id == expected_id =>
             {
@@ -262,8 +259,8 @@ where
     ) -> RuntimeResult<VersionedKeyStorageRecord<pb::HardwareKeyBindingRecord>> {
         let record_id = require_record_id(record_id, ProviderMethod::GetHardwareKeyBindingRecord)?;
         let mut request = pb::GetHardwareKeyBindingRecordProviderRequest::default();
-        request.record_id = record_id.as_str().to_owned();
-        match self.call(provider_request(request.into()))? {
+        request.record_id = record_id.as_str().to_owned().into();
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::GetHardwareKeyBindingRecord(response) => {
                 let record =
                     response.record.as_option().cloned().ok_or_else(|| {
@@ -301,9 +298,9 @@ where
         let record_id =
             require_record_id(record_id, ProviderMethod::DeleteHardwareKeyBindingRecord)?;
         let mut request = pb::DeleteHardwareKeyBindingRecordProviderRequest::default();
-        request.record_id = record_id.as_str().to_owned();
+        request.record_id = record_id.as_str().to_owned().into();
         request.expected_revision = MessageField::some(revision_to_proto(expected_revision));
-        match self.call(provider_request(request.into()))? {
+        match &mut self.call(provider_request(request.into()))? {
             pb::wallet_provider_result::Result::DeleteHardwareKeyBindingRecord(_) => Ok(()),
             _ => Err(runtime_rejected(
                 ProviderMethod::DeleteHardwareKeyBindingRecord,

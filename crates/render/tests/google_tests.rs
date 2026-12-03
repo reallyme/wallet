@@ -145,6 +145,9 @@ fn signed_render_rejects_tampered_or_wrong_algorithm_tokens() -> Result<(), Test
     for signer in [
         Rs256HeaderSigner(r#"{"alg":"none"}"#),
         Rs256HeaderSigner(r#"{"alg":"ES256"}"#),
+        Rs256HeaderSigner(r#"{"alg":"RS256","alg":"RS256"}"#),
+        Rs256HeaderSigner(r#"{"alg":"RS256","crit":["unknown"]}"#),
+        Rs256HeaderSigner(r#"{"alg":"RS256","b64":true}"#),
     ] {
         let renderer =
             GoogleWalletRenderer::new(config(), clock()?).with_signer(signer, jwt_config());

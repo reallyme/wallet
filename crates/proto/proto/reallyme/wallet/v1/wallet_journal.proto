@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet_operation.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// OperationReplayRecord is the durable outcome bound to one canonical request.
+// A consumed presentation claim retains its identifier, never its released copy.
+// Older journal records remain readable solely to preserve consumed operations.
+// reallyme.security: sensitive-owner
+message OperationReplayRecord {
+  uint32 schema_version = 1;
+  bytes request_digest = 2;
+  oneof outcome {
+    WalletOperationResponse response = 3;
+    ConsumedPresentationClaim consumed_presentation_claim = 4;
+  }
+}
+
+// ConsumedPresentationClaim records that a presentation copy must not be released again.
+// reallyme.security: sensitive-owner
+message ConsumedPresentationClaim {
+  string copy_id = 1;
+}

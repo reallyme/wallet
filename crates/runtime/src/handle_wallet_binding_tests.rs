@@ -21,7 +21,7 @@ fn lifecycle_replay_rechecks_the_executor_wallet_binding() -> Result<(), TestErr
     backend.trusted_lifecycle_authority = Some("wallet-provider-1".to_owned());
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut event = pb::ApplyWalletLifecycleEventRequest::default();
-    event.wallet_instance_id = "wallet-unit-1".to_owned();
+    event.wallet_instance_id = "wallet-unit-1".to_owned().into();
     event.event =
         EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
     event.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(

@@ -100,7 +100,10 @@ pub const fn map_storage_detail_reason(reason: StorageErrorReason) -> pb::Storag
         StorageErrorReason::OperationInProgress => {
             pb::StorageErrorReason::STORAGE_ERROR_REASON_OPERATION_IN_PROGRESS
         }
-        StorageErrorReason::JournalRejected | StorageErrorReason::InvalidReservation => {
+        StorageErrorReason::InvalidReservation => {
+            pb::StorageErrorReason::STORAGE_ERROR_REASON_INVALID_RESERVATION
+        }
+        StorageErrorReason::JournalRejected => {
             pb::StorageErrorReason::STORAGE_ERROR_REASON_JOURNAL_REJECTED
         }
     }
@@ -231,7 +234,7 @@ pub const fn map_consent_detail_reason(reason: ConsentErrorReason) -> pb::Consen
             pb::ConsentErrorReason::CONSENT_ERROR_REASON_EMPTY_REQUESTED_SCOPE
         }
         ConsentErrorReason::ScopeTooLarge => {
-            pb::ConsentErrorReason::CONSENT_ERROR_REASON_ATTRIBUTE_NOT_AUTHORIZED
+            pb::ConsentErrorReason::CONSENT_ERROR_REASON_SCOPE_TOO_LARGE
         }
         ConsentErrorReason::AttributeNotAuthorized => {
             pb::ConsentErrorReason::CONSENT_ERROR_REASON_ATTRIBUTE_NOT_AUTHORIZED
@@ -270,7 +273,7 @@ pub const fn map_consent_detail_reason(reason: ConsentErrorReason) -> pb::Consen
             pb::ConsentErrorReason::CONSENT_ERROR_REASON_MISSING_CONSENT_ACTION
         }
         ConsentErrorReason::RequestBindingMismatch => {
-            pb::ConsentErrorReason::CONSENT_ERROR_REASON_RELYING_PARTY_MISMATCH
+            pb::ConsentErrorReason::CONSENT_ERROR_REASON_REQUEST_BINDING_MISMATCH
         }
         ConsentErrorReason::DerivationIdentifierMissing => {
             pb::ConsentErrorReason::CONSENT_ERROR_REASON_DERIVATION_IDENTIFIER_MISSING
@@ -299,9 +302,11 @@ pub const fn map_attestation_detail_reason(
     reason: AttestationErrorReason,
 ) -> pb::AttestationErrorReason {
     match reason {
-        AttestationErrorReason::InvalidAttestationEvidence
-        | AttestationErrorReason::AttestationChallengeStale => {
+        AttestationErrorReason::InvalidAttestationEvidence => {
             pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_INVALID_ATTESTATION_EVIDENCE
+        }
+        AttestationErrorReason::AttestationChallengeStale => {
+            pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_ATTESTATION_CHALLENGE_STALE
         }
         AttestationErrorReason::InvalidValidityWindow => {
             pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_INVALID_VALIDITY_WINDOW
@@ -315,12 +320,14 @@ pub const fn map_attestation_detail_reason(
         AttestationErrorReason::ReplacementNotAvailable => {
             pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_REPLACEMENT_NOT_AVAILABLE
         }
-        AttestationErrorReason::ProviderBindingMismatch
-        | AttestationErrorReason::AttestationSignatureInvalid => {
-            pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_INVALID_ATTESTATION_EVIDENCE
+        AttestationErrorReason::ProviderBindingMismatch => {
+            pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_PROVIDER_BINDING_MISMATCH
+        }
+        AttestationErrorReason::AttestationSignatureInvalid => {
+            pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_ATTESTATION_SIGNATURE_INVALID
         }
         AttestationErrorReason::KeyContinuityMismatch => {
-            pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_REPLACEMENT_NOT_AVAILABLE
+            pb::AttestationErrorReason::ATTESTATION_ERROR_REASON_KEY_CONTINUITY_MISMATCH
         }
     }
 }
@@ -338,7 +345,7 @@ pub fn attestation_error_to_proto(reason: AttestationErrorReason) -> pb::WalletE
 #[must_use]
 pub const fn map_log_detail_reason(reason: WalletLogErrorReason) -> pb::WalletLogErrorReason {
     match reason {
-        WalletLogErrorReason::AppendRejected | WalletLogErrorReason::InvalidTransactionChain => {
+        WalletLogErrorReason::AppendRejected => {
             pb::WalletLogErrorReason::WALLET_LOG_ERROR_REASON_APPEND_REJECTED
         }
         WalletLogErrorReason::MissingRelyingParty => {
@@ -350,9 +357,14 @@ pub const fn map_log_detail_reason(reason: WalletLogErrorReason) -> pb::WalletLo
         WalletLogErrorReason::InvalidDecisionDigest => {
             pb::WalletLogErrorReason::WALLET_LOG_ERROR_REASON_INVALID_DECISION_DIGEST
         }
-        WalletLogErrorReason::DecisionDigestTooLong
-        | WalletLogErrorReason::TransactionTranscriptTooLarge => {
+        WalletLogErrorReason::DecisionDigestTooLong => {
             pb::WalletLogErrorReason::WALLET_LOG_ERROR_REASON_DECISION_DIGEST_TOO_LONG
+        }
+        WalletLogErrorReason::InvalidTransactionChain => {
+            pb::WalletLogErrorReason::WALLET_LOG_ERROR_REASON_INVALID_TRANSACTION_CHAIN
+        }
+        WalletLogErrorReason::TransactionTranscriptTooLarge => {
+            pb::WalletLogErrorReason::WALLET_LOG_ERROR_REASON_TRANSACTION_TRANSCRIPT_TOO_LARGE
         }
     }
 }

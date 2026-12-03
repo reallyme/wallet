@@ -98,10 +98,7 @@ fn retry_rejects_unbound_or_rolled_back_evidence_before_reconciliation() -> Resu
         .evidence
         .as_option_mut()
         .ok_or(TestError::MissingResponseField)?
-        .occurred_at = MessageField::some(pb::UnixTimestamp {
-        seconds: 6,
-        ..Default::default()
-    });
+        .occurred_at = MessageField::some(pb::UnixTimestamp { seconds: 6 });
     let backend = failed_backend(false, false)?;
     let original = backend
         .lifecycles

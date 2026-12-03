@@ -43,16 +43,17 @@ fn zk_session() -> FlowResult<OpenId4VciIssuanceSession> {
 fn intent(version: u32) -> FlowResult<ReallyMeZkV1IssuanceRequest> {
     let mut wire = vci_pb::ReallyMeZkV1IssuanceRequest::default();
     wire.version = version;
-    wire.claims_root = vec![0x11; 32];
+    wire.claims_root = vec![0x11; 32].into();
     let mut holder_secret = [0_u8; 32];
     holder_secret[31] = 7;
     let (compressed, _) = crypto_p256::generate_p256_keypair_from_secret_key(&holder_secret)
         .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
     wire.verified_holder_public_key = crypto_p256::decompress_public_key(&compressed)
-        .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
-    wire.lineage_tag_commitment = vec![0x22; 32];
-    wire.wallet_opening_commitment = vec![0x33; 32];
-    wire.opaque_lineage_leaf = vec![0x44; 32];
+        .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?
+        .into();
+    wire.lineage_tag_commitment = vec![0x22; 32].into();
+    wire.wallet_opening_commitment = vec![0x33; 32].into();
+    wire.opaque_lineage_leaf = vec![0x44; 32].into();
     ReallyMeZkV1IssuanceRequest::new(bytes_to_base64url(&wire.encode_to_vec()))
         .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))
 }
@@ -215,15 +216,15 @@ fn zk_request_rejects_malformed_and_noncanonical_protobuf() -> FlowResult<()> {
 
     let mut wire = vci_pb::ReallyMeZkV1IssuanceRequest::default();
     wire.version = 1;
-    wire.claims_root = vec![0x11; 32];
+    wire.claims_root = vec![0x11; 32].into();
     wire.verified_holder_public_key = {
         let mut key = vec![0_u8; 65];
         key[0] = 0x04;
-        key
+        key.into()
     };
-    wire.lineage_tag_commitment = vec![0x22; 32];
-    wire.wallet_opening_commitment = vec![0x33; 32];
-    wire.opaque_lineage_leaf = vec![0x44; 32];
+    wire.lineage_tag_commitment = vec![0x22; 32].into();
+    wire.wallet_opening_commitment = vec![0x33; 32].into();
+    wire.opaque_lineage_leaf = vec![0x44; 32].into();
     let mut bytes = wire.encode_to_vec();
     bytes.extend_from_slice(&[0x08, 0x01]);
     let duplicate_version = ReallyMeZkV1IssuanceRequest::new(bytes_to_base64url(&bytes))
@@ -274,7 +275,7 @@ fn zk_request_rejects_zero_reconciliation_commitments() -> FlowResult<()> {
         .with_unknown_field_limit(0)
         .decode_from_slice::<vci_pb::ReallyMeZkV1IssuanceRequest>(&bytes)
         .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
-    wire.wallet_opening_commitment.fill(0);
+    wire.wallet_opening_commitment = vec![0; wire.wallet_opening_commitment.len()].into();
     let zero = ReallyMeZkV1IssuanceRequest::new(bytes_to_base64url(&wire.encode_to_vec()))
         .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
     let request =
@@ -295,7 +296,7 @@ fn zk_request_rejects_invalid_lineage_leaf() -> FlowResult<()> {
         .decode_from_slice::<vci_pb::ReallyMeZkV1IssuanceRequest>(&bytes)
         .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
     for invalid_leaf in [Vec::new(), vec![0x44; 31], vec![0_u8; 32]] {
-        wire.opaque_lineage_leaf = invalid_leaf;
+        wire.opaque_lineage_leaf = invalid_leaf.into();
         let invalid =
             ReallyMeZkV1IssuanceRequest::new(bytes_to_base64url(&wire.encode_to_vec()))
                 .map_err(|_| crate::FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;

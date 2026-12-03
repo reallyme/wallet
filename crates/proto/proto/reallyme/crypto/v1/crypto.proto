@@ -6,6 +6,12 @@ syntax = "proto3";
 
 package reallyme.crypto.v1;
 
+import "reallyme/crypto/v1/native_formats.proto";
+import "reallyme/crypto/v1/native_options.proto";
+import "reallyme/crypto/v1/native_primitives.proto";
+import "reallyme/crypto/v1/native_protocols.proto";
+import "reallyme/crypto/v1/policy.proto";
+
 option java_multiple_files = true;
 option java_package = "me.really.crypto.v1";
 option swift_prefix = "ReallyMeProto";
@@ -60,6 +66,7 @@ message CryptoOperationRequest {
     CryptoAeadOpenRequest aead_open = 3;
     CryptoMacAuthenticateRequest mac_authenticate = 4;
     CryptoMacVerifyRequest mac_verify = 5;
+    CryptoShakeExpandRequest shake_expand = 6;
 
     CryptoSignatureGenerateKeyPairRequest signature_generate_key_pair = 10;
     CryptoSignatureDeriveKeyPairRequest signature_derive_key_pair = 11;
@@ -121,6 +128,7 @@ message CryptoOperationResult {
     CryptoAeadOpenResult aead_open = 3;
     CryptoMacAuthenticateResult mac_authenticate = 4;
     CryptoVerificationResult mac_verify = 5;
+    CryptoShakeExpandResult shake_expand = 6;
 
     CryptoKeyPair signature_generate_key_pair = 10;
     CryptoKeyPair signature_derive_key_pair = 11;
@@ -222,6 +230,131 @@ enum CryptoAlgorithmFamily {
   CRYPTO_ALGORITHM_FAMILY_KDF = 7;
   CRYPTO_ALGORITHM_FAMILY_KEY_WRAP = 8;
   CRYPTO_ALGORITHM_FAMILY_HPKE = 9;
+  // Semantic families that do not identify an algorithm or select a provider.
+  CRYPTO_ALGORITHM_FAMILY_CONSTANT_TIME = 10;
+  CRYPTO_ALGORITHM_FAMILY_PLATFORM_KEY = 11;
+}
+
+// KeyAlgorithm identifies an asymmetric key type independently of the
+// operation-specific signature or key-agreement suite. These values must not
+// be substituted for SignatureAlgorithm, KeyAgreementAlgorithm or KemAlgorithm
+// numbers. Classical key types occupy 100-299, post-quantum signature keys
+// 1000-1199, post-quantum KEM keys 2000-2099 and hybrid KEM keys 2100-2199.
+enum KeyAlgorithm {
+  KEY_ALGORITHM_UNSPECIFIED = 0;
+  KEY_ALGORITHM_ED25519 = 100;
+  KEY_ALGORITHM_X25519 = 110;
+  KEY_ALGORITHM_P256 = 200;
+  KEY_ALGORITHM_P384 = 210;
+  KEY_ALGORITHM_P521 = 220;
+  KEY_ALGORITHM_SECP256K1 = 230;
+  KEY_ALGORITHM_ML_DSA_44 = 1000;
+  KEY_ALGORITHM_ML_DSA_65 = 1010;
+  KEY_ALGORITHM_ML_DSA_87 = 1020;
+  KEY_ALGORITHM_SLH_DSA_SHA2_128S = 1100;
+  KEY_ALGORITHM_SLH_DSA_SHA2_128F = 1101;
+  KEY_ALGORITHM_SLH_DSA_SHA2_192S = 1102;
+  KEY_ALGORITHM_SLH_DSA_SHA2_192F = 1103;
+  KEY_ALGORITHM_SLH_DSA_SHA2_256S = 1104;
+  KEY_ALGORITHM_SLH_DSA_SHA2_256F = 1105;
+  KEY_ALGORITHM_SLH_DSA_SHAKE_128S = 1106;
+  KEY_ALGORITHM_SLH_DSA_SHAKE_128F = 1107;
+  KEY_ALGORITHM_SLH_DSA_SHAKE_192S = 1108;
+  KEY_ALGORITHM_SLH_DSA_SHAKE_192F = 1109;
+  KEY_ALGORITHM_SLH_DSA_SHAKE_256S = 1110;
+  KEY_ALGORITHM_SLH_DSA_SHAKE_256F = 1111;
+  KEY_ALGORITHM_ML_KEM_512 = 2000;
+  KEY_ALGORITHM_ML_KEM_768 = 2010;
+  KEY_ALGORITHM_ML_KEM_1024 = 2020;
+  KEY_ALGORITHM_X_WING_768 = 2100;
+}
+
+// ProviderDecision is the complete non-secret decision computed by dispatch.
+// It describes feature, custody and fallback policy; it is never caller
+// authorization and must not be accepted as a provider override.
+message ProviderDecision {
+  ProviderOperation operation = 1;
+  KeyAlgorithm algorithm = 2;
+  ProviderKind provider_kind = 3;
+  ProviderLane lane = 4;
+  ProviderDisposition disposition = 5;
+  ProviderPolicyReason reason = 6;
+  KeyResidency key_residency = 7;
+  KeyCopyBoundary key_copy_boundary = 8;
+  ProviderOutputPolicy output_policy = 9;
+  FallbackPolicy fallback = 10;
+}
+
+// ProviderDecisionRequest selects the existing read-only native policy query.
+// The runtime computes a fresh decision from the compiled provider policy.
+// This standalone message does not add an executable operation oneof route.
+message ProviderDecisionRequest {
+  ProviderOperation operation = 1;
+  KeyAlgorithm algorithm = 2;
+}
+
+// ProviderDecisionResult reports a runtime-computed policy decision.
+message ProviderDecisionResult {
+  ProviderDecision decision = 1;
+}
+
+// CryptoKeyAlgorithmIdentifier carries operation-independent key metadata.
+// Keeping it separate preserves the published operation-suite oneof and its
+// generated exhaustive match surfaces. It is not an executable suite selector.
+message CryptoKeyAlgorithmIdentifier {
+  KeyAlgorithm algorithm = 1;
+}
+
+// EcdsaCurve is curve identity metadata, independent of the signature hash,
+// encoding and provider. Its numbers are permanent and append-only: 100-199
+// identify NIST prime curves and 200-299 identify Brainpool prime curves.
+// A registered identity does not assert that an execution backend is enabled.
+enum EcdsaCurve {
+  ECDSA_CURVE_UNSPECIFIED = 0;
+  reserved 1 to 99;
+  ECDSA_CURVE_NIST_P256 = 100;
+  ECDSA_CURVE_NIST_P384 = 110;
+  ECDSA_CURVE_NIST_P521 = 120;
+  ECDSA_CURVE_BRAINPOOL_P256R1 = 200;
+  ECDSA_CURVE_BRAINPOOL_P320R1 = 210;
+  ECDSA_CURVE_BRAINPOOL_P384R1 = 220;
+  ECDSA_CURVE_BRAINPOOL_P512R1 = 230;
+}
+
+// CryptoEcdsaCurveIdentifier carries a single explicit curve identity. Omitted
+// and UNSPECIFIED curves are equally invalid; unknown modifier fields must be
+// rejected by the native conversion. This is not an executable suite selector.
+message CryptoEcdsaCurveIdentifier {
+  EcdsaCurve curve = 1;
+}
+
+// PrimeGroup identifies an exact reviewed prime-order domain. Numbers are
+// permanent and append-only: 100-199 are NIST curves, 200-299 are Brainpool
+// curves, and 300-399 are the finite-field groups from RFC 5114 sections 2.1-2.3.
+// Legacy group registration does not constitute a protocol-strength policy.
+enum PrimeGroup {
+  PRIME_GROUP_UNSPECIFIED = 0;
+  reserved 1 to 99;
+  PRIME_GROUP_NIST_P256 = 100;
+  PRIME_GROUP_NIST_P384 = 110;
+  PRIME_GROUP_NIST_P521 = 120;
+  PRIME_GROUP_NIST_P192 = 130;
+  PRIME_GROUP_BRAINPOOL_P256R1 = 200;
+  PRIME_GROUP_BRAINPOOL_P320R1 = 210;
+  PRIME_GROUP_BRAINPOOL_P384R1 = 220;
+  PRIME_GROUP_BRAINPOOL_P512R1 = 230;
+  PRIME_GROUP_BRAINPOOL_P192R1 = 240;
+  PRIME_GROUP_BRAINPOOL_P224R1 = 250;
+  PRIME_GROUP_RFC5114_DH1024_160 = 300;
+  PRIME_GROUP_RFC5114_DH2048_224 = 310;
+  PRIME_GROUP_RFC5114_DH2048_256 = 320;
+}
+
+// CryptoPrimeGroupIdentifier carries domain identity without selecting an
+// operation, backend, supplied base, mapping or cofactor policy. Omitted and
+// UNSPECIFIED groups are equally invalid; unknown modifiers must be rejected.
+message CryptoPrimeGroupIdentifier {
+  PrimeGroup group = 1;
 }
 
 // Algorithm selector values are a permanent, append-only wire contract from
@@ -236,8 +369,8 @@ enum CryptoAlgorithmFamily {
 //   1000-1099: post-quantum signatures
 //   1100-1199: hash-based post-quantum signatures
 //
-// RSA values identify verification suites; RSA signing is intentionally not
-// exposed by this package today.
+// RSA values identify verification suites in generic dispatch. RS256 signing
+// uses the separate bounded PKCS#8 standalone contract below.
 enum SignatureAlgorithm {
   SIGNATURE_ALGORITHM_UNSPECIFIED = 0;
   reserved 1 to 18;
@@ -258,7 +391,19 @@ enum SignatureAlgorithm {
   SIGNATURE_ALGORITHM_ML_DSA_44 = 1000;
   SIGNATURE_ALGORITHM_ML_DSA_65 = 1010;
   SIGNATURE_ALGORITHM_ML_DSA_87 = 1020;
+  // SLH-DSA suites use pure FIPS 205 with an empty context and deterministic signing.
   SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128S = 1100;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHA2_128F = 1101;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHA2_192S = 1102;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHA2_192F = 1103;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHA2_256S = 1104;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHA2_256F = 1105;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128S = 1106;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_128F = 1107;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_192S = 1108;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_192F = 1109;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_256S = 1110;
+  SIGNATURE_ALGORITHM_SLH_DSA_SHAKE_256F = 1111;
 }
 
 // KeyAgreementAlgorithm identifies direct shared-secret derivation suites.
@@ -369,6 +514,14 @@ enum HashAlgorithm {
   HASH_ALGORITHM_SHA3_512 = 230;
 }
 
+// ShakeAlgorithm identifies the FIPS 202 extendable-output functions. These
+// selectors carry no fixed digest width. The caller requests the output length.
+enum ShakeAlgorithm {
+  SHAKE_ALGORITHM_UNSPECIFIED = 0;
+  SHAKE_ALGORITHM_SHAKE128 = 100;
+  SHAKE_ALGORITHM_SHAKE256 = 110;
+}
+
 // MacAlgorithm identifies message-authentication-code suites. Values 100-199
 // are HMAC suites over SHA-2.
 enum MacAlgorithm {
@@ -393,6 +546,7 @@ enum KdfAlgorithm {
   reserved 1 to 6;
   KDF_ALGORITHM_HKDF_SHA256 = 100;
   KDF_ALGORITHM_HKDF_SHA384 = 110;
+  KDF_ALGORITHM_HKDF_SHA512 = 120;
   KDF_ALGORITHM_ARGON2ID = 200;
   KDF_ALGORITHM_PBKDF2_HMAC_SHA256 = 300;
   KDF_ALGORITHM_PBKDF2_HMAC_SHA512 = 310;
@@ -407,6 +561,28 @@ enum Argon2idKdfVersion {
   ARGON2ID_KDF_VERSION_UNSPECIFIED = 0;
   ARGON2ID_KDF_VERSION_V1 = 1;
   ARGON2ID_KDF_VERSION_V2 = 2;
+}
+
+// CryptoHkdfSuiteIdentifier is metadata for the direct HKDF primitive. The
+// hash field is the HashAlgorithm subset SHA2-256, SHA2-384, SHA2-512 and
+// SHA3-256. SHA3-256 recognition does not enable its optional implementation
+// or add an executable KdfAlgorithm selector or provider capability.
+message CryptoHkdfSuiteIdentifier {
+  HashAlgorithm hash = 1;
+}
+
+// CryptoPbkdf2PrfIdentifier selects the existing HMAC-SHA256 or HMAC-SHA512
+// subset of MacAlgorithm. Metadata recognition does not derive a key or select
+// password-record parameters.
+message CryptoPbkdf2PrfIdentifier {
+  MacAlgorithm prf = 1;
+}
+
+// CryptoArgon2idProfileIdentifier identifies an immutable resource-cost
+// profile. This is the application KDF profile version, not the Argon2
+// algorithm version. Resource caps are still validated by the primitive.
+message CryptoArgon2idProfileIdentifier {
+  Argon2idKdfVersion kdf_version = 1;
 }
 
 // KeyWrapAlgorithm identifies key-wrapping algorithms. Values 100-199 are
@@ -451,12 +627,240 @@ enum MulticodecKeyAlgorithm {
   MULTICODEC_KEY_ALGORITHM_ML_KEM_1024_PRIV = 25;
 }
 
+// RsaHashAlgorithm identifies a digest used by RSA verification. A separate
+// enum preserves the general HashAlgorithm execution surface, which does not
+// expose SHA-1 hashing. Values 100-199 are legacy SHA-1 and 200-299 are SHA-2.
+// These are metadata values, not the existing C FFI hash identifiers.
+enum RsaHashAlgorithm {
+  RSA_HASH_ALGORITHM_UNSPECIFIED = 0;
+  reserved 1 to 99;
+  RSA_HASH_ALGORITHM_SHA1 = 100;
+  RSA_HASH_ALGORITHM_SHA256 = 200;
+  RSA_HASH_ALGORITHM_SHA384 = 210;
+  RSA_HASH_ALGORITHM_SHA512 = 220;
+}
+
 // RsaPublicKeyDerEncoding identifies the accepted DER wrapper for RSA public
 // keys at verification boundaries.
 enum RsaPublicKeyDerEncoding {
   RSA_PUBLIC_KEY_DER_ENCODING_UNSPECIFIED = 0;
   RSA_PUBLIC_KEY_DER_ENCODING_PKCS1 = 1;
   RSA_PUBLIC_KEY_DER_ENCODING_SPKI = 2;
+}
+
+// CryptoRsaHashIdentifier carries RSA digest metadata independently of a
+// PKCS#1 v1.5 or PSS request. SHA-1 remains limited to historical verification
+// under the existing primitive policy; this message grants no signing support.
+message CryptoRsaHashIdentifier {
+  RsaHashAlgorithm hash = 1;
+}
+
+// CryptoRsaPublicKeyDerEncodingIdentifier carries only the existing RSA public
+// key wrapper identity. DER byte parsing remains the primitive's responsibility.
+message CryptoRsaPublicKeyDerEncodingIdentifier {
+  RsaPublicKeyDerEncoding encoding = 1;
+}
+
+// Independent RSA-PSS verification parameters. SHA-1 remains restricted to
+// historical verification callers; these options do not select a new route.
+// Absent salt_length is invalid; an explicitly present zero is a valid value.
+message CryptoRsaPssParams {
+  RsaHashAlgorithm message_hash = 1;
+  RsaHashAlgorithm mgf1_hash = 2;
+  optional uint32 salt_length = 3;
+}
+
+// Fixed-profile native Argon2 request inputs. Profile selection cannot inject
+// arbitrary cost parameters or override the platform validation bounds.
+message CryptoArgon2FixedDeriveRequest {
+  CryptoArgon2idProfileIdentifier profile = 1;
+  bytes secret = 2;
+  bytes salt = 3;
+}
+
+// Query the existing fixed profile against the platform's immutable bounds.
+// This request neither selects an execution provider nor starts a derivation.
+message CryptoArgon2PlatformResolveRequest {
+  CryptoArgon2idProfileIdentifier profile = 1;
+  Argon2PlatformClass platform = 2;
+}
+
+// Query whether a fixed profile fits a caller's current resource budget.
+// Every budget field must be present; explicit zero is a valid budget that
+// cannot admit a profile. Arbitrary uint32 budgets preserve the native query
+// domain. Budgets never override costs, platform policy, or provider authority.
+message CryptoArgon2BudgetFitRequest {
+  CryptoArgon2idProfileIdentifier profile = 1;
+  optional uint32 memory_limit_kib = 2;
+  optional uint32 time_cost_limit = 3;
+  optional uint32 lanes_limit = 4;
+}
+
+// Select the existing strongest fixed profile admitted for modern mobile
+// unlock. The result is CryptoArgon2idProfileIdentifier, not derived key bytes.
+message CryptoArgon2MobileUnlockRequest {
+  // This query intentionally accepts no caller-overridable policy.
+}
+
+// Read-only query of the policy already bound by a native semantic operation.
+// Caller-supplied policy records cannot alter that enforcement decision.
+message CryptoMaterialPolicyQueryRequest {
+  SecretMaterialOperation operation = 1;
+}
+
+// Read-only query of the existing purpose-specific random-fill ownership policy.
+// The result is OperationSecretMaterialPolicy; this does not select an RNG.
+message CryptoRandomFillPolicyQueryRequest {
+  RngOutputKind purpose = 1;
+}
+
+// Direct standards-level PBKDF2 leaf input, including fixed interoperability
+// vectors below the modern public-facade floor. This standalone contract never
+// weakens CryptoKdfDeriveKeyRequest or changes any root execution route.
+message CryptoPbkdf2StandardsDeriveRequest {
+  CryptoPbkdf2PrfIdentifier prf = 1;
+  bytes password = 2;
+  bytes salt = 3;
+  uint32 iterations = 4;
+  uint32 output_length = 5;
+}
+
+// Existing domain-tag bytes are validated verbatim, without normalization.
+message CryptoHkdfDomainTag {
+  bytes value = 1;
+}
+
+// The native extract-and-expand request preserves absent versus empty salt.
+// CryptoHkdfNativeDeriveRequest binds the output length to a native const generic.
+message CryptoHkdfDeriveInputs {
+  CryptoHkdfSuiteIdentifier suite = 1;
+  bytes input_key_material = 2;
+  optional bytes salt = 3;
+  bytes info = 4;
+}
+
+// Standalone native HKDF derivation, including lengths outside root profiles.
+// The selected native const generic must equal output_length; the unchanged
+// suite implementation owns its output limits and typed execution errors.
+message CryptoHkdfNativeDeriveRequest {
+  CryptoHkdfDeriveInputs inputs = 1;
+  uint32 output_length = 2;
+}
+
+message CryptoHkdfNativeDeriveResult {
+  CryptoHkdfSuiteIdentifier suite = 1;
+  bytes derived_key = 2;
+}
+
+message CryptoHkdfExtractSha384Request {
+  bytes input_key_material = 1;
+  optional bytes salt = 2;
+}
+
+message CryptoHkdfExtractSha384Result {
+  bytes pseudorandom_key = 1;
+}
+
+message CryptoHkdfExpandSha384Request {
+  bytes pseudorandom_key = 1;
+  bytes info = 2;
+  uint32 output_length = 3;
+}
+
+// Fixed SHA3-256 HKDF, 32-byte output, existing versioned domain-info prefix.
+// Purpose and tag select context only; neither changes the hash or output size.
+message CryptoHkdfDomainKey32Request {
+  bytes input_key_material = 1;
+  optional bytes salt = 2;
+  HkdfDomainKeyPurpose purpose = 3;
+  CryptoHkdfDomainTag domain_tag = 4;
+}
+
+// Native public-JWK serialization flags. KID is exact UTF-8 encoded in a
+// clearing byte owner; absence and present-empty are distinct values.
+message CryptoJwkOptions {
+  bool alg = 1;
+  bool use_sig = 2;
+  bool use_enc = 3;
+  optional bytes kid = 4;
+}
+
+// Existing canonical key identities determine kty/crv. Optional alg/use members
+// retain their exact UTF-8 bytes and must match existing native validation.
+// Coordinate members retain their exact validated base64url UTF-8 bytes.
+message PublicEcJwk {
+  KeyAlgorithm key_algorithm = 1;
+  bytes x_base64url = 2;
+  bytes y_base64url = 3;
+  reserved 4, 5;
+  reserved "alg_present", "use_present";
+  optional bytes kid = 6;
+  optional bytes alg = 7;
+  optional bytes usage = 8;
+}
+
+message PublicOkpJwk {
+  KeyAlgorithm key_algorithm = 1;
+  bytes x_base64url = 2;
+  reserved 3, 4;
+  reserved "alg_present", "use_present";
+  optional bytes kid = 5;
+  optional bytes alg = 6;
+  optional bytes usage = 7;
+}
+
+// AKP alg is mandatory and determined by the existing key identity.
+message PublicAkpJwk {
+  KeyAlgorithm key_algorithm = 1;
+  bytes public_key_base64url = 2;
+  reserved 3;
+  reserved "use_present";
+  optional bytes kid = 4;
+  optional bytes usage = 5;
+}
+
+message PublicJwk {
+  oneof key {
+    PublicEcJwk ec = 1;
+    PublicOkpJwk okp = 2;
+    PublicAkpJwk akp = 3;
+  }
+}
+
+message PublicJwks {
+  repeated PublicJwk keys = 1;
+}
+
+// Standalone reachability for the established canonical JSON document and the
+// typed public variant. This does not add an executable transport operation.
+message PublicJwkDocument {
+  oneof representation {
+    JsonWebKey canonical = 1;
+    PublicJwk typed = 2;
+    PublicJwkJsonFields json_fields = 3;
+    PublicJwksJsonFields json_set = 4;
+  }
+}
+
+// Guarded staging for RFC 7517 public-key JSON. Shape-dependent required
+// members are checked before constructing the established native public JWK.
+// Optional presence retains absent versus present-empty metadata; JSON null
+// remains equivalent to absence for alg/use/kid as in the legacy adapter.
+message PublicJwkJsonFields {
+  optional string kty = 1;
+  optional string crv = 2;
+  optional string x = 3;
+  optional string y = 4;
+  optional string alg = 5;
+  optional string usage = 6 [json_name = "use"];
+  optional string kid = 7;
+  optional string public_key = 8 [json_name = "pub"];
+}
+
+// A key set is staged entirely in generated guards before any legacy JWK
+// return values are allocated, including when a later key fails admission.
+message PublicJwksJsonFields {
+  repeated PublicJwkJsonFields keys = 1;
 }
 
 // CryptoAlgorithmIdentifier is a oneof wrapper for protocol messages that need
@@ -495,6 +899,53 @@ message CryptoHashResult {
   CryptoAlgorithmIdentifier algorithm = 1;
   bytes digest = 2;
 }
+
+// Standalone FIPS 202 SHAKE expansion over the exact input bytes. Both input
+// and output can contain sensitive material. The operation requires the output
+// length in octets, accepts an explicit zero, and rejects lengths above the
+// SHAKE_EXPAND_MAX_OUTPUT_LENGTH resource limit before allocating output.
+message CryptoShakeExpandRequest {
+  ShakeAlgorithm algorithm = 1;
+  bytes input = 2;
+  optional uint32 output_length = 3;
+}
+
+message CryptoShakeExpandResult {
+  ShakeAlgorithm algorithm = 1;
+  bytes output = 2;
+}
+
+// Incremental hashing is a local, exclusively owned SDK lifecycle. A successful
+// start creates a fresh context; updates append exact bytes in order, including
+// empty chunks; finalize consumes the context and returns CryptoHashResult.
+// Supported algorithms are SHA2_256 and SHA3_256. UNSPECIFIED, unknown, and
+// unavailable selectors fail with PROVIDER_UNSUPPORTED_ALGORITHM, matching
+// one-shot hashing. Context state is never serialized, imported,
+// cloned, or addressed through a process-global handle. These standalone
+// contracts deliberately do not enter the stateless CryptoOperationRequest.
+message CryptoIncrementalHashStartRequest {
+  HashAlgorithm algorithm = 1;
+}
+
+// Input may contain PII or secret material. Generated owners and native
+// contexts must erase their retained buffers on destruction. The caller owns
+// cleanup of its original input. Length rejection is atomic: no bytes from a
+// rejected chunk are absorbed. SHA2_256 accepts at most 2^61-1 total bytes;
+// SHA3_256 accepts at most 2^64-1. The immutable native constants registry owns
+// these limits. Overflow fails with PRIMITIVE_INVALID_LENGTH.
+message CryptoIncrementalHashUpdateRequest {
+  bytes input = 1;
+}
+
+message CryptoIncrementalHashUpdateResult {
+  uint64 processed_bytes = 1;
+}
+
+// Finalizing an empty context hashes the empty message. Native consuming APIs
+// prevent reuse after finalize. Explicitly zeroizing a context invalidates it;
+// subsequent update/finalize fails with BACKEND_INVALID_STATE. Dropping an
+// unfinished context also erases its retained state and buffered input.
+message CryptoIncrementalHashFinalizeRequest {}
 
 message CryptoAeadSealRequest {
   CryptoAlgorithmIdentifier algorithm = 1;
@@ -659,6 +1110,8 @@ message CryptoSignatureGenerateKeyPairRequest {
 message CryptoSignatureDeriveKeyPairRequest {
   CryptoAlgorithmIdentifier algorithm = 1;
   // Secret-bearing seed or private key input, depending on the algorithm.
+  // SLH-DSA uses SK.seed || SK.prf || PK.seed, each 16, 24, or 32 bytes
+  // as determined by the parameter set.
   bytes secret_key = 2;
 }
 
@@ -845,10 +1298,10 @@ message CryptoHpkePskOpenRequest {
 // already returns exportable secret-key material; non-exportable platform keys
 // must use a separate handle-specific protocol.
 message CryptoKeyPair {
+  // Compare secret material before public metadata, preserving constant-time comparison.
+  bytes secret_key = 3;
   CryptoAlgorithmIdentifier algorithm = 1;
   bytes public_key = 2;
-  // Secret-bearing exportable private key material.
-  bytes secret_key = 3;
 }
 
 // CryptoKemEncapsulation is the protobuf boundary envelope for KEM
@@ -1082,6 +1535,257 @@ message CryptoProviderCapabilitySet {
   repeated CryptoProviderCapability capabilities = 1;
 }
 
+// Live HPKE contexts remain single-owner native values. These standalone
+// messages carry call content and public results only: no context handle,
+// traffic key, nonce, sequence, reset, reconstruction or state export exists.
+message CryptoHpkePskSenderSetupRequest {
+  HpkeSuiteIdentifier suite = 1;
+  bytes recipient_public_key = 2;
+  bytes info = 3;
+  bytes psk = 4;
+  bytes psk_id = 5;
+}
+
+// The live sender owner is returned separately by the native API.
+message CryptoHpkePskSenderSetupResult {
+  bytes encapsulated_key = 1;
+}
+
+message CryptoHpkePskReceiverSetupRequest {
+  HpkeSuiteIdentifier suite = 1;
+  bytes encapsulated_key = 2;
+  bytes recipient_private_key = 3;
+  bytes info = 4;
+  bytes psk = 5;
+  bytes psk_id = 6;
+}
+
+// Public acknowledgement only; the live receiver is the native return value.
+message CryptoHpkePskReceiverSetupResult {
+}
+
+// Requires a separately borrowed native sender owner; content cannot select,
+// reconstruct, reset or replace the context and cannot choose an AEAD nonce.
+message CryptoHpkeSenderSealRequest {
+  bytes aad = 1;
+  bytes plaintext = 2;
+}
+
+message CryptoHpkeSenderSealResult {
+  bytes ciphertext = 1;
+}
+
+// Requires a separately borrowed native receiver owner.
+message CryptoHpkeReceiverOpenRequest {
+  bytes aad = 1;
+  bytes ciphertext = 2;
+}
+
+message CryptoHpkeReceiverOpenResult {
+  bytes plaintext = 1;
+}
+
+// Read-only fixed Base/P-256/HKDF-SHA256/AES-128-GCM profile capabilities.
+// Numeric bounds cannot override the native profile or authorize execution.
+message CryptoHpkeP256BaseCapabilities {
+  HpkeSuiteIdentifier suite = 1;
+  uint32 info_max_length = 2;
+  uint32 plaintext_max_length = 3;
+  uint32 public_key_length = 4;
+  uint32 authentication_tag_length = 5;
+  bool empty_aad_only = 6;
+  bool private_key_exportable = 7;
+}
+
+// Only the public association of the non-exportable native recipient owner.
+message CryptoHpkeP256BasePublicKey {
+  bytes public_key = 1;
+}
+
+message CryptoHpkeP256BaseSealRequest {
+  bytes recipient_public_key = 1;
+  bytes info = 2;
+  bytes plaintext = 3;
+}
+
+// The recipient key is an explicit borrowed native owner, never serialized.
+message CryptoHpkeP256BaseOpenRequest {
+  bytes encapsulated_key = 1;
+  bytes info = 2;
+  bytes ciphertext = 3;
+}
+
+message CryptoHpkeP256BaseSealedResult {
+  bytes encapsulated_key = 1;
+  bytes ciphertext = 2;
+}
+
+message CryptoHpkeP256BaseOpenResult {
+  bytes plaintext = 1;
+}
+
+// Read-only build-relative support for one registered component. A component
+// report alone never authorizes a complete suite or selects another provider.
+message CryptoHpkeComponentCapability {
+  oneof component {
+    HpkeKemId kem = 1;
+    HpkeKdfId kdf = 2;
+    HpkeAeadId aead = 3;
+  }
+  HpkeComponentSupport support = 4;
+}
+
+// CryptoHpkeP256BaseRecipientImportRequest imports the exact RFC 9180 P-256
+// private scalar into the fixed profile's non-exportable native recipient.
+// The native owner and its existing public descriptor are returned separately;
+// no private key, reusable context, reset token or provider state is exported.
+message CryptoHpkeP256BaseRecipientImportRequest {
+  bytes private_key = 1;
+}
+
+// CryptoHpkeP256BaseRecipientGenerateRequest selects only fresh fixed-profile
+// recipient generation. An injected RNG is an explicit borrowed native
+// capability and cannot be supplied or reconstructed from serialized input.
+message CryptoHpkeP256BaseRecipientGenerateRequest {
+}
+
+// Standalone native helper contracts. No operation oneof route is added.
+// The entropy provider is a separately borrowed native capability, not data.
+message CryptoRandomBytesRequest {
+  RngOutputKind purpose = 1;
+  // Octet count preserves the native usize domain on 64-bit targets. Native
+  // adapters reject unrepresentable lengths on narrower targets before use.
+  uint64 output_length = 2;
+}
+
+// Output only: caller-supplied bytes are not imported as fresh random material.
+message CryptoRandomBytesResult {
+  RngOutputKind purpose = 1;
+  bytes value = 2;
+}
+
+message CryptoConstantTimeCompareRequest {
+  bytes left = 1;
+  bytes right = 2;
+}
+
+// Read-only comparison outcome; never accepted as a verification override.
+message CryptoConstantTimeCompareResult {
+  bool equal = 1;
+}
+
+message CryptoConstantTimeRequireEqualResult {
+}
+
+// Existing fixed BN254 width4/rate3 Poseidon2 byte-encoding profile only.
+message CryptoPoseidon2HashRequest {
+  bytes input = 1;
+}
+
+message CryptoPoseidon2HashResult {
+  bytes digest = 1;
+}
+
+// Standalone public-key format transforms reuse the existing native encoders.
+// No executable operation oneof route or alternative JSON parser is added.
+message CryptoPublicKeyToJwkRequest {
+  KeyAlgorithm algorithm = 1;
+  bytes public_key = 2;
+  CryptoJwkOptions options = 3;
+}
+
+message CryptoPublicKeyToJwkResult {
+  PublicJwk jwk = 1;
+}
+
+// Exact RFC8785 bytes returned by the existing per-algorithm JCS functions.
+message CryptoPublicKeyToJcsResult {
+  bytes canonical_jcs = 1;
+}
+
+message CryptoJwkToMultikeyRequest {
+  PublicJwk jwk = 1;
+}
+
+message CryptoJwkToMultikeyResult {
+  bytes multikey = 1;
+}
+
+message CryptoMultikeyToJwkRequest {
+  bytes multikey = 1;
+  CryptoJwkOptions options = 2;
+}
+
+message CryptoMultikeyToJwkResult {
+  PublicJwk jwk = 1;
+}
+
+// CryptoGenerateMultikeyKeypairRequest reaches existing native software-keypair
+// generation. Key identity does not enable a backend or a disabled algorithm.
+message CryptoGenerateMultikeyKeypairRequest {
+  CryptoKeyAlgorithmIdentifier algorithm = 1;
+}
+
+// CryptoGenerateMultikeyKeypairResult preserves the existing caller-owned
+// software secret output. Opaque/platform keys cannot be exported by this API.
+message CryptoGenerateMultikeyKeypairResult {
+  CryptoKeyAlgorithmIdentifier algorithm = 1;
+  bytes public_key = 2;
+  bytes secret_key = 3;
+  bytes public_key_multikey = 4;
+}
+
+// CryptoPublicKeyToMultikeyRequest preserves the native input representation;
+// canonicalization, identity validation and availability remain native policy.
+message CryptoPublicKeyToMultikeyRequest {
+  CryptoKeyAlgorithmIdentifier algorithm = 1;
+  bytes public_key = 2;
+}
+
+// CryptoPublicKeyToMultikeyResult contains the existing z-prefixed UTF-8 text.
+message CryptoPublicKeyToMultikeyResult {
+  bytes multikey = 1;
+}
+
+// CryptoVerificationMethodMultikeyRequest carries exact UTF-8 binding metadata.
+// Validation is structural and does not establish signature validity or trust.
+message CryptoVerificationMethodMultikeyRequest {
+  CryptoKeyAlgorithmIdentifier algorithm = 1;
+  bytes binding_type = 2;
+  bytes public_key_multibase = 3;
+}
+
+// CryptoVerificationMethodMultikeyResult acknowledges structural validity only.
+message CryptoVerificationMethodMultikeyResult {
+}
+
+// CryptoRsaPublicRepresentativesRequest invokes the existing bounded public RSA
+// operation; its signature bytes retain the exact modulus width.
+message CryptoRsaPublicRepresentativesRequest {
+  bytes public_key_der = 1;
+  RsaPublicKeyDerEncoding public_key_encoding = 2;
+  bytes signature = 3;
+}
+
+// CryptoRsaPublicRepresentativesResult carries s^e mod n and n-(s^e mod n),
+// each at the exact modulus width. Neither result establishes validity or trust.
+message CryptoRsaPublicRepresentativesResult {
+  bytes ordinary = 1;
+  bytes complement = 2;
+}
+
+// CryptoRsaPssVerifyRequest preserves independent message and MGF1 hashes and
+// explicit salt length. The existing native verifier owns all RSA/PSS policy.
+// SHA-1 is retained solely for the existing historical verification profile.
+// This standalone contract does not modify a fixed root suite or execution oneof.
+message CryptoRsaPssVerifyRequest {
+  bytes public_key_der = 1;
+  RsaPublicKeyDerEncoding public_key_encoding = 2;
+  CryptoRsaPssParams params = 3;
+  bytes message = 4;
+  bytes signature = 5;
+}
+
 // JsonWebKey carries a public JWK document at API/storage boundaries. The JSON
 // member is the canonical JCS form used by the package vectors; private key
 // material is intentionally out of scope for this message.
@@ -1095,4 +1799,456 @@ message JsonWebKey {
 // JWKS wrapper. It stores parsed public-key records rather than arbitrary JSON.
 message JsonWebKeySet {
   repeated JsonWebKey keys = 1;
+}
+
+// Standalone native primitive contracts below do not extend executable root
+// operation oneofs. A software key/scalar owner is passed as a typed native
+// argument and returned by generation/import; no private-key export, serialized
+// trait object, state registry, or reusable context is introduced here.
+
+// Output-only capability/lifecycle facts about the existing native API.
+// Method support is not an assertion of current key validity or authorization;
+// each native operation still performs its own validation and provider checks.
+// An opaque signer owns its cleanup; no unobserved hardware or erasure claim
+// is inferred from its public key or this descriptor.
+message CryptoNativeKeyCapabilities {
+  NativeKeySource source = 1;
+  bool supports_signing = 2;
+  bool supports_agreement = 3;
+  bool exposes_private_bytes = 4;
+  bool supports_explicit_zeroize = 5;
+  bool zeroizes_private_storage_on_drop = 6;
+  bool provider_managed_cleanup = 7;
+}
+
+// Empty native request shapes reject unknown modifiers. The adapter module
+// selects the existing primitive; there is no generic algorithm fallback.
+message CryptoNativeKeyGenerateRequest {
+  // No caller-selected parameters are supported by this fixed primitive.
+}
+message CryptoNativePublicKeyRequest {
+  // The associated key owner is an explicit borrowed native argument.
+}
+
+// Message input may be present and empty. Prehash input must have the exact
+// selected SHA-256/384/512 width. Neither variant adds labels or re-encodes data.
+message CryptoEcdsaMessageInput {
+  HashAlgorithm hash = 1;
+  bytes message = 2;
+}
+message CryptoEcdsaPrehashInput {
+  HashAlgorithm hash = 1;
+  bytes digest = 2;
+}
+message CryptoEcdsaInput {
+  oneof input {
+    CryptoEcdsaMessageInput message = 1;
+    CryptoEcdsaPrehashInput prehash = 2;
+  }
+}
+message CryptoEcdsaSignOptions {
+  EcdsaEncoding encoding = 1;
+}
+message CryptoEcdsaKeyGenerateRequest {
+  CryptoEcdsaCurveIdentifier curve = 1;
+}
+// Input only: adapters never populate scalar bytes from a native key owner.
+message CryptoEcdsaKeyImportRequest {
+  CryptoEcdsaCurveIdentifier curve = 1;
+  bytes scalar = 2;
+}
+message CryptoEcdsaPublicKey {
+  CryptoEcdsaCurveIdentifier curve = 1;
+  bytes sec1 = 2;
+}
+message CryptoEcdsaKeyDescriptor {
+  CryptoEcdsaPublicKey public_key = 1;
+  CryptoNativeKeyCapabilities capabilities = 2;
+}
+// The associated software owner or opaque signer is an explicit borrowed
+// native argument, never a serialized private-key handle in this request.
+message CryptoEcdsaSignRequest {
+  CryptoEcdsaInput input = 1;
+  CryptoEcdsaSignOptions options = 2;
+}
+message CryptoNativeSignatureResult {
+  bytes signature = 1;
+}
+message CryptoEcdsaVerifyRequest {
+  CryptoEcdsaPublicKey public_key = 1;
+  CryptoEcdsaInput input = 2;
+  bytes signature = 3;
+  CryptoEcdsaSignOptions options = 4;
+}
+// Adapters return VALID only after complete native verification. Invalid
+// signatures and other failures remain canonical errors, never success flags.
+message CryptoNativeVerificationResult {
+  CryptoVerificationStatus status = 1;
+}
+message CryptoEcdsaAgreementRequest {
+  bytes peer_sec1 = 1;
+}
+message CryptoNativeAgreementResult {
+  bytes shared_secret = 1;
+}
+
+// Ordinary Ed448 is fixed to RFC 8032 empty context, without prehash. Unknown
+// modifier fields are rejected, so a context/ph request cannot be ignored.
+message CryptoEd448SupportRequest {
+  Ed448Operation operation = 1;
+}
+message CryptoEd448KeyImportRequest {
+  bytes seed = 1;
+}
+message CryptoEd448PublicKey {
+  bytes public_key = 1;
+}
+message CryptoEd448KeyDescriptor {
+  CryptoEd448PublicKey public_key = 1;
+  CryptoNativeKeyCapabilities capabilities = 2;
+}
+message CryptoEd448OrdinarySignRequest {
+  bytes message = 1;
+}
+message CryptoEd448OrdinaryVerifyRequest {
+  bytes public_key = 1;
+  bytes message = 2;
+  bytes signature = 3;
+}
+
+// Prime-group scalar input is accepted only by import, and is never emitted
+// from a native GroupScalar. Elements can be secret intermediates and keep
+// clearing ownership even when their standard-generator result is public.
+message CryptoPrimeGroupScalarGenerateRequest {
+  CryptoPrimeGroupIdentifier group = 1;
+}
+message CryptoPrimeGroupScalarImportRequest {
+  CryptoPrimeGroupIdentifier group = 1;
+  bytes scalar = 2;
+}
+message CryptoPrimeGroupElement {
+  CryptoPrimeGroupIdentifier group = 1;
+  bytes encoding = 2;
+}
+message CryptoPrimeGroupScalarDescriptor {
+  CryptoPrimeGroupElement public_element = 1;
+  CryptoNativeKeyCapabilities capabilities = 2;
+}
+message CryptoPrimeGroupMultiplyRequest {
+  CryptoPrimeGroupElement base = 1;
+}
+// EC: [n] base + offset. DH: base^n * offset. The native bounded unsigned
+// coefficient is reduced modulo q; zero is allowed, final identity is not.
+message CryptoPrimeGroupLinearCombinationRequest {
+  CryptoPrimeGroupIdentifier group = 1;
+  bytes coefficient = 2;
+  CryptoPrimeGroupElement base = 3;
+  CryptoPrimeGroupElement offset = 4;
+}
+message CryptoPrimeGroupReduceToFieldRequest {
+  CryptoPrimeGroupIdentifier group = 1;
+  bytes input = 2;
+}
+// Exact-width canonical field bytes for encode_field, or protected reduction
+// output. No transcript, hashing, proof system or protocol domain is inferred.
+message CryptoPrimeGroupFieldValue {
+  CryptoPrimeGroupIdentifier group = 1;
+  bytes value = 2;
+}
+message CryptoPrimeGroupDomainRequest {
+  CryptoPrimeGroupIdentifier group = 1;
+}
+// Validate explicit DH parameters against the selected built-in RFC5114 domain.
+// Every supplied integer is minimal, nonzero, unsigned big-endian. No DER sign
+// padding is accepted. Absent q is established by exact p/g registry identity;
+// supplied q must match, and supplied j must equal (p - 1) / the built-in q.
+// Present-empty q/j are invalid. This never admits caller-defined arithmetic or
+// performs attacker-selected primality work. Strength policy remains external.
+message CryptoPrimeGroupDhParametersValidationRequest {
+  CryptoPrimeGroupIdentifier group = 1;
+  bytes p = 2;
+  bytes g = 3;
+  optional bytes q = 4;
+  optional bytes j = 5;
+}
+// Successful validation identifies the exact selected built-in group. It does
+// not approve its use in a protocol, trust context or security-strength policy.
+message CryptoPrimeGroupDhParametersValidationResult {
+  CryptoPrimeGroupIdentifier group = 1;
+}
+message CryptoPrimeGroupCurveCoefficients {
+  bytes a = 1;
+  bytes b = 2;
+}
+// Read-only standard domain output. This is not a caller-defined parameter
+// set; legacy RFC5114 identity does not imply protocol-strength approval.
+message CryptoPrimeGroupDomainResult {
+  CryptoPrimeGroupIdentifier group = 1;
+  uint32 field_length = 2;
+  uint32 scalar_length = 3;
+  uint32 element_length = 4;
+  bytes modulus = 5;
+  bytes subgroup_order = 6;
+  bytes standard_generator = 7;
+  CryptoPrimeGroupCurveCoefficients curve_coefficients = 8;
+}
+
+// X448 follows the existing RFC7748 owner APIs. Import input does not add an
+// export route; the existing native private owner retains its published API.
+message CryptoX448PrivateKeyInput {
+  bytes scalar = 1;
+}
+message CryptoX448PublicKey {
+  bytes u_coordinate = 1;
+}
+message CryptoX448KeyDescriptor {
+  CryptoX448PublicKey public_key = 1;
+  CryptoNativeKeyCapabilities capabilities = 2;
+}
+message CryptoX448AgreementRequest {
+  CryptoX448PublicKey peer_public_key = 1;
+}
+
+// Standalone native helper contracts. These do not extend executable operation
+// oneofs, enable a provider, or change existing compatibility signing profiles.
+message CryptoEcdsaSignatureTranscodeRequest {
+  CryptoEcdsaCurveIdentifier curve = 1;
+  EcdsaEncoding source_encoding = 2;
+  EcdsaEncoding target_encoding = 3;
+  bytes signature = 4;
+}
+
+// secp256k1 is an existing leaf identity, separate from explicit ECDSA curves.
+message CryptoSecp256k1SignatureTranscodeRequest {
+  EcdsaEncoding source_encoding = 1;
+  EcdsaEncoding target_encoding = 2;
+  bytes signature = 3;
+}
+
+// This transform validates scalar ranges and normalizes S; it authenticates
+// neither a message nor a digest. Output retains the selected input encoding.
+message CryptoP256SignatureNormalizeRequest {
+  EcdsaEncoding encoding = 1;
+  bytes signature = 2;
+}
+
+// P-256/SHA-256 deterministic low-S DER only. Exact message bytes are hashed
+// once; the explicit prehash alternative must already be a SHA-256 digest.
+message CryptoP256LowSSignRequest {
+  CryptoEcdsaInput input = 1;
+}
+
+// Existing strict low-S verification consumes a digest, never a message.
+message CryptoP256LowSVerifyRequest {
+  bytes signature_der = 1;
+  bytes sha256_digest = 2;
+  bytes public_key_sec1 = 3;
+}
+
+message CryptoP256PrivateKeyContainerImportRequest {
+  P256KeyContainerFormat format = 1;
+  bytes document = 2;
+}
+
+message CryptoP256PublicKeyContainerImportRequest {
+  P256KeyContainerFormat format = 1;
+  bytes document = 2;
+}
+
+// Obtains the existing native-only compressed-public-key derivation from a
+// supplied protected P-256 owner, without serializing or exporting its scalar.
+message CryptoP256CompressedPublicKeyRequest {}
+
+message CryptoEcdsaPublicKeyValidationRequest {
+  CryptoEcdsaCurveIdentifier curve = 1;
+  bytes public_key_sec1 = 2;
+}
+
+message CryptoPublicKeyFormatRequest {
+  CryptoKeyAlgorithmIdentifier algorithm = 1;
+  PublicKeyFormatOperation operation = 2;
+  bytes public_key = 3;
+}
+
+message CryptoPublicKeyBytes {
+  bytes value = 1;
+}
+
+message CryptoPublicKeyAffineCoordinates {
+  bytes x = 1;
+  bytes y = 2;
+}
+
+// Existing secp256k1 decompression returns affine coordinates; NIST SEC1
+// decompression returns an uncompressed point. The result keeps that distinction.
+message CryptoPublicKeyFormatResult {
+  oneof representation {
+    CryptoPublicKeyBytes encoded = 1;
+    CryptoPublicKeyAffineCoordinates affine = 2;
+  }
+}
+
+// RFC 5280 method (1) hashes the exact subjectPublicKey BIT STRING payload.
+// Exclude ASN.1 tag/length and unused-bit-count; retain a SEC1 point prefix.
+// This request does not parse SPKI or enable general SHA-1 operations.
+message CryptoSubjectKeyIdentifierRequest {
+  bytes subject_public_key_bits = 1;
+}
+
+message CryptoSubjectKeyIdentifierResult {
+  bytes identifier = 1;
+}
+
+// Provider-handle formats preserve the existing prefix helper's byte semantics.
+// They neither authenticate a provider nor export a private scalar. Tags are
+// exact bytes: the existing helper does not validate or normalize UTF-8.
+message CryptoP256SecureEnclaveHandleEncodeRequest {
+  bytes tag = 1;
+}
+message CryptoP256SecureEnclaveHandleEncodeResult {
+  bytes handle = 1;
+}
+message CryptoP256SecureEnclaveHandleDecodeRequest {
+  bytes handle = 1;
+}
+// Absence means the prefix did not match. Present-empty is a valid empty tag.
+message CryptoP256SecureEnclaveHandleDecodeResult {
+  optional bytes tag = 1;
+}
+
+// Standalone conformance-only deterministic encapsulation. Registered KEM
+// identity remains separate from feature/provider availability. ML-KEM inputs
+// are FIPS 203 m (32bytes); X-Wing consumes its existing 64-byte seed. Repetition
+// repeats deterministic output; ordinary encapsulation requests remain distinct.
+message CryptoKemConformanceEncapsulateRequest {
+  CryptoAlgorithmIdentifier algorithm = 1;
+  bytes public_key = 2;
+  bytes encapsulation_randomness = 3;
+}
+
+// These requests are gated by the existing native test-vectors API. They do
+// not register executable root operations or serialize/reset any live context.
+message CryptoHpkeBaseSealConformanceRequest {
+  HpkeSuiteIdentifier suite = 1;
+  bytes recipient_public_key = 2;
+  bytes encapsulation_randomness = 3;
+  bytes info = 4;
+  bytes aad = 5;
+  bytes plaintext = 6;
+}
+message CryptoHpkeSenderExportConformanceRequest {
+  HpkeSuiteIdentifier suite = 1;
+  bytes recipient_public_key = 2;
+  bytes encapsulation_randomness = 3;
+  bytes info = 4;
+  bytes exporter_context = 5;
+  uint32 output_length = 6;
+}
+message CryptoHpkePskSenderSetupConformanceRequest {
+  HpkeSuiteIdentifier suite = 1;
+  bytes recipient_public_key = 2;
+  bytes encapsulation_randomness = 3;
+  bytes info = 4;
+  bytes psk = 5;
+  bytes psk_id = 6;
+}
+
+// Ordinary production derivation, independent of conformance/test-vectors.
+// This preserves the exact-suite-private-width API. The existing
+// CryptoHpkeDeriveKeyPairRequest separately accepts arbitrary IKM of at least
+// 32 bytes; neither operation pads, truncates or substitutes the caller bytes.
+message CryptoHpkeExactWidthDeriveKeyPairRequest {
+  HpkeSuiteIdentifier suite = 1;
+  bytes input_key_material = 2;
+}
+// The existing native protected key owner is returned separately. No private
+// material or live context state is serialized in this public descriptor.
+message CryptoHpkePublicKeyDescriptor {
+  HpkeSuiteIdentifier suite = 1;
+  bytes public_key = 2;
+}
+
+// Standalone SHAKE256 expansion. Length is in octets, not bits. Zero output is
+// valid, and arbitrary native widths are retained rather than restricted to a
+// fixed-output hash identity. This does not add an executable root operation.
+message CryptoShake256ExpandRequest {
+  bytes input = 1;
+  uint64 output_length = 2;
+}
+
+// A caller-owned clearing output destination. The caller selects its resource
+// budget and initializes the admitted length before invoking the borrowed
+// adapter; a wire output length never triggers an allocation in that adapter.
+message CryptoShake256ExpandResult {
+  bytes output = 1;
+}
+
+
+// Standalone raw secp256k1 ECDH under its existing native wire contract:
+// private scalar is exactly 32 octets and peer key is exactly 65-octet
+// uncompressed SEC1. This does not introduce a generic algorithm selector.
+// The result is CryptoNativeAgreementResult; no KDF is applied here.
+message CryptoSecp256k1AgreementRequest {
+  bytes private_key = 1;
+  bytes peer_public_key_sec1 = 2;
+}
+
+
+// Standalone generation under the existing KeyAgreementKeyGeneration policy.
+// Only the registered key_agreement branch is accepted. The result is the
+// existing CryptoKeyPair with its native exportable-private-material policy;
+// opaque keys and new executable root operation selectors are not introduced.
+message CryptoKeyAgreementGenerateKeyPairRequest {
+  CryptoAlgorithmIdentifier algorithm = 1;
+}
+
+// RS256 signing is intentionally separate from historical RSA verification:
+// only SHA-256 and keys of 2048..8192 bits are accepted. Private DER is PKCS#8.
+message CryptoRsaSigningKeyImportRequest {
+  bytes secret_key = 1;
+}
+
+// Public components use minimal unsigned big-endian integers (JWK n and e).
+message CryptoRsaSigningKeyImportResult {
+  bytes public_key_spki_der = 1;
+  bytes modulus = 2;
+  bytes exponent = 3;
+}
+
+message CryptoRsaPkcs1v15Sha256SignRequest {
+  bytes secret_key = 1;
+  bytes message = 2;
+}
+
+message CryptoRsaPkcs1v15Sha256SignResult {
+  bytes signature = 1;
+}
+
+// Decrypt-only compatibility for retained AES-256-SIV records. New encryption
+// must use an existing approved AEAD seal operation, never this legacy profile.
+message CryptoLegacyAes256SivOpenRequest {
+  bytes secret_key = 1;
+  bytes nonce = 2;
+  bytes associated_data = 3;
+  bytes ciphertext = 4;
+}
+
+message CryptoLegacyAes256SivOpenResult {
+  bytes plaintext = 1;
+}
+
+// PKI interoperability uses externally selected SHA-256/384/512 digests and
+// accepts both valid ECDSA S representatives. Only P-256 and P-384 are supported.
+// This operation must not replace the existing low-S device-signature profile.
+message CryptoEcdsaDigestVerifyRequest {
+  CryptoAlgorithmIdentifier algorithm = 1;
+  bytes public_key = 2;
+  bytes digest = 3;
+  bytes signature = 4;
+}
+
+// Strict DER import for PKI SHA-2 RSASSA-PSS parameters. Result is the existing
+// CryptoRsaPssParams model; SHA-1 defaults and unknown mask functions fail closed.
+message CryptoRsaPssParamsDerRequest {
+  bytes parameters_der = 1;
 }

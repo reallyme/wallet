@@ -18,6 +18,10 @@ impl StrictJsonValue {
         &self.0
     }
 
+    pub(super) fn as_value_mut(&mut self) -> &mut JsonValue {
+        &mut self.0
+    }
+
     pub(super) fn zeroize(&mut self) {
         zeroize_json_value(&mut self.0);
     }
@@ -133,7 +137,7 @@ impl<'de> Visitor<'de> for StrictJsonVisitor {
     }
 }
 
-fn zeroize_json_value(value: &mut JsonValue) {
+pub(super) fn zeroize_json_value(value: &mut JsonValue) {
     match value {
         JsonValue::String(text) => text.zeroize(),
         JsonValue::Array(values) => values.iter_mut().for_each(zeroize_json_value),

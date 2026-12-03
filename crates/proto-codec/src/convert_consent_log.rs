@@ -22,7 +22,7 @@ pub fn consent_scope_to_proto(scope: &wallet::ConsentScope) -> pb::ConsentScope 
     result.attributes = scope
         .attributes
         .iter()
-        .map(|attribute| attribute.as_str().to_owned())
+        .map(|attribute| attribute.as_str().into())
         .collect();
     result
 }
@@ -31,7 +31,7 @@ pub fn consent_scope_to_proto(scope: &wallet::ConsentScope) -> pb::ConsentScope 
 pub fn consent_scope_from_proto(scope: &pb::ConsentScope) -> ConvertResult<wallet::ConsentScope> {
     let mut attributes = Vec::with_capacity(scope.attributes.len());
     for attribute in &scope.attributes {
-        attributes.push(wallet::AttributeName::new(attribute.clone())?);
+        attributes.push(wallet::AttributeName::new(attribute.as_str().to_owned())?);
     }
 
     Ok(wallet::ConsentScope { attributes })
@@ -130,14 +130,14 @@ fn derivation_mode_from_proto(
 
 fn derivation_input_to_proto(input: &wallet::ConsentDerivationInput) -> pb::ConsentDerivationInput {
     let mut result = pb::ConsentDerivationInput::default();
-    result.attribute = input.attribute.as_str().to_owned();
+    result.attribute = input.attribute.as_str().to_owned().into();
     result.mode = EnumValue::from(derivation_mode_to_proto(input.mode));
     result.operand_kind = EnumValue::from(match &input.operand {
         wallet::ConsentPredicateOperand::None => {
             pb::ConsentPredicateOperandKind::CONSENT_PREDICATE_OPERAND_KIND_NONE
         }
         wallet::ConsentPredicateOperand::Value(value) => {
-            result.value = value.clone();
+            result.value = value.clone().into();
             pb::ConsentPredicateOperandKind::CONSENT_PREDICATE_OPERAND_KIND_VALUE
         }
         wallet::ConsentPredicateOperand::Threshold(value) => {
@@ -150,7 +150,7 @@ fn derivation_input_to_proto(input: &wallet::ConsentDerivationInput) -> pb::Cons
             pb::ConsentPredicateOperandKind::CONSENT_PREDICATE_OPERAND_KIND_RANGE
         }
         wallet::ConsentPredicateOperand::Set(values) => {
-            result.set_values = values.clone();
+            result.set_values = values.iter().cloned().map(Into::into).collect();
             pb::ConsentPredicateOperandKind::CONSENT_PREDICATE_OPERAND_KIND_SET
         }
     });
@@ -179,7 +179,7 @@ fn derivation_input_from_proto(
                 && no_range
                 && no_set =>
         {
-            wallet::ConsentPredicateOperand::Value(input.value.clone())
+            wallet::ConsentPredicateOperand::Value(input.value.to_vec())
         }
         pb::ConsentPredicateOperandKind::CONSENT_PREDICATE_OPERAND_KIND_THRESHOLD
             if no_value && no_range && no_set =>
@@ -205,7 +205,13 @@ fn derivation_input_from_proto(
                     .iter()
                     .all(|value| !value.is_empty() && value.len() <= MAX_PREDICATE_BYTES) =>
         {
-            wallet::ConsentPredicateOperand::Set(input.set_values.clone())
+            wallet::ConsentPredicateOperand::Set(
+                input
+                    .set_values
+                    .iter()
+                    .map(|value| value.as_slice().to_vec())
+                    .collect(),
+            )
         }
         _ => return Err(ConvertError::new(ConvertErrorReason::InvalidConsentAction)),
     };
@@ -232,7 +238,7 @@ fn derivation_input_from_proto(
         return Err(ConvertError::new(ConvertErrorReason::InvalidConsentAction));
     }
     Ok(wallet::ConsentDerivationInput {
-        attribute: wallet::AttributeName::new(input.attribute.clone())?,
+        attribute: wallet::AttributeName::new(input.attribute.as_str().to_owned())?,
         mode,
         operand,
     })
@@ -247,7 +253,8 @@ pub fn consent_action_to_proto(action: &wallet::ConsentAction) -> pb::ConsentAct
     result.derivation_id = action
         .derivation_id
         .as_ref()
-        .map_or_else(String::new, |id| id.as_str().to_owned());
+        .map_or_else(String::new, |id| id.as_str().to_owned())
+        .into();
     result.derivation_inputs = action
         .derivation_inputs
         .iter()
@@ -269,7 +276,7 @@ pub fn consent_action_from_proto(
         None
     } else {
         Some(wallet::NonEmptyIdentifier::new(
-            action.derivation_id.clone(),
+            action.derivation_id.as_str().to_owned(),
         )?)
     };
 
@@ -347,7 +354,7 @@ pub fn disclosure_policy_decision_from_proto(
 #[must_use]
 pub fn consent_request_to_proto(request: &wallet::ConsentRequest) -> pb::ConsentRequest {
     let mut result = pb::ConsentRequest::default();
-    result.relying_party_id = request.relying_party_id.as_str().to_owned();
+    result.relying_party_id = request.relying_party_id.as_str().to_owned().into();
     result.requested_scope = MessageField::some(consent_scope_to_proto(&request.requested_scope));
     result.policy_decision =
         EnumValue::from(disclosure_policy_decision_to_proto(request.policy_decision));
@@ -357,8 +364,8 @@ pub fn consent_request_to_proto(request: &wallet::ConsentRequest) -> pb::Consent
         .map(consent_action_to_proto)
         .collect();
     result.created_at = MessageField::some(unix_timestamp_to_proto(request.created_at));
-    result.request_nonce = request.request_nonce.as_str().to_owned();
-    result.request_digest = request.request_digest.to_vec();
+    result.request_nonce = request.request_nonce.as_str().to_owned().into();
+    result.request_digest = request.request_digest.to_vec().into();
     result
 }
 
@@ -388,13 +395,15 @@ pub fn consent_request_from_proto(
     }
 
     Ok(wallet::ConsentRequest {
-        relying_party_id: wallet::RelyingPartyId::new(request.relying_party_id.clone())?,
+        relying_party_id: wallet::RelyingPartyId::new(
+            request.relying_party_id.as_str().to_owned(),
+        )?,
         requested_scope,
         policy_decision: disclosure_policy_decision_from_proto(known_enum(
             request.policy_decision,
         )?)?,
         actions,
-        request_nonce: wallet::NonEmptyIdentifier::new(request.request_nonce.clone())?,
+        request_nonce: wallet::NonEmptyIdentifier::new(request.request_nonce.as_str().to_owned())?,
         request_digest,
         created_at,
     })
@@ -406,7 +415,7 @@ pub fn verifier_entitlement_to_proto(
     entitlement: &wallet::VerifierEntitlement,
 ) -> pb::VerifierEntitlement {
     let mut result = pb::VerifierEntitlement::default();
-    result.relying_party_id = entitlement.relying_party_id.as_str().to_owned();
+    result.relying_party_id = entitlement.relying_party_id.as_str().to_owned().into();
     result.authorized_scope =
         MessageField::some(consent_scope_to_proto(&entitlement.authorized_scope));
     result.valid_until = MessageField::some(unix_timestamp_to_proto(entitlement.valid_until));
@@ -429,7 +438,9 @@ pub fn verifier_entitlement_from_proto(
         .and_then(unix_timestamp_from_proto)?;
 
     Ok(wallet::VerifierEntitlement {
-        relying_party_id: wallet::RelyingPartyId::new(entitlement.relying_party_id.clone())?,
+        relying_party_id: wallet::RelyingPartyId::new(
+            entitlement.relying_party_id.as_str().to_owned(),
+        )?,
         authorized_scope,
         valid_until,
     })

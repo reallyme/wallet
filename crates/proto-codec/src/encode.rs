@@ -205,6 +205,13 @@ pub fn encode_transaction_log_entry(
     encode_message(&transaction_log_entry_to_proto(entry))
 }
 
+/// Encode the presentation journal record for a protected storage adapter.
+pub fn encode_presentation_reconciliation_record(
+    record: &pb::PresentationReconciliationRecord,
+) -> ProtoResult<Zeroizing<Vec<u8>>> {
+    encode_message(record)
+}
+
 /// Encode a QTSP decision record as protobuf bytes.
 pub fn encode_qtsp_decision_record(
     record: &wallet::QtspDecisionRecord,

@@ -9,7 +9,7 @@ use std::net::IpAddr;
 use reallyme_openid4vp_wallet::{
     parse_authorization_request_transport, AuthorizationRequestTransport, RequestTransportPolicy,
 };
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use url::Url;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
@@ -265,8 +265,7 @@ impl OidfWalletFlowRequest {
 }
 
 /// Stable successful composed-flow statuses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Zeroize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum OidfWalletFlowStatus {
     /// A DCQL-keyed `vp_token` was encrypted as `direct_post.jwt` and submitted
     /// to the verifier response endpoint.
@@ -297,8 +296,7 @@ impl OidfWalletFlowError {
 }
 
 /// Stable composed-flow failure reasons.
-#[derive(Debug, thiserror::Error, Clone, Copy, PartialEq, Eq, Serialize, Zeroize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, thiserror::Error, Clone, Copy, PartialEq, Eq, Zeroize)]
 pub enum OidfWalletFlowErrorReason {
     /// The composed harness was not installed.
     #[error("unsupported")]

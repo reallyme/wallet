@@ -15,7 +15,7 @@ use reallyme_codec::base64url::{base64url_to_bytes, bytes_to_base64url};
 use reallyme_openid4vci_wallet::WalletCredentialRequest;
 use reallyme_wallet_types::OpenId4VciIssuerMetadataProfile;
 use std::sync::Arc;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::issue::OpenId4VciIssuanceSession;
 use crate::{FlowError, FlowErrorReason, FlowResult};
@@ -130,11 +130,8 @@ fn validate_zk_issuance_intent(issuance: &ReallyMeZkV1IssuanceRequest) -> FlowRe
         && wire.wallet_opening_commitment.iter().any(|byte| *byte != 0)
         && wire.opaque_lineage_leaf.len() == ZK_DIGEST_BYTES
         && wire.opaque_lineage_leaf.iter().any(|byte| *byte != 0);
-    wire.claims_root.fill(0);
-    wire.verified_holder_public_key.fill(0);
-    wire.lineage_tag_commitment.fill(0);
-    wire.wallet_opening_commitment.fill(0);
-    wire.opaque_lineage_leaf.fill(0);
+    // The protocol owner wipes nested buffers and their spare capacity.
+    wire.zeroize();
     if !valid {
         return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
     }
@@ -163,9 +160,20 @@ fn prepare_credential_request(
         validate_etsi_credential_request_proofs(proofs.as_ref(), configuration.supports_proofs())
             .map_err(|_| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?;
     }
+    if !session
+        .credential_configuration_ids
+        .contains(&credential_configuration_id)
+    {
+        return Err(FlowError::new(FlowErrorReason::InvalidOpenId4VciState));
+    }
+    let (credential_configuration_id, credential_identifier) =
+        match session.authorized_credential_dataset.as_ref() {
+            Some(dataset) => (None, Some(dataset.as_str().to_owned())),
+            None => (Some(credential_configuration_id), None),
+        };
     let canonical_request = CredentialRequest {
-        credential_configuration_id: Some(credential_configuration_id),
-        credential_identifier: None,
+        credential_configuration_id,
+        credential_identifier,
         proofs,
         credential_response_encryption,
         reallyme_zk_v1_issuance,

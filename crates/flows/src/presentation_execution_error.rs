@@ -50,6 +50,9 @@ pub enum PresentationExecutionErrorReason {
     /// The configured acceptance lookup failed to authenticate or decode the response.
     #[error("presentation_acceptance_rejected")]
     AcceptanceRejected,
+    /// The protected restart journal could not be committed or restored.
+    #[error("presentation_reconciliation_journal_rejected")]
+    ReconciliationJournalRejected,
     /// Completion of the durable audit or reservation could not be confirmed.
     #[error("presentation_audit_rejected")]
     AuditRejected,

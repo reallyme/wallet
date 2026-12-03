@@ -73,8 +73,7 @@ fn decode_hex(value: &str) -> Result<Vec<u8>, FixtureError> {
 fn request_fixture() -> WalletOperationRequest {
     let mut request = WalletOperationRequest::default();
     request.operation = GetCredentialRecordRequest {
-        credential_id: "credential-golden-1".to_owned(),
-        __buffa_unknown_fields: Default::default(),
+        credential_id: "credential-golden-1".to_owned().into(),
     }
     .into();
     request
@@ -82,52 +81,44 @@ fn request_fixture() -> WalletOperationRequest {
 
 fn mutating_request_fixture() -> WalletOperationRequest {
     let mut request = WalletOperationRequest::default();
-    request.idempotency_key = vec![0xA5; 32];
+    request.idempotency_key = vec![0xA5; 32].into();
     request.operation = DeleteCredentialRecordRequest {
-        credential_id: "credential-golden-1".to_owned(),
-        __buffa_unknown_fields: Default::default(),
+        credential_id: "credential-golden-1".to_owned().into(),
     }
     .into();
     request
 }
 
 fn encrypted_put_request_fixture() -> WalletOperationRequest {
-    let timestamp = || UnixTimestamp {
-        seconds: 1,
-        ..UnixTimestamp::default()
-    };
+    let timestamp = || UnixTimestamp { seconds: 1 };
     let header = EncryptedRecordHeader {
         schema_version: 1,
-        key_handle_id: "key-golden-1".to_owned(),
+        key_handle_id: "key-golden-1".to_owned().into(),
         created_at: MessageField::some(timestamp()),
         encryption_algorithm: EnumValue::from(AeadAlgorithm::AEAD_ALGORITHM_AES_256_GCM_SIV),
-        __buffa_unknown_fields: Default::default(),
     };
     let encrypted_payload = EncryptedRecord {
         header: MessageField::some(header),
-        nonce: vec![1; 12],
-        aad: vec![2, 3],
-        ciphertext: vec![4; 16],
-        __buffa_unknown_fields: Default::default(),
+        nonce: vec![1; 12].into(),
+        aad: vec![2, 3].into(),
+        ciphertext: vec![4; 16].into(),
     };
     let record = CredentialRecord {
-        id: "credential-golden-2".to_owned(),
-        issuer_id: "issuer-golden-1".to_owned(),
-        signed_issuer: "https://issuer.example".to_owned(),
-        holder_key_handle_id: "holder-key-golden-1".to_owned(),
+        id: "credential-golden-2".to_owned().into(),
+        issuer_id: "issuer-golden-1".to_owned().into(),
+        signed_issuer: "https://issuer.example".to_owned().into(),
+        holder_key_handle_id: "holder-key-golden-1".to_owned().into(),
         status_reference: MessageField::none(),
         format: EnumValue::from(CredentialFormat::CREDENTIAL_FORMAT_DC_SD_JWT),
         status: EnumValue::from(CredentialLifecycleStatus::CREDENTIAL_LIFECYCLE_STATUS_ACTIVE),
         received_at: MessageField::some(timestamp()),
         encrypted_payload: MessageField::some(encrypted_payload),
-        __buffa_unknown_fields: Default::default(),
     };
 
     let mut request = WalletOperationRequest::default();
-    request.idempotency_key = vec![0x5A; 32];
+    request.idempotency_key = vec![0x5A; 32].into();
     request.operation = PutCredentialRecordRequest {
         record: MessageField::some(record),
-        __buffa_unknown_fields: Default::default(),
     }
     .into();
     request
@@ -140,10 +131,8 @@ fn response_fixture() -> WalletOperationResponse {
                 result: Some(wallet_operation_result::Result::DeleteCredentialRecord(
                     Box::<DeleteCredentialRecordResponse>::default(),
                 )),
-                ..Default::default()
             },
         ))),
-        ..Default::default()
     }
 }
 

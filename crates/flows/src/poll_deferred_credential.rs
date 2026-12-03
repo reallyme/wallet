@@ -11,11 +11,8 @@ use openid4vci_types::{
 use reallyme_wallet_types::{NonEmptyIdentifier, UnixTimestamp};
 
 use crate::exchange_pre_authorized_token::OpenId4VciAccessTokenHandle;
-use crate::issue::OpenId4VciIssuanceSession;
-use crate::{
-    record_openid4vci_deferred_credential_response, FlowError, FlowErrorReason, FlowResult,
-    IssuanceState,
-};
+use crate::issue::{record_openid4vci_deferred_credential_response, OpenId4VciIssuanceSession};
+use crate::{FlowError, FlowErrorReason, FlowResult, IssuanceState};
 
 /// Injected OpenID4VCI deferred credential endpoint transport.
 pub trait OpenId4VciDeferredCredentialRequester {

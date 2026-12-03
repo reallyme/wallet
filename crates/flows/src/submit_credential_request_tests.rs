@@ -145,7 +145,7 @@ fn token_handle(
     Ok(token_handle_for_session(id("token-handle-1")?, session))
 }
 
-fn token_exchanged_session() -> Result<OpenId4VciIssuanceSession, TestError> {
+fn authorized_session() -> Result<OpenId4VciIssuanceSession, TestError> {
     let offer = openid4vci_types::CredentialOffer::authorization_code(
         "https://issuer.example".to_owned(),
         vec!["pid".to_owned()],
@@ -157,11 +157,103 @@ fn token_exchanged_session() -> Result<OpenId4VciIssuanceSession, TestError> {
         &mut crate::test_support::ApprovedIssuanceConsentProvider,
     )?;
     let session = bind_openid4vci_wallet_unit_attestation(session, attestation()?, timestamp(20)?)?;
-    let session = record_openid4vci_authorized(session)?;
+    Ok(record_openid4vci_authorized(session)?)
+}
+
+fn token_exchanged_session() -> Result<OpenId4VciIssuanceSession, TestError> {
     Ok(record_openid4vci_token_exchanged(
-        session,
+        authorized_session()?,
         NonEmptyIdentifier::new("token-handle-1".to_owned())?,
     )?)
+}
+
+#[test]
+fn submits_and_restores_the_authorized_dataset_with_its_configuration() -> Result<(), TestError> {
+    use reallyme_openid4vci_wallet::CredentialOfferGrantType;
+    use secrecy::SecretBox;
+
+    use crate::{
+        bind_openid4vci_authorization_code_token, prepare_openid4vci_credential_request,
+        restore_openid4vci_access_token_handle, restore_openid4vci_issuance_session,
+        CredentialDatasetIdentifier, IssuanceCheckpointKey, IssuanceResumeProof,
+    };
+
+    let token = OpenId4VciAccessTokenHandle::from_transport_with_dataset(
+        id("token-handle-1")?,
+        CredentialDatasetIdentifier::parse("issuer-selected-dataset")?,
+    );
+    let (session, token) = bind_openid4vci_authorization_code_token(&authorized_session()?, token)?;
+    let now = timestamp(20)?;
+    assert!(record_openid4vci_credential_request(
+        session.clone(),
+        &credential_request()?,
+        now,
+        &AcceptProofVerifier,
+    )
+    .is_err());
+    let checkpoint_key = IssuanceCheckpointKey::new(SecretBox::new(Box::new([9; 32])))?;
+    assert!(checkpoint_key.seal(&session).is_err());
+
+    let request = prepare_openid4vci_credential_request(
+        &session,
+        "pid".to_owned(),
+        Some(Proofs {
+            jwt: vec!["proof-1".to_owned()],
+            di_vp: Vec::new(),
+            attestation: Vec::new(),
+        }),
+        None,
+        None,
+    )?;
+    assert_eq!(
+        request.transport_request().credential_identifier(),
+        Some("issuer-selected-dataset")
+    );
+    assert_eq!(
+        request.transport_request().credential_configuration_id(),
+        None
+    );
+
+    let recorded =
+        record_openid4vci_credential_request(session, &request, now, &AcceptProofVerifier)?;
+    let tag = checkpoint_key.seal(&recorded)?;
+    let offer = openid4vci_types::CredentialOffer::authorization_code(
+        "https://issuer.example".to_owned(),
+        vec!["pid".to_owned()],
+        None,
+    )?;
+    let restored = restore_openid4vci_issuance_session(
+        IssuanceState::TokenExchanged,
+        offer,
+        recorded.issuer_metadata.as_ref(),
+        CredentialOfferGrantType::AuthorizationCode,
+        "https://issuer.example".to_owned(),
+        openid4vci_profiles::ReuseMethodSet::new(0)
+            .map_err(|_| FlowError::new(FlowErrorReason::InvalidOpenId4VciState))?,
+        recorded.credential_request().cloned(),
+        recorded.credential_binding_key_handle_ids().to_vec(),
+        recorded.wallet_unit_attestation().cloned(),
+        None,
+        None,
+        Some(token.id().clone()),
+        &AcceptProofVerifier,
+        Some(IssuanceResumeProof::new(&checkpoint_key, &tag)),
+    )?;
+    assert_eq!(
+        restored.requested_credential_configuration_id(),
+        Some("pid")
+    );
+    let token = restore_openid4vci_access_token_handle(&restored, token.id().clone())?;
+    let received = submit_recorded_openid4vci_credential_request(
+        &restored,
+        &token,
+        &request,
+        now,
+        &AcceptProofVerifier,
+        &mut AcceptRequester,
+    )?;
+    assert_eq!(received.state(), &IssuanceState::CredentialReceived);
+    Ok(())
 }
 
 #[test]

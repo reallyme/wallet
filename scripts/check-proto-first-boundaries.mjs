@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { maskRustLiterals, stripInlineRustTests } from "./read_rust_production_source.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const failures = [];
@@ -51,7 +52,9 @@ const rustFiles = (directory) => {
   return files;
 };
 
+const productionCache = new Map();
 const productionSource = (path) => {
+  if (productionCache.has(path)) return productionCache.get(path);
   const fileName = path.slice(path.lastIndexOf("/") + 1);
   if (
     path.includes("/tests/")
@@ -62,9 +65,9 @@ const productionSource = (path) => {
   ) {
     return "";
   }
-  const source = read(path);
-  const testModule = source.indexOf("#[cfg(test)]");
-  return testModule === -1 ? source : source.slice(0, testModule);
+  const source = stripInlineRustTests(read(path));
+  productionCache.set(path, source);
+  return source;
 };
 
 const rejectDirectJsonCalls = (directories, allowlist) => {
@@ -140,9 +143,8 @@ for (const path of [
   "fuzz/corpus/wallet_proto_json/malicious-unknown-enum.json",
   "fuzz/corpus/wallet_proto_json/malicious-wrong-shape.json",
   ".github/workflows/protobuf-ci.yml",
-  "scripts/proto-hardening/core.mjs",
-  "scripts/proto-hardening/README.md",
-  "scripts/check-proto-hardening-concurrency.mjs",
+  "scripts/regenerate_wallet_proto.sh",
+  "scripts/regenerate_wallet_proto.test.mjs",
 ]) {
   requireFile(path);
 }
@@ -241,9 +243,10 @@ rejectDirectJsonCalls(
     "crates/render/src/google.rs",
     "crates/render/src/build_google_wallet_jwt.rs",
     // The OIDF launch harness is a bounded conformance-only HTTP control plane.
-    "crates/http/src/serve_oidf_wallet_harness.rs",
     "crates/http/src/parse_oidf_wallet_launch.rs",
-    "crates/http/src/check_request_object_callbacks.rs",
+    // Generated messages remain authoritative; this adapter changes only the
+    // OIDF profile's numeric-counter and lowercase-enum representations.
+    "crates/http/src/oidf_harness_json.rs",
     // Serializes the verified OpenID4VP Request Object only to hash its RFC 8785
     // form into the consent transcript; it never decodes or emits a DTO.
     "crates/consent/src/bind_verified_request.rs",
@@ -307,30 +310,11 @@ requireText(
   "crates/proto/proto/reallyme/wallet/v1/errors.proto",
   "reallyme.security: sensitive-owner",
 );
-requireText(
-  "scripts/harden-generated-wallet-proto.mjs",
-  "crates/proto/proto/reallyme/wallet/v1/errors.proto",
-);
-requireText("scripts/harden-generated-wallet-proto.mjs", "--check-idempotent");
-requireText(
-  "scripts/harden-generated-wallet-proto.mjs",
-  'import { hardenGeneratedProto } from "./proto-hardening/core.mjs";',
-);
-rejectText("scripts/harden-generated-wallet-proto.mjs", "function hardenDebug");
-rejectText("scripts/harden-generated-wallet-proto.mjs", "readFileSync");
-rejectText("scripts/harden-generated-wallet-proto.mjs", "writeFileSync");
-requireText(
-  "scripts/proto-hardening/core.mjs",
-  "export function hardenGeneratedProto",
-);
-requireText("scripts/proto-hardening/core.mjs", "function hardenDebug");
-requireText("scripts/proto-hardening/core.mjs", "function hardenDrop");
-requireText("scripts/proto-hardening/core.mjs", "function hardenJsonErrors");
-requireText("scripts/proto-hardening/core.mjs", "renameSync");
-requireText(
-  "scripts/check-proto-hardening-concurrency.mjs",
-  "Promise.all([runHardener(), runHardener()])",
-);
+requireText("buf.gen.yaml", "zeroize_in=.reallyme.wallet.v1");
+requireText("buf.gen.yaml", "unknown_fields=false");
+requireText("buf.gen.yaml", "json_policy_type=::reallyme_codec_proto::guarded::SecretBytes");
+requireText("buf.gen.yaml", "json_policy_type=::reallyme_codec_proto::guarded::SecretString");
+requireText("scripts/regenerate_wallet_proto.sh", '${executable} 0.1.3');
 requireText("fuzz/Cargo.toml", 'name = "wallet_proto_decode"');
 requireText("fuzz/Cargo.toml", 'name = "wallet_proto_json"');
 requireText(
@@ -339,9 +323,107 @@ requireText(
 );
 requireText(
   ".github/workflows/protobuf-ci.yml",
-  "Check generated protobuf freshness and hardening",
+  "Check native generated protobuf freshness",
 );
 requireText("docs/architecture/SDK_COMPOSITION.md", "reallyme/identity");
+
+for (const path of [
+  "crates/proto/proto/reallyme/wallet/v1/wallet_journal.proto",
+  "crates/proto/proto/reallyme/wallet/v1/wallet_boundary_errors.proto",
+  "crates/proto/proto/reallyme/wallet/v1/wallet_conformance.proto",
+  "crates/proto-codec/src/operation_replay.rs",
+  "crates/runtime/src/decode_previous_operation_replay.rs",
+  "crates/wallet/src/map_execution_reasons.rs",
+  "crates/wallet/src/map_provider_reasons.rs",
+  "crates/wallet/src/map_policy_reasons.rs",
+]) requireFile(path);
+requireText("crates/runtime/src/encode_operation_replay.rs", "encode_operation_replay_record");
+requireText("crates/runtime/src/encode_operation_replay.rs", "decode_operation_replay_record");
+for (const marker of ["extend_from_slice", "to_le_bytes", "to_be_bytes", 'b"RMWRP']) {
+  rejectText("crates/runtime/src/encode_operation_replay.rs", marker);
+}
+// Previous records can contain consumed-copy markers. They remain readable,
+// but the compatibility reader must never become another journal writer.
+for (const marker of ["extend_from_slice", "to_le_bytes", "to_be_bytes", "pub fn encode"]) {
+  rejectText("crates/runtime/src/decode_previous_operation_replay.rs", marker);
+}
+requireText("crates/http/src/parse_oidf_wallet_launch.rs", "pb::OidfWalletLaunchRequest");
+rejectText("crates/http/src/parse_oidf_wallet_launch.rs", "struct LaunchRequestBody");
+requireText("crates/http/src/serve_oidf_wallet_harness.rs", "HarnessProtoJson");
+requireText("crates/http/src/oidf_harness_json.rs", "wallet_proto_to_json");
+requireText("crates/render/src/build_google_wallet_jwt.rs", "inspect_compact_jws");
+requireText("crates/http/src/check_request_object_callbacks.rs", "inspect_compact_jws");
+rejectText("crates/render/src/build_google_wallet_jwt.rs", "token.split(");
+rejectText("crates/http/src/check_request_object_callbacks.rs", "jwt.split(");
+rejectText("crates/render/src/apple.rs", "fn hex_lower");
+
+const productionDirectories = [
+  "crates/wallet/src", "crates/attestation/src", "crates/consent/src", "crates/flows/src",
+  "crates/http/src", "crates/inventory/src", "crates/keystore/src", "crates/lifecycle/src",
+  "crates/log/src", "crates/proto-codec/src", "crates/provider/src", "crates/render/src",
+  "crates/runtime/src", "crates/storage/src", "crates/types/src", "crates/wallet-zk/src",
+];
+const standardsModels = new Map([
+  // PassKit defines these external wire shapes, including its SHA-1 manifest.
+  ["crates/render/src/apple.rs", new Set(["ApplePassJson", "AppleGeneric", "AppleField", "AppleBarcode"])],
+  ["crates/http/src/parse_oidf_wallet_launch.rs", new Set(["BrowserApiRequestBody"])],
+  ["crates/http/src/oidf_wallet_flow.rs", new Set(["OidfBrowserApiRequest", "OidfBrowserApiProtocolRequest", "OidfBrowserApiProtocol"])],
+]);
+const genericJsonOwners = new Map([
+  ["crates/http/src/strict_json_value.rs", new Set(["StrictJsonValue"])],
+]);
+const localConstructionErrors = new Map([
+  // Constructor failures never become serialized Wallet operation outcomes.
+  // Platform initialization has its own codes under the architecture policy.
+  ["crates/http/src/serve.rs", new Set(["AxumWalletError"])],
+  ["crates/http/src/serve_oidf_wallet_harness.rs", new Set(["OidfWalletHarnessError"])],
+]);
+const canonicalErrorNames = new Map([
+  ["ExecutionErrorReason", "FlowExecutionErrorReason"],
+  ["RegistrationCertificatePathError", "RegistrationCertificatePathErrorReason"],
+  ["ErrorReason", "WalletZkErrorReason"],
+]);
+const schemaText = readdirSync(resolve(root, "crates/proto/proto/reallyme/wallet/v1"))
+  .filter((name) => name.endsWith(".proto"))
+  .map((name) => read(`crates/proto/proto/reallyme/wallet/v1/${name}`)).join("\n");
+const schemaEnums = new Map([...schemaText.matchAll(/\benum\s+(\w+)\s*\{([\s\S]*?)^\}/gmu)]
+  .map((match) => [match[1], match[2]]));
+const normalized = (value) => value.replaceAll("_", "").toUpperCase();
+for (const directory of productionDirectories) {
+  for (const path of rustFiles(directory)) {
+    const code = maskRustLiterals(productionSource(path));
+    const allowed = standardsModels.get(path) ?? new Set();
+    for (const match of code.matchAll(/#\[\s*derive\s*\(([^)]*)\)\s*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum)\s+(\w+)/gu)) {
+      if (/\b(?:Serialize|Deserialize)\b/u.test(match[1]) && !allowed.has(match[2])) {
+        failures.push(`${path}: handwritten serialized contract ${match[2]} must be generated from protobuf`);
+      }
+    }
+    for (const match of code.matchAll(/\bimpl(?:\s*<[^>]*>)?\s+(?:serde::)?(?:Serialize|Deserialize)(?:\s*<[^>]*>)?\s+for\s+(\w+)/gu)) {
+      if (!(genericJsonOwners.get(path)?.has(match[1]) ?? false)) {
+        failures.push(`${path}: handwritten serialization for ${match[1]} bypasses generated contracts`);
+      }
+    }
+    for (const match of code.matchAll(/\bpub\s+enum\s+(\w+)\s*\{([\s\S]*?)^\}/gmu)) {
+      const name = match[1];
+      if (!/(?:ErrorReason|FailureReason|Error)$/u.test(name)) continue;
+      if (localConstructionErrors.get(path)?.has(name)) continue;
+      const canonical = canonicalErrorNames.get(name) ?? name;
+      const body = schemaEnums.get(canonical);
+      if (body === undefined) {
+        failures.push(`${path}: shared error ${name} has no protobuf reason contract`);
+        continue;
+      }
+      const prefix = normalized(canonical);
+      const variants = new Set([...body.matchAll(/^\s+([A-Z][A-Z0-9_]*)\s*=/gmu)]
+        .map((field) => normalized(field[1]).slice(prefix.length)));
+      for (const variant of match[2].matchAll(/^\s{4}([A-Z]\w*)\s*[,({]/gmu)) {
+        if (!variants.has(normalized(variant[1]))) {
+          failures.push(`${path}: shared reason ${name}::${variant[1]} is absent from protobuf`);
+        }
+      }
+    }
+  }
+}
 requireText(
   "conformance/features/wallet-client-surface-ownership-v1.json",
   '"general_wallet_client_bindings": "reallyme/identity"',

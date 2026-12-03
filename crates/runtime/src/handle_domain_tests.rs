@@ -2,119 +2,17 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use reallyme_wallet_log::{
-    verify_qtsp_decision, QtspDecisionContext, QtspDecisionReceipt, QtspDecisionReceiptClaims,
-    QtspDecisionReceiptError, QtspDecisionReceiptErrorReason, QtspDecisionReceiptResult,
-    QtspDecisionReceiptVerifier, VerifiedQtspDecision, VerifiedQtspDecisionLog, WalletLogResult,
-};
-use secrecy::SecretBox;
-
 use super::{
     active_backend, backend_with_credential, consent_scope_to_proto, credential_record,
     credential_record_to_proto, credential_status_evidence, credential_status_evidence_to_proto,
     flow_snapshot, flow_snapshot_to_proto, id, issuance_flow_state, lifecycle,
     mutating_operation_request, pb, presentation_copy, presentation_copy_to_proto,
-    qtsp_decision_record_to_proto, response_has_runtime_reason, timestamp, timestamp_at,
+    qtsp_decision_record_to_proto, response_has_runtime_reason, timestamp,
     transaction_log_entry_to_proto, verifier_entitlement_to_proto, wallet,
     wallet_lifecycle_evidence_record, wallet_lifecycle_evidence_record_to_proto,
     wallet_lifecycle_record, wallet_lifecycle_record_to_proto, EnumValue, MemoryBackend,
     MessageField, RecordRevision, RuntimeErrorReason, TestError, WalletCoreRuntime,
 };
-
-#[test]
-fn receipt_backed_qtsp_append_requires_the_bound_wallet_active_lifecycle_and_trusted_time(
-) -> Result<(), TestError> {
-    struct Verifier(std::cell::RefCell<Option<QtspDecisionReceiptClaims>>);
-
-    impl QtspDecisionReceiptVerifier for Verifier {
-        fn authenticate(
-            &self,
-            receipt: &QtspDecisionReceipt,
-        ) -> QtspDecisionReceiptResult<QtspDecisionReceiptClaims> {
-            if receipt.encoded() != b"qtsp fixture" {
-                return Err(QtspDecisionReceiptError::new(
-                    QtspDecisionReceiptErrorReason::AuthenticationFailed,
-                ));
-            }
-            self.0
-                .borrow_mut()
-                .take()
-                .ok_or(QtspDecisionReceiptError::new(
-                    QtspDecisionReceiptErrorReason::AuthenticationFailed,
-                ))
-        }
-    }
-
-    #[derive(Default)]
-    struct Audit(Option<VerifiedQtspDecision>);
-
-    impl VerifiedQtspDecisionLog for Audit {
-        fn append_verified_qtsp_decision(
-            &mut self,
-            decision: VerifiedQtspDecision,
-        ) -> WalletLogResult<()> {
-            self.0 = Some(decision);
-            Ok(())
-        }
-    }
-
-    let verify = |wallet: &str, seconds: i64| -> Result<VerifiedQtspDecision, TestError> {
-        let context = || -> Result<QtspDecisionContext, TestError> {
-            Ok(QtspDecisionContext {
-                wallet: id(wallet)?,
-                policy_sha256: [1; 32],
-                evidence_sha256: [2; 32],
-            })
-        };
-        let record = wallet::QtspDecisionRecord {
-            kind: wallet::QtspDecisionKind::QualifiedElectronicSignature,
-            outcome: wallet::DecisionOutcome::Accept,
-            input_sha256_b64url: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_owned(),
-            decided_at: timestamp_at(seconds)?,
-        };
-        let signed = QtspDecisionReceiptClaims {
-            context: context()?,
-            kind: record.kind,
-            outcome: record.outcome,
-            input_sha256: [0; 32],
-            decided_at: record.decided_at,
-        };
-        let receipt =
-            QtspDecisionReceipt::new(SecretBox::new(b"qtsp fixture".to_vec().into_boxed_slice()))?;
-        Ok(verify_qtsp_decision(
-            record,
-            &context()?,
-            receipt,
-            &Verifier(std::cell::RefCell::new(Some(signed))),
-        )?)
-    };
-
-    let mut backend = active_backend()?;
-    backend.trusted_now_seconds = Some(20);
-    let mut runtime = WalletCoreRuntime::new(backend);
-    let mut audit = Audit::default();
-    assert!(matches!(
-        runtime.append_verified_qtsp_decision(verify("another-unit", 12)?, &mut audit),
-        Err(error) if error.reason == RuntimeErrorReason::LifecyclePolicyDenied
-    ));
-    assert!(matches!(
-        runtime.append_verified_qtsp_decision(verify("wallet-unit-1", 81)?, &mut audit),
-        Err(error) if error.reason == RuntimeErrorReason::RecordClockSkew
-    ));
-    let mut inactive = WalletCoreRuntime::new(MemoryBackend::default());
-    inactive.backend_mut().trusted_now_seconds = Some(20);
-    assert!(matches!(
-        inactive.append_verified_qtsp_decision(verify("wallet-unit-1", 12)?, &mut audit),
-        Err(error) if error.reason == RuntimeErrorReason::LifecycleStoreRejected
-    ));
-    assert!(audit.0.is_none());
-    runtime.append_verified_qtsp_decision(verify("wallet-unit-1", 12)?, &mut audit)?;
-    let record = audit.0.as_ref().ok_or(TestError::MissingResponseField)?;
-    assert_eq!(record.receipt().encoded(), b"qtsp fixture");
-    assert_eq!(record.record().outcome, wallet::DecisionOutcome::Accept);
-    assert_eq!(runtime.backend().qtsp_decision_count, 0);
-    Ok(())
-}
 
 #[test]
 fn credential_record_handler_rejects_unverified_receipt() -> Result<(), TestError> {
@@ -123,7 +21,6 @@ fn credential_record_handler_rejects_unverified_receipt() -> Result<(), TestErro
 
     let put_response = runtime.put_credential_record(pb::PutCredentialRecordRequest {
         record: MessageField::some(credential_record_to_proto(&record)),
-        ..pb::PutCredentialRecordRequest::default()
     });
     assert!(matches!(
         put_response,
@@ -141,11 +38,7 @@ fn status_evidence_handler_rejects_unverified_claims() -> Result<(), TestError> 
             evidence: MessageField::some(credential_status_evidence_to_proto(
                 &credential_status_evidence()?,
             )),
-            now: MessageField::some(pb::UnixTimestamp {
-                seconds: 15,
-                ..pb::UnixTimestamp::default()
-            }),
-            ..pb::ApplyCredentialStatusEvidenceRequest::default()
+            now: MessageField::some(pb::UnixTimestamp { seconds: 15 }),
         });
 
     assert!(matches!(
@@ -167,7 +60,7 @@ fn credential_delete_preserves_a_concurrently_advanced_revision() -> Result<(), 
         .insert("credential-1".to_owned(), RecordRevision::new(7));
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut delete = pb::DeleteCredentialRecordRequest::default();
-    delete.credential_id = "credential-1".to_owned();
+    delete.credential_id = "credential-1".to_owned().into();
 
     let response = runtime.execute_operation(mutating_operation_request(delete.into()));
 
@@ -201,9 +94,7 @@ fn raw_entitlement_handler_rejects_self_asserted_claims() -> Result<(), TestErro
         requested_scope: MessageField::some(consent_scope_to_proto(&requested_scope)),
         now: MessageField::some(pb::UnixTimestamp {
             seconds: timestamp()?.as_seconds(),
-            ..pb::UnixTimestamp::default()
         }),
-        ..pb::EvaluateVerifierEntitlementRequest::default()
     });
 
     assert!(
@@ -221,8 +112,8 @@ fn presentation_copy_handler_delegates_to_backend() -> Result<(), TestError> {
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ClaimPresentationCopyRequest::default();
-    request.credential_id = "credential-1".to_owned();
-    request.copy_id = "copy-1".to_owned();
+    request.credential_id = "credential-1".to_owned().into();
+    request.copy_id = "copy-1".to_owned().into();
     request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     let response = runtime.claim_presentation_copy(request)?;
     let expected = presentation_copy_to_proto(&presentation_copy()?);
@@ -240,8 +131,8 @@ fn wrong_copy_identity_does_not_reach_the_claimed_copy() -> Result<(), TestError
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut wrong = pb::ClaimPresentationCopyRequest::default();
-    wrong.credential_id = "credential-1".to_owned();
-    wrong.copy_id = "copy-2".to_owned();
+    wrong.credential_id = "credential-1".to_owned().into();
+    wrong.copy_id = "copy-2".to_owned().into();
     wrong.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     assert!(matches!(
         runtime.claim_presentation_copy(wrong),
@@ -250,7 +141,7 @@ fn wrong_copy_identity_does_not_reach_the_claimed_copy() -> Result<(), TestError
     assert!(runtime.backend().copies.contains_key("credential-1"));
 
     let mut missing = pb::ClaimPresentationCopyRequest::default();
-    missing.credential_id = "credential-1".to_owned();
+    missing.credential_id = "credential-1".to_owned().into();
     missing.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     assert!(matches!(
         runtime.claim_presentation_copy(missing),
@@ -269,7 +160,7 @@ fn presentation_copy_claim_policy_is_explicit_and_fail_closed() -> Result<(), Te
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut unspecified = pb::ClaimPresentationCopyRequest::default();
-    unspecified.credential_id = "credential-1".to_owned();
+    unspecified.credential_id = "credential-1".to_owned().into();
     assert!(matches!(
         runtime.claim_presentation_copy(unspecified),
         Err(error) if error.reason == RuntimeErrorReason::InvalidRequest
@@ -277,8 +168,8 @@ fn presentation_copy_claim_policy_is_explicit_and_fail_closed() -> Result<(), Te
     assert!(runtime.backend().copies.contains_key("credential-1"));
 
     let mut active_zk = pb::ClaimPresentationCopyRequest::default();
-    active_zk.credential_id = "credential-1".to_owned();
-    active_zk.copy_id = "copy-1".to_owned();
+    active_zk.credential_id = "credential-1".to_owned().into();
+    active_zk.copy_id = "copy-1".to_owned().into();
     active_zk.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::ActiveZkCredential);
     assert!(matches!(
         runtime.claim_presentation_copy(active_zk),
@@ -287,10 +178,10 @@ fn presentation_copy_claim_policy_is_explicit_and_fail_closed() -> Result<(), Te
     assert!(runtime.backend().copies.contains_key("credential-1"));
 
     let mut active_zk = pb::ClaimPresentationCopyRequest::default();
-    active_zk.credential_id = "credential-1".to_owned();
-    active_zk.copy_id = "copy-1".to_owned();
+    active_zk.credential_id = "credential-1".to_owned().into();
+    active_zk.copy_id = "copy-1".to_owned().into();
     active_zk.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::ActiveZkCredential);
-    active_zk.prepared_claim_selector_digest = vec![7; 32];
+    active_zk.prepared_claim_selector_digest = vec![7; 32].into();
     assert!(matches!(
         runtime.claim_presentation_copy(active_zk),
         Err(error) if error.reason == RuntimeErrorReason::PresentationCopyStoreRejected
@@ -308,8 +199,8 @@ fn presentation_copy_handler_rejects_unclaimed_backend_copy() -> Result<(), Test
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ClaimPresentationCopyRequest::default();
-    request.credential_id = "credential-1".to_owned();
-    request.copy_id = "copy-1".to_owned();
+    request.credential_id = "credential-1".to_owned().into();
+    request.copy_id = "copy-1".to_owned().into();
     request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     assert!(matches!(
         runtime.claim_presentation_copy(request),
@@ -327,8 +218,8 @@ fn generic_claim_rejects_a_prepared_copy_from_an_injected_backend() -> Result<()
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ClaimPresentationCopyRequest::default();
-    request.credential_id = "credential-1".to_owned();
-    request.copy_id = "copy-1".to_owned();
+    request.credential_id = "credential-1".to_owned().into();
+    request.copy_id = "copy-1".to_owned().into();
     request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     assert!(matches!(
         runtime.claim_presentation_copy(request),
@@ -346,8 +237,8 @@ fn presentation_copy_handler_rejects_another_credentials_copy() -> Result<(), Te
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ClaimPresentationCopyRequest::default();
-    request.credential_id = "credential-1".to_owned();
-    request.copy_id = "copy-1".to_owned();
+    request.credential_id = "credential-1".to_owned().into();
+    request.copy_id = "copy-1".to_owned().into();
     request.policy = EnumValue::from(pb::PresentationCopyClaimPolicy::Generic);
     assert!(matches!(
         runtime.claim_presentation_copy(request),
@@ -384,11 +275,9 @@ fn log_handlers_delegate_to_backend() -> Result<(), TestError> {
 
     let transaction_response = runtime.append_transaction_log(pb::AppendTransactionLogRequest {
         entry: MessageField::some(transaction_log_entry_to_proto(&entry)),
-        ..pb::AppendTransactionLogRequest::default()
     })?;
     let qtsp_response = runtime.append_qtsp_decision(pb::AppendQtspDecisionRequest {
         record: MessageField::some(qtsp_decision_record_to_proto(&decision)),
-        ..pb::AppendQtspDecisionRequest::default()
     })?;
 
     assert_eq!(
@@ -419,7 +308,6 @@ fn transaction_log_handler_rejects_invalid_presentation_entry() -> Result<(), Te
 
     let result = runtime.append_transaction_log(pb::AppendTransactionLogRequest {
         entry: MessageField::some(transaction_log_entry_to_proto(&entry)),
-        ..pb::AppendTransactionLogRequest::default()
     });
 
     assert!(matches!(
@@ -447,7 +335,6 @@ fn transaction_log_append_rejects_second_genesis_orphan_and_duplicate_id() -> Re
     let genesis = reallyme_wallet_log::chain_transaction_log_entry(base.clone(), 1, [0; 32])?;
     runtime.append_transaction_log(pb::AppendTransactionLogRequest {
         entry: MessageField::some(transaction_log_entry_to_proto(&genesis)),
-        ..Default::default()
     })?;
 
     let mut second_base = base.clone();
@@ -461,7 +348,6 @@ fn transaction_log_append_rejects_second_genesis_orphan_and_duplicate_id() -> Re
     for rejected in [second_genesis, orphan, duplicate_id] {
         let result = runtime.append_transaction_log(pb::AppendTransactionLogRequest {
             entry: MessageField::some(transaction_log_entry_to_proto(&rejected)),
-            ..Default::default()
         });
         assert!(matches!(
             result,
@@ -485,7 +371,6 @@ fn qtsp_decision_handler_rejects_missing_digest() -> Result<(), TestError> {
 
     let result = runtime.append_qtsp_decision(pb::AppendQtspDecisionRequest {
         record: MessageField::some(qtsp_decision_record_to_proto(&decision)),
-        ..pb::AppendQtspDecisionRequest::default()
     });
 
     assert!(matches!(
@@ -501,10 +386,9 @@ fn flow_snapshot_handlers_round_trip_generated_dtos() -> Result<(), TestError> {
     let mut runtime = WalletCoreRuntime::new(active_backend()?);
     let snapshot = flow_snapshot()?;
 
-    let mut save_response = runtime.save_flow_snapshot(pb::SaveFlowSnapshotRequest {
-        snapshot: MessageField::some(flow_snapshot_to_proto(&snapshot)),
-        ..pb::SaveFlowSnapshotRequest::default()
-    })?;
+    let mut save_response = runtime.save_flow_snapshot(
+        pb::SaveFlowSnapshotRequest::default().with_snapshot(flow_snapshot_to_proto(&snapshot)),
+    )?;
     assert!(matches!(
         save_response.revision.as_option(),
         Some(revision) if revision.value == 1
@@ -528,11 +412,7 @@ fn flow_snapshot_handlers_round_trip_generated_dtos() -> Result<(), TestError> {
     );
     let replacement_response = runtime.save_flow_snapshot(pb::SaveFlowSnapshotRequest {
         snapshot: MessageField::some(flow_snapshot_to_proto(&replacement)),
-        expected_revision: MessageField::some(pb::RecordRevision {
-            value: 1,
-            ..Default::default()
-        }),
-        ..Default::default()
+        expected_revision: MessageField::some(pb::RecordRevision { value: 1 }),
     })?;
     assert!(matches!(
         replacement_response.revision.as_option(),
@@ -541,11 +421,7 @@ fn flow_snapshot_handlers_round_trip_generated_dtos() -> Result<(), TestError> {
 
     let stale = runtime.save_flow_snapshot(pb::SaveFlowSnapshotRequest {
         snapshot: MessageField::some(flow_snapshot_to_proto(&snapshot)),
-        expected_revision: MessageField::some(pb::RecordRevision {
-            value: 1,
-            ..Default::default()
-        }),
-        ..Default::default()
+        expected_revision: MessageField::some(pb::RecordRevision { value: 1 }),
     });
     assert!(matches!(
         stale,
@@ -566,7 +442,6 @@ fn wallet_lifecycle_handlers_round_trip_generated_dtos() -> Result<(), TestError
     let mut put_response =
         runtime.put_wallet_lifecycle_record(pb::PutWalletLifecycleRecordRequest {
             record: MessageField::some(wallet_lifecycle_record_to_proto(&record)),
-            ..pb::PutWalletLifecycleRecordRequest::default()
         })?;
     let mut get_request = pb::GetWalletLifecycleRecordRequest::default();
     get_request.wallet_instance_id = core::mem::take(&mut put_response.wallet_instance_id);
@@ -593,7 +468,6 @@ fn lifecycle_create_rejects_self_asserted_active_record() -> Result<(), TestErro
     )?;
     let result = runtime.put_wallet_lifecycle_record(pb::PutWalletLifecycleRecordRequest {
         record: MessageField::some(wallet_lifecycle_record_to_proto(&forged)),
-        ..Default::default()
     });
     assert!(matches!(
         result,
@@ -611,7 +485,6 @@ fn wallet_lifecycle_evidence_handler_rejects_standalone_append() -> Result<(), T
     let result =
         runtime.append_wallet_lifecycle_evidence(pb::AppendWalletLifecycleEvidenceRequest {
             record: MessageField::some(wallet_lifecycle_evidence_record_to_proto(&record)),
-            ..pb::AppendWalletLifecycleEvidenceRequest::default()
         });
 
     assert!(matches!(
@@ -623,6 +496,10 @@ fn wallet_lifecycle_evidence_handler_rejects_standalone_append() -> Result<(), T
 }
 
 #[test]
+#[allow(
+    deprecated,
+    reason = "Legacy wire timestamps are exercised as untrusted inputs."
+)]
 fn wallet_lifecycle_event_handler_applies_and_persists_transition() -> Result<(), TestError> {
     let mut backend = MemoryBackend::default();
     backend
@@ -635,12 +512,11 @@ fn wallet_lifecycle_event_handler_applies_and_persists_transition() -> Result<()
     let mut runtime = WalletCoreRuntime::new(backend);
 
     let mut request = pb::ApplyWalletLifecycleEventRequest::default();
-    request.wallet_instance_id = "wallet-unit-1".to_owned();
+    request.wallet_instance_id = "wallet-unit-1".to_owned().into();
     request.event =
         EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
     request.now = MessageField::some(pb::UnixTimestamp {
         seconds: 4_102_444_800,
-        ..pb::UnixTimestamp::default()
     });
     request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(
         &wallet_lifecycle_evidence_record()?,
@@ -676,7 +552,7 @@ fn lifecycle_transition_rolls_back_when_evidence_cannot_be_appended() -> Result<
     backend.trusted_lifecycle_authority = Some("wallet-provider-1".to_owned());
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut request = pb::ApplyWalletLifecycleEventRequest::default();
-    request.wallet_instance_id = "wallet-unit-1".to_owned();
+    request.wallet_instance_id = "wallet-unit-1".to_owned().into();
     request.event =
         EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
     request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(
@@ -846,7 +722,6 @@ fn lifecycle_create_rejects_future_state_watermark() -> Result<(), TestError> {
     )?;
     let result = runtime.put_wallet_lifecycle_record(pb::PutWalletLifecycleRecordRequest {
         record: MessageField::some(wallet_lifecycle_record_to_proto(&record)),
-        ..Default::default()
     });
     assert!(matches!(
         result,
@@ -857,6 +732,10 @@ fn lifecycle_create_rejects_future_state_watermark() -> Result<(), TestError> {
 }
 
 #[test]
+#[allow(
+    deprecated,
+    reason = "Legacy wire timestamps are exercised as untrusted inputs."
+)]
 fn lifecycle_transition_does_not_overwrite_a_stale_revision() -> Result<(), TestError> {
     let mut backend = MemoryBackend {
         reject_lifecycle_compare_and_swap: true,
@@ -871,13 +750,10 @@ fn lifecycle_transition_does_not_overwrite_a_stale_revision() -> Result<(), Test
     backend.trusted_lifecycle_authority = Some("wallet-provider-1".to_owned());
     let mut runtime = WalletCoreRuntime::new(backend);
     let mut request = pb::ApplyWalletLifecycleEventRequest::default();
-    request.wallet_instance_id = "wallet-unit-1".to_owned();
+    request.wallet_instance_id = "wallet-unit-1".to_owned().into();
     request.event =
         EnumValue::from(pb::WalletLifecycleEvent::WALLET_LIFECYCLE_EVENT_COMPLETE_PROVISIONING);
-    request.now = MessageField::some(pb::UnixTimestamp {
-        seconds: 11,
-        ..Default::default()
-    });
+    request.now = MessageField::some(pb::UnixTimestamp { seconds: 11 });
     request.evidence = MessageField::some(wallet_lifecycle_evidence_record_to_proto(
         &wallet_lifecycle_evidence_record()?,
     ));

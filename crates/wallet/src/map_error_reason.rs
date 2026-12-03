@@ -25,7 +25,6 @@ fn wallet_error(reason: WalletErrorReason, detail: pb::wallet_error::Detail) -> 
     pb::WalletError {
         reason: reason.into(),
         detail: Some(detail),
-        ..pb::WalletError::default()
     }
 }
 
@@ -92,10 +91,13 @@ pub fn wallet_error_envelope_from_error(
         .reason
         .as_known()
         .unwrap_or(WalletErrorReason::WALLET_ERROR_REASON_UNSPECIFIED);
+    let stack = reallyme_ssi_proto::generated::guarded_common::IdentityStackError::default()
+        .with_domain(WALLET_DOMAIN.to_i32())
+        .with_reason_code(error_reason_code(reason))
+        .with_correlation_id(correlation_id.unwrap_or_default());
     pb::WalletErrorEnvelope {
-        stack: MessageField::some(identity_stack_error_from_reason(reason, correlation_id)),
+        stack: MessageField::some(stack),
         wallet: MessageField::some(error),
-        ..pb::WalletErrorEnvelope::default()
     }
 }
 
@@ -105,6 +107,14 @@ mod map_adapter_reasons;
 mod map_domain_details;
 #[path = "map_domain_reasons.rs"]
 mod map_domain_reasons;
+#[path = "map_execution_reasons.rs"]
+mod map_execution_reasons;
+
+pub use map_execution_reasons::{
+    flow_execution_error_to_proto, map_flow_execution_detail_reason,
+    map_presentation_execution_detail_reason, map_qtsp_decision_receipt_detail_reason,
+    presentation_execution_error_to_proto, qtsp_decision_receipt_error_to_proto,
+};
 
 pub use map_adapter_reasons::{
     convert_error_to_proto, map_convert_detail_reason, map_convert_error_reason,
@@ -128,4 +138,26 @@ pub use map_domain_reasons::{
     map_flow_detail_reason, map_flow_error_reason, map_inventory_error_reason,
     map_keystore_error_reason, map_lifecycle_error_reason, map_log_error_reason,
     map_storage_error_reason, map_wallet_types_error_reason,
+};
+
+#[path = "map_provider_reasons.rs"]
+mod map_provider_reasons;
+
+pub use map_provider_reasons::{
+    consent_capture_store_error_to_proto, map_consent_capture_store_detail_reason,
+    map_provider_contract_detail_reason, map_provider_host_capability_detail_reason,
+    map_provider_transport_detail_reason, provider_contract_error_to_proto,
+    provider_host_capability_error_to_proto, provider_transport_error_to_proto,
+};
+
+#[path = "map_policy_reasons.rs"]
+mod map_policy_reasons;
+
+pub use map_policy_reasons::{
+    credential_mutation_error_to_proto, history_error_to_proto,
+    map_credential_mutation_detail_reason, map_history_detail_reason,
+    map_registration_authorization_detail_reason, map_registration_certificate_path_detail_reason,
+    map_reuse_detail_reason, map_wallet_execution_detail_reason,
+    registration_authorization_error_to_proto, registration_certificate_path_error_to_proto,
+    reuse_error_to_proto, wallet_execution_error_to_proto,
 };

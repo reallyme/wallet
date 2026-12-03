@@ -6,6 +6,7 @@
 
 #![cfg(feature = "native")]
 
+use buffa::Enumeration;
 use buffa::{EnumValue, Message};
 use reallyme_ssi_proto::generated::proto::reallyme::identity::common::v1::{
     IdentityStackError, IdentityStackErrorDomain,
@@ -379,10 +380,8 @@ fn wallet_error_envelope_preserves_stack_and_wallet_detail() {
         envelope
             .stack
             .as_option()
-            .map(|stack| stack.domain.as_known()),
-        Some(Some(
-            IdentityStackErrorDomain::IDENTITY_STACK_ERROR_DOMAIN_WALLET
-        ))
+            .map(|stack| stack.domain.to_i32()),
+        Some(IdentityStackErrorDomain::IDENTITY_STACK_ERROR_DOMAIN_WALLET.to_i32())
     );
     assert_eq!(
         envelope.stack.as_option().map(|stack| stack.reason_code),

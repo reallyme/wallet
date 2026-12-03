@@ -123,10 +123,7 @@ fn portable_policy_tuple_and_wrapped_material_fail_closed() {
     assert!(validate_portable_key_storage_record(&mismatched_public_key).is_err());
 
     let mut oversized_timestamp = portable_record();
-    oversized_timestamp.created_at = MessageField::some(pb::UnixTimestamp {
-        seconds: i64::MAX,
-        ..Default::default()
-    });
+    oversized_timestamp.created_at = MessageField::some(pb::UnixTimestamp { seconds: i64::MAX });
     assert!(validate_portable_key_storage_record(&oversized_timestamp).is_err());
 }
 
@@ -166,7 +163,7 @@ fn platform_and_wscd_bindings_are_non_exportable_and_hardware_bound() -> ProtoRe
     if let Some(pb::hardware_key_binding_record::Binding::PlatformPrivateKey(handle)) =
         mismatched_public_key.binding.as_mut()
     {
-        handle.public_key = vec![0x03; 33];
+        handle.public_key = vec![0x03; 33].into();
     }
     assert!(validate_hardware_key_binding_record(&mismatched_public_key).is_err());
 
@@ -187,11 +184,10 @@ fn platform_and_wscd_bindings_are_non_exportable_and_hardware_bound() -> ProtoRe
     {
         handle.algorithm = MessageField::some(crypto_pb::CryptoAlgorithmIdentifier {
             algorithm: Some(
-                crypto_pb::crypto_algorithm_identifier::Algorithm::Signature(EnumValue::from(
-                    crypto_pb::SignatureAlgorithm::SIGNATURE_ALGORITHM_ED25519,
-                )),
+                crypto_pb::__buffa::oneof::crypto_algorithm_identifier::Algorithm::Signature(
+                    EnumValue::from(crypto_pb::SignatureAlgorithm::SIGNATURE_ALGORITHM_ED25519),
+                ),
             ),
-            ..Default::default()
         });
     }
     assert!(validate_hardware_key_binding_record(&mismatched_handle_algorithm).is_err());
@@ -232,11 +228,9 @@ fn key_storage_golden_vectors_match_canonical_protobuf() -> Result<(), FixtureEr
 #[allow(clippy::field_reassign_with_default)]
 fn did_record() -> pb::DidStorageRecord {
     let mut record = pb::DidStorageRecord::default();
-    record.record_id = "did-record-1".to_owned();
-    record.document = MessageField::some(did_pb::DidDocument {
-        id: "did:example:holder".to_owned(),
-        ..Default::default()
-    });
+    record.record_id = "did-record-1".to_owned().into();
+    record.document =
+        MessageField::some(did_pb::DidDocument::default().with_id("did:example:holder".to_owned()));
     record.updated_at = timestamp();
     record
 }
@@ -244,8 +238,8 @@ fn did_record() -> pb::DidStorageRecord {
 #[allow(clippy::field_reassign_with_default)]
 fn portable_record() -> pb::PortableKeyStorageRecord {
     let mut record = pb::PortableKeyStorageRecord::default();
-    record.record_id = "portable-key-1".to_owned();
-    record.did_record_id = "did-record-1".to_owned();
+    record.record_id = "portable-key-1".to_owned().into();
+    record.did_record_id = "did-record-1".to_owned().into();
     record.verification_method = MessageField::some(verification_method());
     record.credential_subject_key = MessageField::some(subject_key());
     record.purpose = EnumValue::from(crypto_pb::PlatformKeyPurpose::PLATFORM_KEY_PURPOSE_SIGNING);
@@ -256,8 +250,9 @@ fn portable_record() -> pb::PortableKeyStorageRecord {
         EnumValue::from(pb::WalletKeyProtection::WALLET_KEY_PROTECTION_WRAPPED_IDENTITY_KEY_SET);
     record.credential_formats = vec![EnumValue::from(
         openid4vci_pb::CredentialFormat::CREDENTIAL_FORMAT_DC_SD_JWT,
-    )];
-    record.wrapped_identity_key_set = b"wrapped-key-set-sentinel".to_vec();
+    )]
+    .into();
+    record.wrapped_identity_key_set = b"wrapped-key-set-sentinel".to_vec().into();
     record.created_at = timestamp();
     record.wrapping_algorithm = MessageField::some(key_wrap_algorithm());
     record
@@ -270,8 +265,8 @@ fn platform_record() -> pb::HardwareKeyBindingRecord {
         EnumValue::from(crypto_pb::PlatformKeyProvider::PLATFORM_KEY_PROVIDER_APPLE_KEYCHAIN);
     handle.purpose = EnumValue::from(crypto_pb::PlatformKeyPurpose::PLATFORM_KEY_PURPOSE_SIGNING);
     handle.algorithm = MessageField::some(signing_algorithm());
-    handle.opaque_handle = b"platform-handle-sentinel".to_vec();
-    handle.public_key = p256_compressed_key();
+    handle.opaque_handle = b"platform-handle-sentinel".to_vec().into();
+    handle.public_key = p256_compressed_key().into();
     handle.actual_security_level = EnumValue::from(
         crypto_pb::PlatformKeySecurityLevel::PLATFORM_KEY_SECURITY_LEVEL_SECURE_ENCLAVE,
     );
@@ -280,8 +275,8 @@ fn platform_record() -> pb::HardwareKeyBindingRecord {
     );
 
     let mut record = pb::HardwareKeyBindingRecord::default();
-    record.record_id = "hardware-key-1".to_owned();
-    record.did_record_id = "did-record-1".to_owned();
+    record.record_id = "hardware-key-1".to_owned().into();
+    record.did_record_id = "did-record-1".to_owned().into();
     record.verification_method = MessageField::some(verification_method());
     record.credential_subject_key = MessageField::some(subject_key());
     record.purpose = EnumValue::from(crypto_pb::PlatformKeyPurpose::PLATFORM_KEY_PURPOSE_SIGNING);
@@ -292,7 +287,8 @@ fn platform_record() -> pb::HardwareKeyBindingRecord {
         EnumValue::from(pb::WalletKeyProtection::WALLET_KEY_PROTECTION_PLATFORM_HARDWARE_BOUND);
     record.credential_formats = vec![EnumValue::from(
         openid4vci_pb::CredentialFormat::CREDENTIAL_FORMAT_DC_SD_JWT,
-    )];
+    )]
+    .into();
     record.binding =
         Some(pb::hardware_key_binding_record::Binding::PlatformPrivateKey(Box::new(handle)));
     record.created_at = timestamp();
@@ -301,11 +297,11 @@ fn platform_record() -> pb::HardwareKeyBindingRecord {
 
 fn wscd_record() -> pb::HardwareKeyBindingRecord {
     let mut record = platform_record();
-    record.record_id = "wscd-key-1".to_owned();
+    record.record_id = "wscd-key-1".to_owned().into();
     record.custody = EnumValue::from(pb::WalletKeyCustody::WALLET_KEY_CUSTODY_WSCD);
     record.protection = EnumValue::from(pb::WalletKeyProtection::WALLET_KEY_PROTECTION_WSCD_BOUND);
     record.binding = Some(pb::hardware_key_binding_record::Binding::WscdOpaqueHandle(
-        b"wscd-handle-sentinel".to_vec(),
+        b"wscd-handle-sentinel".to_vec().into(),
     ));
     record
 }
@@ -313,19 +309,18 @@ fn wscd_record() -> pb::HardwareKeyBindingRecord {
 fn verification_method() -> did_pb::VerificationMethod {
     let mut jwk = crypto_pb::JsonWebKey::default();
     jwk.algorithm = MessageField::some(signing_algorithm());
-    jwk.public_key = p256_compressed_key();
-    jwk.canonical_jcs = br#"{"crv":"P-256","kty":"EC"}"#.to_vec();
+    jwk.public_key = p256_compressed_key().into();
+    jwk.canonical_jcs = br#"{"crv":"P-256","kty":"EC"}"#.to_vec().into();
     did_pb::VerificationMethod {
-        id: "did:example:holder#key-1".to_owned(),
+        id: "did:example:holder#key-1".to_owned().into(),
         r#type: EnumValue::from(
             did_pb::VerificationMethodType::VERIFICATION_METHOD_TYPE_JSON_WEB_KEY,
         ),
-        controller: "did:example:holder".to_owned(),
+        controller: "did:example:holder".to_owned().into(),
         algorithm: MessageField::some(signing_algorithm()),
         public_key: Some(did_pb::verification_method::PublicKey::PublicKeyJwk(
             Box::new(jwk),
         )),
-        ..Default::default()
     }
 }
 
@@ -334,10 +329,9 @@ fn subject_key() -> credential_pb::PublicKeyRef {
         reference: MessageField::some(credential_pb::KeyReference {
             kind: Some(
                 credential_pb::__buffa::oneof::key_reference::Kind::DidVerificationMethod(
-                    "did:example:holder#key-1".to_owned(),
+                    "did:example:holder#key-1".to_owned().into(),
                 ),
             ),
-            ..Default::default()
         }),
         public_key: MessageField::some(credential_pb::PublicKeyMaterial {
             alg: EnumValue::from(credential_pb::Algorithm::ALGORITHM_P_256),
@@ -347,20 +341,16 @@ fn subject_key() -> credential_pb::PublicKeyRef {
                         serialization: EnumValue::from(
                             credential_pb::RawPublicKeySerialization::RAW_PUBLIC_KEY_SERIALIZATION_SEC1_COMPRESSED,
                         ),
-                        bytes: p256_compressed_key(),
-                        ..Default::default()
+                        bytes: p256_compressed_key().into(),
                     }),
                 ),
             ),
-            ..Default::default()
         }),
         assurance: MessageField::some(credential_pb::KeyAssurance {
             kind: Some(credential_pb::__buffa::oneof::key_assurance::Kind::None(
                 Box::default(),
             )),
-            ..Default::default()
         }),
-        ..Default::default()
     }
 }
 
@@ -388,7 +378,7 @@ fn hardware_binding_accepts_equivalent_p256_sec1_encodings() {
     if let Some(pb::hardware_key_binding_record::Binding::PlatformPrivateKey(handle)) =
         record.binding.as_mut()
     {
-        handle.public_key = p256_uncompressed_key();
+        handle.public_key = p256_uncompressed_key().into();
     }
 
     assert!(validate_hardware_key_binding_record(&record).is_ok());
@@ -397,27 +387,28 @@ fn hardware_binding_accepts_equivalent_p256_sec1_encodings() {
 fn signing_algorithm() -> crypto_pb::CryptoAlgorithmIdentifier {
     crypto_pb::CryptoAlgorithmIdentifier {
         algorithm: Some(
-            crypto_pb::crypto_algorithm_identifier::Algorithm::Signature(EnumValue::from(
-                crypto_pb::SignatureAlgorithm::SIGNATURE_ALGORITHM_ECDSA_P256_SHA256,
-            )),
+            crypto_pb::__buffa::oneof::crypto_algorithm_identifier::Algorithm::Signature(
+                EnumValue::from(
+                    crypto_pb::SignatureAlgorithm::SIGNATURE_ALGORITHM_ECDSA_P256_SHA256,
+                ),
+            ),
         ),
-        ..Default::default()
     }
 }
 
 fn key_wrap_algorithm() -> crypto_pb::CryptoAlgorithmIdentifier {
     crypto_pb::CryptoAlgorithmIdentifier {
-        algorithm: Some(crypto_pb::crypto_algorithm_identifier::Algorithm::KeyWrap(
-            EnumValue::from(crypto_pb::KeyWrapAlgorithm::KEY_WRAP_ALGORITHM_AES_256_KW),
-        )),
-        ..Default::default()
+        algorithm: Some(
+            crypto_pb::__buffa::oneof::crypto_algorithm_identifier::Algorithm::KeyWrap(
+                EnumValue::from(crypto_pb::KeyWrapAlgorithm::KEY_WRAP_ALGORITHM_AES_256_KW),
+            ),
+        ),
     }
 }
 
 fn timestamp() -> MessageField<pb::UnixTimestamp, buffa::Inline<pb::UnixTimestamp>> {
     MessageField::some(pb::UnixTimestamp {
         seconds: 1_700_000_000,
-        ..Default::default()
     })
 }
 

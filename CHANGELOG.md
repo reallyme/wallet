@@ -2,6 +2,16 @@
 
 All notable changes to the Wallet Rust crates and wire contract are recorded here.
 
+## 0.2.0
+
+### Changed
+
+- Generate guarded Wallet contracts with ReallyMe Buffa 0.1.3 and refresh imported SSI and Crypto schemas.
+- Store request-bound replay outcomes and presentation reconciliation records as versioned protobuf messages.
+- Preserve precise execution, provider, consent, attestation, and recovery errors across protobuf boundaries.
+- Update the dependency cohort to Crypto 0.5.1, Codec 0.4.7, SSI 0.8.0, ZK API 0.4.1, and OpenID4VCI/OpenID4VP 0.4.0.
+- Require Rust 1.100 for every public crate.
+
 ## 0.1.2
 
 ### Changed

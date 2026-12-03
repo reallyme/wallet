@@ -88,9 +88,9 @@ fn descriptor_fixture() -> WalletProviderDescriptor {
         ),
         capabilities: vec![EnumValue::from(
             WalletProviderCapability::WALLET_PROVIDER_CAPABILITY_GET_CREDENTIAL,
-        )],
+        )]
+        .into(),
         max_response_bytes: PROVIDER_MAX_RESPONSE_BYTES,
-        ..Default::default()
     }
 }
 
@@ -99,7 +99,7 @@ fn descriptor_fixture() -> WalletProviderDescriptor {
 #[allow(clippy::field_reassign_with_default)]
 fn request_fixture() -> WalletProviderRequest {
     let mut get = GetCredentialProviderRequest::default();
-    get.credential_id = "credential-provider-golden-1".to_owned();
+    get.credential_id = "credential-provider-golden-1".to_owned().into();
 
     let mut request = WalletProviderRequest::default();
     request.contract_version = PROVIDER_CONTRACT_VERSION;
@@ -114,7 +114,6 @@ fn request_fixture() -> WalletProviderRequest {
 fn response_fixture() -> WalletProviderResponse {
     let error = WalletProviderError {
         reason: EnumValue::from(WalletProviderErrorReason::WALLET_PROVIDER_ERROR_REASON_NOT_FOUND),
-        ..Default::default()
     };
 
     let mut response = WalletProviderResponse::default();

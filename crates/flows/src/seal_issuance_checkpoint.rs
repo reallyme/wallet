@@ -38,10 +38,17 @@ impl IssuanceCheckpointKey {
     ///
     /// Persist the tag with the snapshot in authenticated, revisioned storage.
     /// The tag does not encrypt the snapshot or supply rollback protection.
+    /// A token-authorized dataset can be sealed once the exact credential request
+    /// has been recorded, so the stored request retains its authorization.
     pub fn seal(
         &self,
         session: &OpenId4VciIssuanceSession,
     ) -> FlowResult<Zeroizing<[u8; TAG_BYTES]>> {
+        if session.authorized_credential_dataset.is_some()
+            && session.requested_credential_configuration_id().is_none()
+        {
+            return Err(invalid());
+        }
         let transcript = transcript(session)?;
         let tag =
             authenticate(MacAlgorithm::HmacSha256, &self.0, &transcript).map_err(|_| invalid())?;

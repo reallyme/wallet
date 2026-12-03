@@ -28,11 +28,11 @@ const MAX_LINKED_CREDENTIALS: usize = 2;
 pub fn zk_artifact_to_proto(record: &ZkStoredArtifactRecord) -> pb::ZkStoredArtifact {
     let descriptor = record.descriptor();
     let mut message = pb::ZkStoredArtifact::default();
-    message.artifact_id = descriptor.artifact_id().to_vec();
+    message.artifact_id = descriptor.artifact_id().to_vec().into();
     message.credential_record_ids = descriptor
         .credential_ids()
         .iter()
-        .map(|id| id.as_str().to_owned())
+        .map(|id| id.as_str().into())
         .collect();
     let circuit_ref = descriptor.circuit_ref();
     message.circuit_ref = format!(
@@ -40,7 +40,8 @@ pub fn zk_artifact_to_proto(record: &ZkStoredArtifactRecord) -> pb::ZkStoredArti
         circuit_ref.credential_hash_algorithm.as_str(),
         circuit_ref.family.as_str(),
         circuit_ref.stage.as_str()
-    );
+    )
+    .into();
     message.kind = EnumValue::from(match descriptor.kind() {
         ZkArtifactKind::PreparedInput => {
             pb::ZkStoredArtifactKind::ZK_STORED_ARTIFACT_KIND_PREPARED_INPUT
@@ -51,12 +52,12 @@ pub fn zk_artifact_to_proto(record: &ZkStoredArtifactRecord) -> pb::ZkStoredArti
             pb::ZkStoredArtifactKind::ZK_STORED_ARTIFACT_KIND_PREPARED_PUBLIC_PROOF
         }
     });
-    message.claim_scope_digest = descriptor.claim_scope_digest().to_vec();
+    message.claim_scope_digest = descriptor.claim_scope_digest().to_vec().into();
     if let Some(binding) = descriptor.request_binding() {
-        message.nonce_hash = binding.nonce_hash.to_vec();
-        message.audience_hash = binding.audience_hash.to_vec();
+        message.nonce_hash = binding.nonce_hash.to_vec().into();
+        message.audience_hash = binding.audience_hash.to_vec().into();
         if let Some(hash) = binding.transaction_data_hash {
-            message.transaction_data_hash = hash.to_vec();
+            message.transaction_data_hash = hash.to_vec().into();
         }
     }
     message.expires_at = MessageField::some(unix_timestamp_to_proto(descriptor.expires_at()));
@@ -78,7 +79,7 @@ pub fn zk_artifact_from_proto(
     let claim_scope_digest = fixed_digest(&message.claim_scope_digest)?;
     let mut credential_ids = Vec::with_capacity(message.credential_record_ids.len());
     for value in &message.credential_record_ids {
-        credential_ids.push(CredentialRecordId::new(value.clone())?);
+        credential_ids.push(CredentialRecordId::new(value.as_str().to_owned())?);
     }
     let circuit_ref = ZkCircuitRef::try_from_stable_name(&message.circuit_ref)
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidZkArtifact))?;

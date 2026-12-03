@@ -104,6 +104,8 @@ message OperationReservation {
 
 // reallyme.security: sensitive-owner
 message ReplayOperationResponse {
+  // Canonical OperationReplayRecord bytes. Historical records may be read by
+  // the bounded upgrade decoder; providers must retain their exact bytes.
   bytes response = 1;
 }
 
@@ -118,6 +120,7 @@ message BeginOperationProviderResponse {
 // reallyme.security: sensitive-owner
 message CommitOperationProviderRequest {
   OperationReservation reservation = 1;
+  // Canonical OperationReplayRecord bytes, not a second provider-owned format.
   bytes response = 2;
 }
 

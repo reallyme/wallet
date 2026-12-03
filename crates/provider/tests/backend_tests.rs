@@ -78,12 +78,11 @@ impl ProviderTransport for MemoryProviderTransport {
             }
             Some(pb::wallet_provider_request::Request::ClaimPresentationCopy(claim)) => {
                 self.claim_policy = claim.policy.as_known();
-                self.claim_copy_id = Some(claim.copy_id.clone());
+                self.claim_copy_id = Some(claim.copy_id.as_str().to_owned());
                 match self.claim_copy.take() {
                     Some(copy) => provider_success(
                         pb::ClaimPresentationCopyProviderResponse {
                             copy: MessageField::some(copy),
-                            ..Default::default()
                         }
                         .into(),
                     ),
@@ -133,11 +132,7 @@ impl MemoryProviderTransport {
         provider_success(
             pb::GetWalletLifecycleProviderResponse {
                 record: MessageField::some(record.clone()),
-                revision: MessageField::some(pb::RecordRevision {
-                    value: 1,
-                    ..Default::default()
-                }),
-                ..Default::default()
+                revision: MessageField::some(pb::RecordRevision { value: 1 }),
             }
             .into(),
         )
@@ -174,7 +169,7 @@ impl MemoryProviderTransport {
                 response,
             }) if stored == &digest => {
                 let mut replay = pb::ReplayOperationResponse::default();
-                replay.response = response.clone();
+                replay.response = response.clone().into();
                 let mut begin = pb::BeginOperationProviderResponse::default();
                 begin.outcome = Some(pb::begin_operation_provider_response::Outcome::Replay(
                     Box::new(replay),
@@ -206,7 +201,6 @@ impl MemoryProviderTransport {
                 begin.outcome = Some(pb::begin_operation_provider_response::Outcome::Execute(
                     Box::new(pb::OperationReservation {
                         value: reservation,
-                        ..Default::default()
                     }),
                 ));
                 provider_success(begin.into())
@@ -247,7 +241,7 @@ impl MemoryProviderTransport {
             key,
             JournalEntry::Complete {
                 digest,
-                response: request.response.clone(),
+                response: request.response.to_vec(),
             },
         );
         provider_success(pb::CommitOperationProviderResponse::default().into())
@@ -265,18 +259,16 @@ impl MemoryProviderTransport {
                 )
             }
         };
-        if self.credentials.contains_key(&record.id) {
+        if self.credentials.contains_key(record.id.as_str()) {
             return provider_error(
                 pb::WalletProviderErrorReason::WALLET_PROVIDER_ERROR_REASON_ALREADY_EXISTS,
             );
         }
-        self.credentials.insert(record.id.clone(), record.clone());
+        self.credentials
+            .insert(record.id.as_str().to_owned(), record.clone());
         let mut response = pb::CreateCredentialProviderResponse::default();
         response.credential_id = record.id.clone();
-        response.revision = MessageField::some(pb::RecordRevision {
-            value: 1,
-            ..Default::default()
-        });
+        response.revision = MessageField::some(pb::RecordRevision { value: 1 });
         provider_success(response.into())
     }
 }
@@ -317,10 +309,9 @@ fn put_request(
     let mut record = credential_record()?;
     record.id = id(credential_id)?;
     let mut request = pb::WalletOperationRequest::default();
-    request.idempotency_key = vec![key_byte; 32];
+    request.idempotency_key = vec![key_byte; 32].into();
     request.operation = pb::PutCredentialRecordRequest {
         record: MessageField::some(credential_record_to_proto(&record)),
-        ..Default::default()
     }
     .into();
     Ok(request)

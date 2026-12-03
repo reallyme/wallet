@@ -4,7 +4,7 @@
 
 [package]
 name = "reallyme-wallet-proto"
-version = "0.1.2"
+version = "0.2.0"
 description = "Generated message-only protobuf contract for ReallyMe Wallet."
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,7 @@ include = ["/LICENSE-MIT", "/LICENSE-APACHE",
     "/proto/**/*.proto",
     "/proto-source-lock.json",
     "/baselines/**/*",
+    "/descriptors/oidf_wallet_control.pb.hex",
     "/tests/**/*",
     "/Cargo.toml",
     "/README.md",
@@ -26,6 +27,7 @@ include = ["/LICENSE-MIT", "/LICENSE-APACHE",
 default = ["generated"]
 generated = [
     "dep:buffa",
+    "dep:reallyme-codec-proto",
     "dep:openid4vci-proto",
     "dep:reallyme-crypto-proto",
     "dep:reallyme-ssi-proto",
@@ -36,6 +38,7 @@ generated = [
 
 [dependencies]
 buffa = { workspace = true, optional = true }
+reallyme-codec-proto = { workspace = true, optional = true, features = ["generated"] }
 openid4vci-proto = { workspace = true, optional = true, features = ["generated"] }
 reallyme-crypto-proto = { workspace = true, optional = true, features = ["generated"] }
 reallyme-ssi-proto = { workspace = true, optional = true, features = ["generated"] }
