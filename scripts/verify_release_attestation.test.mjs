@@ -30,6 +30,7 @@ const expected = Object.freeze({
   releaseSha,
   releaseVersion: policy.release_version,
 });
+const otherReleaseVersion = expected.releaseVersion === "0.0.0" ? "0.0.1" : "0.0.0";
 const attestation = (overrides = {}) => ({
   schema: "reallyme.wallet.crates_preflight.v3",
   repository: expected.repository,
@@ -85,7 +86,7 @@ test("reviewed attestation accepts the exact run, SHA, and version", () => {
 
 test("attestation rejects mismatched inputs and unreviewed fields", () => {
   for (const candidate of [
-    attestation({ version: "0.2.1" }),
+    attestation({ version: otherReleaseVersion }),
     attestation({ release_sha: "b".repeat(40) }),
     attestation({ run_id: 124 }),
     attestation({ extra: true }),
@@ -200,7 +201,7 @@ test("newer failed, running, wrong-version, and rerun preflights fail closed", (
     listedWorkflowRun({ id: 124, conclusion: null, status: "in_progress" }),
     listedWorkflowRun({
       id: 124,
-      display_title: `Preflight crates 0.2.1 ${releaseSha}`,
+      display_title: `Preflight crates ${otherReleaseVersion} ${releaseSha}`,
     }),
     listedWorkflowRun({ id: 124, run_attempt: 2 }),
   ];

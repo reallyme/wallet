@@ -6,6 +6,7 @@
 
 use reallyme_credential_status::{
     verify_status, CredentialStatusError, StatusList, StatusListAlgorithm, StatusListVerifier,
+    StatusPurpose,
 };
 use reallyme_wallet_types::{
     CredentialRecord, CredentialStatus, CredentialStatusEvidence, CredentialStatusEvidenceMethod,
@@ -50,6 +51,16 @@ pub fn apply_token_status_list(
     let now_unix = u64::try_from(now.as_seconds())
         .map_err(|_| InventoryError::new(InventoryErrorReason::InvalidStatusEvidence))?;
     let observed_status = checked_status(list, status_index, now_unix, verifier)?;
+    // A clear revocation entry only establishes the absence of revocation.
+    // Keep the suspension and its watermark until suspension evidence clears it.
+    if record.status() == CredentialStatus::Suspended
+        && observed_status == CredentialStatus::Active
+        && list.purpose != StatusPurpose::Suspension
+    {
+        return Err(InventoryError::new(
+            InventoryErrorReason::InvalidStatusEvidence,
+        ));
+    }
     let evidence = status_evidence(
         record,
         observed_status,

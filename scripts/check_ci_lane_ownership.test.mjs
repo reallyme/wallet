@@ -189,7 +189,7 @@ test("release staging copies only manifest-listed archives and rejects escaping 
     for (const path of ["target/package", "release-attestation", "runner-temp"]) {
       mkdirSync(resolve(snapshot, path), { recursive: true });
     }
-    const names = ["reallyme-wallet-0.2.0.crate", "reallyme-wallet-proto-0.2.0.crate"];
+    const names = ["reallyme-wallet-0.2.1.crate", "reallyme-wallet-proto-0.2.1.crate"];
     for (const name of [...names, "unreviewed.crate"]) writeFileSync(resolve(snapshot, "target/package", name), name);
     const manifest = resolve(snapshot, "release-attestation/crates-preflight.json");
     const directory = resolve(snapshot, "runner-temp/wallet-crate-archives");

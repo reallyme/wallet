@@ -47,17 +47,29 @@ impl StatusListVerifier for RejectVerifier {
 #[test]
 fn eudi_inventory_accepts_authenticated_status_list() -> Result<(), TestError> {
     let mut record = record(wallet::CredentialStatus::Suspended)?;
-    let list = status_list(
-        StatusPurpose::Revocation,
-        vec![0],
-        u64::try_from(VALID_UNTIL)?,
-    )?;
+    let valid_until = u64::try_from(VALID_UNTIL)?;
+    let checked_at = timestamp(CHECKED_AT)?;
+    let clear_revocation = status_list(StatusPurpose::Revocation, vec![0], valid_until)?;
+    let original = record.clone();
+    let result = apply_token_status_list(
+        &mut record,
+        &clear_revocation,
+        0,
+        checked_at,
+        &AcceptVerifier,
+    );
+    assert!(matches!(
+        result,
+        Err(error) if error.reason == InventoryErrorReason::InvalidStatusEvidence
+    ));
+    assert!(record == original);
 
+    let clear_suspension = status_list(StatusPurpose::Suspension, vec![0], valid_until)?;
     let status_update = apply_token_status_list(
         &mut record,
-        &list,
+        &clear_suspension,
         0,
-        timestamp(CHECKED_AT)?,
+        checked_at,
         &AcceptVerifier,
     )?;
 
@@ -68,6 +80,25 @@ fn eudi_inventory_accepts_authenticated_status_list() -> Result<(), TestError> {
     );
     assert_eq!(record.status(), wallet::CredentialStatus::Active);
 
+    let revoked = status_list(StatusPurpose::Revocation, vec![1], valid_until)?;
+    let revoked_update =
+        apply_token_status_list(&mut record, &revoked, 0, checked_at, &AcceptVerifier)?;
+    assert!(revoked_update.changed);
+    assert_eq!(record.status(), wallet::CredentialStatus::Revoked);
+
+    let mut later_clear_suspension = clear_suspension;
+    later_clear_suspension.issued_at = ISSUED_AT
+        .checked_add(1)
+        .ok_or(TestError::IntegerConversion)?;
+    let update = apply_token_status_list(
+        &mut record,
+        &later_clear_suspension,
+        0,
+        checked_at,
+        &AcceptVerifier,
+    )?;
+    assert!(!update.changed);
+    assert_eq!(record.status(), wallet::CredentialStatus::Revoked);
     Ok(())
 }
 

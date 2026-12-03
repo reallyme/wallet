@@ -4,7 +4,7 @@
 
 [package]
 name = "reallyme-wallet-conformance"
-version = "0.2.0"
+version = "0.2.1"
 description = "EUDI wallet-core conformance fixtures and golden flow tests."
 edition.workspace = true
 rust-version.workspace = true
@@ -24,8 +24,8 @@ openid4vci-types = { workspace = true }
 reallyme-openid-oauth = { workspace = true }
 reallyme-credential-status = { workspace = true }
 reallyme-ssi-proto = { workspace = true, features = ["generated"] }
-reallyme-wallet = { path = "../crates/wallet", version = "0.2.0", default-features = false }
-reallyme-wallet-zk = { path = "../crates/wallet-zk", version = "0.2.0" }
+reallyme-wallet = { path = "../crates/wallet", version = "0.2.1", default-features = false }
+reallyme-wallet-zk = { path = "../crates/wallet-zk", version = "0.2.1" }
 reallyme-zk-api = { workspace = true }
 secrecy = { workspace = true }
 serde_json = { workspace = true }

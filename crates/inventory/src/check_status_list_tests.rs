@@ -101,9 +101,10 @@ fn status_list(purpose: StatusPurpose, encoded_list: Vec<u8>, next_update: u64) 
 }
 
 #[test]
-fn applies_clear_token_status_list_as_active() -> Result<(), WalletTypesError> {
+fn reinstates_a_suspended_credential_after_a_clear_suspension_list() -> Result<(), WalletTypesError>
+{
     let mut record = record(CredentialStatus::Suspended)?;
-    let list = status_list(StatusPurpose::Revocation, vec![0], 30);
+    let list = status_list(StatusPurpose::Suspension, vec![0], 30);
 
     let update = apply_token_status_list(&mut record, &list, 0, timestamp(20)?, &AcceptVerifier);
 
@@ -114,6 +115,38 @@ fn applies_clear_token_status_list_as_active() -> Result<(), WalletTypesError> {
                 && update.current_status == CredentialStatus::Active
     ));
     assert_eq!(record.status(), CredentialStatus::Active);
+    Ok(())
+}
+
+#[test]
+fn a_clear_revocation_list_cannot_lift_suspension_or_advance_its_watermark(
+) -> Result<(), WalletTypesError> {
+    let mut record = record(CredentialStatus::Active)?;
+    let suspended = status_list(StatusPurpose::Suspension, vec![1], 30);
+    let now = timestamp(20)?;
+    let update = apply_token_status_list(&mut record, &suspended, 0, now, &AcceptVerifier);
+    assert!(matches!(
+        update,
+        Ok(update) if update.current_status == CredentialStatus::Suspended
+    ));
+    let suspended_record = record.clone();
+
+    let mut clear_revocation = status_list(StatusPurpose::Revocation, vec![0], 40);
+    clear_revocation.issued_at = 15;
+    let result = apply_token_status_list(&mut record, &clear_revocation, 0, now, &AcceptVerifier);
+
+    assert!(matches!(
+        result,
+        Err(error) if error.reason == InventoryErrorReason::InvalidStatusEvidence
+    ));
+    assert!(record == suspended_record);
+
+    // A valid suspension update issued before the unrelated revocation list
+    // remains usable because the rejected evidence did not advance the watermark.
+    let mut clear_suspension = status_list(StatusPurpose::Suspension, vec![0], 40);
+    clear_suspension.issued_at = 12;
+    let update = apply_token_status_list(&mut record, &clear_suspension, 0, now, &AcceptVerifier);
+    assert!(matches!(update, Ok(update) if update.current_status == CredentialStatus::Active));
     Ok(())
 }
 

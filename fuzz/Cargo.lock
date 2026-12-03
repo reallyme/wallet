@@ -3009,7 +3009,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-ssi-proto",
@@ -3030,7 +3030,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-attestation"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-wallet-keystore",
  "reallyme-wallet-types",
@@ -3041,7 +3041,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-consent"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto-sha2-256",
@@ -3062,7 +3062,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-flows"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "openid4vci-profiles",
  "reallyme-buffa",
@@ -3095,7 +3095,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-inventory"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-credential-status",
  "reallyme-wallet-storage",
@@ -3105,7 +3105,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-keystore"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-wallet-lifecycle",
  "reallyme-wallet-types",
@@ -3116,7 +3116,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-lifecycle"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto-sha2-256",
@@ -3127,7 +3127,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-log"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto-sha2-256",
@@ -3140,7 +3140,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-proto"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-codec-proto",
@@ -3154,7 +3154,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-proto-codec"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-crypto-p256",
@@ -3175,7 +3175,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-provider"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-wallet-lifecycle",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-runtime"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-crypto-sha2-256",
@@ -3206,7 +3206,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-storage"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reallyme-wallet-lifecycle",
  "reallyme-wallet-proto-codec",
@@ -3217,7 +3217,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-types"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "thiserror",
  "url",

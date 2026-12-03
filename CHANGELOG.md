@@ -2,6 +2,13 @@
 
 All notable changes to the Wallet Rust crates and wire contract are recorded here.
 
+## 0.2.1
+
+### Security
+
+- Reject clear revocation-list evidence for suspended credentials without changing their status or evidence timestamp. Reinstatement requires authenticated suspension-list evidence; revoked credentials remain revoked.
+- Add inventory and conformance regressions for status-list purpose checks and evidence timestamp preservation.
+
 ## 0.2.0
 
 ### Changed

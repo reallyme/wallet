@@ -39,7 +39,7 @@ on:
         type: string
 
       wallet_release:
-        description: Required for release tests, for example reallyme-wallet-v0.2.0 (code must be blank)
+        description: Required for release tests, for example reallyme-wallet-v0.2.1 (code must be blank)
         required: false
         type: string
 
