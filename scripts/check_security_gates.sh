@@ -42,7 +42,7 @@ node scripts/check_rust_release_policy.mjs --check-wasm
 cargo deny check
 scripts/audit_committed_lockfiles.sh
 node scripts/check_rust_package_surfaces.mjs
-npm exec --yes --ignore-scripts --package=github:reallyme/release-readiness#6586332b039ac6ca9723bc09bfc3003359132a6f -- \
+npm exec --yes --ignore-scripts --package=github:reallyme/release-readiness#79dd0b7bb73eecaa654648434b39d74eb6f150fd -- \
   reallyme-release-readiness
 
 if ! cargo fuzz --version >/dev/null 2>&1; then

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { packagedBuildEnvironment } from "./packaged_build_cache.mjs";
 
 const MODE_INSPECT = "inspect";
 const MODE_ORDER = "order";
@@ -111,6 +112,7 @@ function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: "utf8",
     stdio: options.capture ? "pipe" : "inherit",
+    env: options.env ?? process.env,
   });
   if (result.error) {
     throw result.error;
@@ -385,6 +387,7 @@ if (mode === MODE_ORDER) {
 }
 
 const unpackDirectory = path.join(packageDirectory, "release-preflight");
+let archiveBuildEnvironment;
 
 function packageApprovedWorkspace() {
   // Cargo's include lists can override Git exclusions. Check both source
@@ -431,6 +434,10 @@ function packageApprovedWorkspace() {
 
 if (mode === MODE_INSPECT) {
   packageApprovedWorkspace();
+  archiveBuildEnvironment = packagedBuildEnvironment(
+    packageDirectory,
+    ordered.map((pkg) => `${pkg.name}-${pkg.version}.crate`),
+  );
 
   fs.rmSync(unpackDirectory, { force: true, recursive: true });
   fs.mkdirSync(unpackDirectory, { recursive: true });
@@ -498,7 +505,7 @@ function inspectPackage(pkg) {
   if (patchArgs.length === 0) {
     fetchArgs.push("--locked");
   }
-  const fetchResult = run("cargo", fetchArgs);
+  const fetchResult = run("cargo", fetchArgs, { env: archiveBuildEnvironment });
   if (fetchResult.status !== 0) {
     process.exit(fetchResult.status ?? 1);
   }
@@ -512,7 +519,7 @@ function inspectPackage(pkg) {
     "--offline",
     ...patchArgs,
   ];
-  const checkResult = run("cargo", checkArgs);
+  const checkResult = run("cargo", checkArgs, { env: archiveBuildEnvironment });
   if (checkResult.status !== 0) {
     process.exit(checkResult.status ?? 1);
   }
@@ -529,7 +536,7 @@ function inspectPackage(pkg) {
       "--locked",
       "--offline",
       ...patchArgs,
-    ]);
+    ], { env: archiveBuildEnvironment });
     if (testResult.status !== 0) {
       process.exit(testResult.status ?? 1);
     }
@@ -542,7 +549,7 @@ function inspectPackage(pkg) {
     // so default-feature verification exercises the source being reviewed.
     const buildResult = run("cargo", [
       "build", "--manifest-path", manifestPath, "--locked", "--offline", ...patchArgs,
-    ]);
+    ], { env: archiveBuildEnvironment });
     if (buildResult.status !== 0) {
       process.exit(buildResult.status ?? 1);
     }

@@ -38,7 +38,7 @@ const shared = createReleaseReadinessContext({
 
 shared.assertReallyMeReleasePackagePolicy({
   scriptPath: "scripts/check_release_readiness.mjs",
-  version: "0.9.13",
+  version: "0.9.14",
 });
 shared.assertWorkflowActionsPinned();
 shared.assertNodeWorkflowJobsPinNode({ nodeVersion: "26" });
@@ -1261,7 +1261,7 @@ for (const workflow of [".github/workflows/rust-ci.yml"]) {
   assertContains(workflow, "runs-on: ubuntu-24.04");
   assertNotContains(workflow, "swift-actions/setup-swift");
   assertContains(workflow, "repository: reallyme/release-readiness");
-  assertContains(workflow, "ref: 6586332b039ac6ca9723bc09bfc3003359132a6f");
+  assertContains(workflow, "ref: 79dd0b7bb73eecaa654648434b39d74eb6f150fd");
   assertContains(
     workflow,
     "node .release-readiness/scripts/run-consumer-check.mjs --policy-only",
@@ -1279,7 +1279,7 @@ assertContains(
 );
 assertContains(
   ".github/workflows/crates-package-preflight.yml",
-  "ref: 6586332b039ac6ca9723bc09bfc3003359132a6f",
+  "ref: 79dd0b7bb73eecaa654648434b39d74eb6f150fd",
 );
 assertContains(
   ".github/workflows/crates-package-preflight.yml",
