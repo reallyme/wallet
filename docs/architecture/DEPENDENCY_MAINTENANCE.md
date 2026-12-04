@@ -1,9 +1,9 @@
 # Rust dependency maintenance
 
-The Wallet 0.3.0 release candidate uses Rust 1.100.1 for maintainer builds and
+The Wallet 0.3.1 release candidate uses Rust 1.100.1 for maintainer builds and
 retains Rust 1.100 as its public MSRV. CI tests every public crate with Rust
 1.100.0 and tests the complete workspace with Rust 1.100.1. Registry versions
-and constraints below were checked on 2 December 2026.
+and constraints below were checked on 4 December 2026.
 
 ## Dependency cohort
 
@@ -13,21 +13,21 @@ identity across Wallet, OpenID, SSI, Crypto, and ZK.
 
 | Dependency group | Version | Source |
 | --- | --- | --- |
-| Crypto facade and components | 0.5.1 | crates.io |
+| Crypto facade and components | 0.5.2 | crates.io |
 | Codec facade and components | 0.4.7 | crates.io |
 | ReallyMe Buffa runtime and generators | 0.1.3 | crates.io |
-| SSI, credential, trust, disclosure, profile and compression crates | 0.8.0 | crates.io |
+| SSI, credential, trust, disclosure, profile and compression crates | 0.8.3 | crates.io |
 | JOSE | 0.8.0 | crates.io |
 | COSE | 0.5.1 | crates.io |
 | ZK API | 0.4.1 | crates.io |
-| OpenID4VCI and OpenID4VP crates | 0.4.0 | crates.io |
+| OpenID4VCI and OpenID4VP crates | 0.4.1 | crates.io |
 
 ZK 0.4.1 is published and selected from the registry in both lockfiles,
 verified on 3 December 2026. Its
 published source commit is `7e87b4cda5b886988f606b0ba734c48ee80bd20b`.
 No ZK checkout is required for registry verification.
 
-OpenID4VCI and OpenID4VP 0.4.0 are published and selected from the registry
+OpenID4VCI and OpenID4VP 0.4.1 are published and selected from the registry
 in both lockfiles. Their source pins and imported schema hashes are bound to
 the published clean commits. Release qualification requires registry-only
 external dependencies and verifies each archive against its recorded checksum.
@@ -41,7 +41,7 @@ both Cargo Deny policies; security advisory ignores remain empty.
 ## Transitive stable-version limits
 
 The table lists locked versions for which a newer stable release is outside
-an upstream requirement, together with the inherited SLH-DSA prerelease.
+an upstream requirement.
 Updating these entries requires a compatible upstream release or a separately
 reviewed replacement. A forced lockfile substitution cannot satisfy these
 requirements. The fuzz graph omits dependencies used only by HTTP, rendering
@@ -59,7 +59,7 @@ or other workspace features.
 | `digest` | 0.10.7 | 0.11.3 | `ark-ff 0.6.0` `^0.10`; `ark-serialize 0.6.0` `^0.10` |
 | `educe` | 0.6.0 | 0.8.2 | `ark-ec 0.6.0` `^0.6.0`; `ark-ff 0.6.0` `^0.6.0`; `ark-poly 0.6.0` `^0.6.0` |
 | `generic-array` | 0.14.7 | 1.4.5 | `crypto-common 0.1.7` `=0.14.7` |
-| `getrandom` | 0.2.17 | 0.4.3 | `rand_core 0.6.4` `^0.2`; `reallyme-crypto-poseidon2 0.5.1` `^0.2.17` |
+| `getrandom` | 0.2.17 | 0.4.3 | `rand_core 0.6.4` `^0.2` |
 | `itertools` | 0.14.0 | 0.15.0 | `ark-ec 0.6.0` `^0.14` |
 | `matchit` | 0.8.4 | 0.9.2 | `axum 0.8.9` `=0.8.4` |
 | `miniz_oxide` | 0.8.9 | 0.9.1 | `png 0.18.1` `^0.8` |
@@ -70,20 +70,13 @@ or other workspace features.
 | `rand_chacha` | 0.3.1 | 0.10.0 | `rand 0.8.8` `^0.3.0` |
 | `rand_core` | 0.6.4 | 0.10.1 | `rand 0.8.8` `^0.6.0`; `rand_chacha 0.3.1` `^0.6.0` |
 | `rusticata-macros` | 4.1.0 | 5.0.0 | `asn1-rs 0.7.2` `^4.0`; `der-parser 10.0.0` `^4.0`; `x509-parser 0.18.1` `^4.0` |
-| `sha3` | 0.11.0 | 0.12.0 | `multihash-codetable 0.2.2` `^0.11`; `slh-dsa 0.2.0-rc.5` `^0.11` |
-| `slh-dsa` | 0.2.0-rc.5 | 0.1.0 | `reallyme-crypto-slh-dsa 0.5.1` `=0.2.0-rc.5` |
+| `sha3` | 0.11.0 | 0.12.0 | `multihash-codetable 0.2.2` `^0.11` |
 | `syn` | 2.0.119 | 3.0.10 | `ark-ff-asm 0.6.0` `^2.0`; `ark-ff-macros 0.6.0` `^2.0`; `ark-serialize-derive 0.6.0` `^2.0`; `asn1-rs-derive 0.6.0` `^2.0`; `asn1-rs-impl 0.2.0` `^2.0`; `curve25519-dalek-derive 0.1.1` `^2.0.27`; `educe 0.6.0` `^2`; `match-lookup 0.1.3` `^2.0`; `multihash-derive-impl 0.1.3` `^2.0.66`; `synstructure 0.13.2` `^2`; `zerocopy-derive 0.8.66` `^2.0.46`; `zeroize_derive 1.5.0` `^2` |
 | `synstructure` | 0.13.2 | 0.14.0 | `asn1-rs-derive 0.6.0` `^0.13`; `multihash-derive-impl 0.1.3` `^0.13.1` |
 | `tower-http` | 0.6.11 | 0.7.1 | `reqwest 0.13.5` `^0.6.8` |
 | `wasi` | 0.11.1+wasi-snapshot-preview1 | 0.14.7+wasi-0.2.4 | `getrandom 0.2.17` `^0.11`; `mio 1.2.5` `^0.11.0` |
 | `windows-link` | 0.2.1 | 0.101.0 | `windows-sys 0.61.2` `^0.2.1` |
 | `windows-sys` | 0.61.2 | 0.101.0 | `errno 0.3.15` `>=0.52, <0.62`; `mio 1.2.5` `^0.61`; `rustix 1.1.6` `>=0.52, <0.62`; `socket2 0.6.5` `>=0.60, <0.62`; `tempfile 3.27.0` `>=0.52, <0.62`; `tokio 1.54.1` `^0.61` |
-
-The published Crypto SLH-DSA adapter requires `slh-dsa =0.2.0-rc.5`; the newest
-stable release is 0.1.0. Replacing it with 0.1.0 would downgrade the dependency
-and change the adapter API. A compatible stable upstream release is required.
-Cargo Tree confirms this optional lockfile entry is inactive in Wallet's
-all-feature graph across all targets. It remains covered by the security audits.
 
 ## CI and release verification
 

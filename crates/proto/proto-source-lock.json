@@ -4,7 +4,7 @@
     {
       "name": "reallyme-ssi",
       "repository": "https://github.com/reallyme/ssi.git",
-      "revision": "17ece6b16864a6abed704f20dbf1b4e94ec3f77f",
+      "revision": "be56351324bec65c2947a7865e2bb4da8fcd8974",
       "revision_state": "clean_commit",
       "files": [
         {
@@ -45,13 +45,13 @@
         }
       ],
       "crate_name": "reallyme-ssi-proto",
-      "crate_version": "0.8.2",
-      "crate_checksum": "81208c3353a2c1d9f7ddd758159e492e32ff8bd4adbb1979da99bf2d95a39f3d"
+      "crate_version": "0.8.3",
+      "crate_checksum": "338211f3af19845deb86385e45aea8ed239332a706cb4bdf1ec0e06f76a5dbe7"
     },
     {
       "name": "reallyme-crypto",
       "repository": "https://github.com/reallyme/crypto.git",
-      "revision": "f8c19eccf302b113cd20716ce56a50689b0c40ec",
+      "revision": "7762785518e77a2c447a85ad30588bba79f143dd",
       "revision_state": "clean_commit",
       "files": [
         {
@@ -80,8 +80,8 @@
         }
       ],
       "crate_name": "reallyme-crypto-proto",
-      "crate_version": "0.5.1",
-      "crate_checksum": "eb1715181945e2045e40416d1a329e2fee3cf5eb9ec4a7fd455f8e91ed45d241"
+      "crate_version": "0.5.2",
+      "crate_checksum": "b2cb39c47d27d7bd35a5469c2591be2d99959d831c57b19add36f62ded870884"
     },
     {
       "name": "reallyme-openid4vci",
