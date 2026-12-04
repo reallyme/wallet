@@ -2009,9 +2009,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-credential-claims"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b7f94adc960618d9b2b563bb3e3be32c4e51f0d257de3393334a3bf02377f21"
+checksum = "2c4a15e3edd258ccabb20f157eec57f78b465d8c816a41f424c120ed56b4ff64"
 dependencies = [
  "reallyme-buffa-types",
  "reallyme-codec",
@@ -2028,9 +2028,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-credential-status"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06f66407cf4f437c068aec84b72c358e3f84684565fb69979e27e15b873a71be"
+checksum = "c3472c2cd1c11992da826c2f296255b7e9329321187f45e99efeea57c08e61a4"
 dependencies = [
  "flate2",
  "reallyme-codec",
@@ -2633,9 +2633,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-disclosure-policy"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "540041471f74318ef869a6f8ad6f08bfab9d13d465db29ed4f60cac89c803f02"
+checksum = "1f9d7b74c9e75b111ee551c7611020eb65254dc1e5542a310db420a2835a309c"
 dependencies = [
  "reallyme-credential-claims",
  "reallyme-ssi-core",
@@ -2647,9 +2647,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-etsi-eaa-conformance"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "465bd0a170fb8d4eef7fe59fa06407f95970a7167c84f441460518af155264cd"
+checksum = "ed037c907eee996783e43cb876b4d3bdc9f9263fc1cc454bedfd5a063e3cf91e"
 dependencies = [
  "email_address",
  "reallyme-codec",
@@ -2694,9 +2694,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-mdoc"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dde2b16f70187ff8e30ba5858995957348e208e37a3ba87924ca7fd090de426e"
+checksum = "c219bfb708f3139b2eb052adb01631361b3216d3f68d85eaf99f042c89abbd2e"
 dependencies = [
  "ciborium",
  "reallyme-buffa",
@@ -2795,9 +2795,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vp-dc-api"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35c83a247491101e6dbb162d9391c7cee7e83af09d8c9062235095ce5598e994"
+checksum = "759fa6e496ef8a404321bdac999d688388da033c8bc1a6871472307cabf519aa"
 dependencies = [
  "reallyme-codec",
  "reallyme-openid4vp-dcql",
@@ -2811,9 +2811,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vp-dcql"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35d3dcb8273b9d8ae13f43cfd092c0e646f451e1debd92e2d36d3d8e2319e903"
+checksum = "91584796278b2a1f867bea6695bbddfda201736e466fe687e9c3fcffbf063b74"
 dependencies = [
  "reallyme-codec",
  "serde",
@@ -2824,9 +2824,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vp-formats"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4aa5a528f2f22ae65c7fe7cde1a8cb318c8717ccccb3b751b20c1f5c87f7d300"
+checksum = "cc0118475618c88dce9a996dc8cfa8498c978679532e307aec1d04b65db44cce"
 dependencies = [
  "reallyme-buffa",
  "reallyme-codec",
@@ -2846,9 +2846,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vp-proto"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fd21c909fc869f14910f45020bf964b1391e45d847469e12b77af16c1a19093"
+checksum = "ae81b81b76ca1de4b464614b2cc1af93a347f761404899addf1e2c96e4748064"
 dependencies = [
  "reallyme-buffa",
  "reallyme-buffa-types",
@@ -2859,9 +2859,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vp-types"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dbec87f29410fe1f64488545d338dd720d7ac27d24dee1ce50be2cba619a9e41"
+checksum = "5c0731ca3d1263b5f9e3193bfa4dc4b88b83e19bdbb6eede5fc1d6f4d71125bb"
 dependencies = [
  "idna",
  "reallyme-codec",
@@ -2877,9 +2877,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vp-wallet"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06171140fe3d6f95b316c56d34197b30768df8b35dc7535f19a61e2f0dd52d8e"
+checksum = "871faaf19cc14782f07c7307815cef1d181c98aab10a11be62d978c296f61d8b"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto",
@@ -2901,9 +2901,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-revocation"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32c68b396d2d655fad449107d8c7c7a90f076d266fac2a797cd03f3539dd19c9"
+checksum = "180f23c27ba48ec1bfd9610d7a388a06650b0474306f9f8ee70c8a11d528efe3"
 dependencies = [
  "reallyme-credential-status",
  "reallyme-ssi-proto",
@@ -2916,9 +2916,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-sd-jwt"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0aa14185550e25a1382b712ee85607b8412ad325c04c2494756e52f7bffca59e"
+checksum = "372ebfc32c2aecd5e2db628826356081ba7f9a0b51cf7804bda9efd26b9315be"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto",
@@ -2933,9 +2933,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-ssi-core"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d47970b5528146ad4ae35d8bac2d70b3204fa4a4630aee08040ee76ff0880e97"
+checksum = "113ef841411365e21d75f7507ea47d4223e50ee8e5eb3a51cabfbddb0aed39a0"
 dependencies = [
  "reallyme-codec",
  "reallyme-ssi-proto",
@@ -2947,9 +2947,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-ssi-proto"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3687e5ad226d5093733e5547a4e95e1ab8cf54cae8a5f5952a75ddb99c616dc4"
+checksum = "81208c3353a2c1d9f7ddd758159e492e32ff8bd4adbb1979da99bf2d95a39f3d"
 dependencies = [
  "reallyme-buffa",
  "reallyme-buffa-types",
@@ -2965,9 +2965,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-trust-core"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdaed24adee3ec1c0dc254d3006c348a670e2388d413f9542e0e65bbc0102a8f"
+checksum = "07a3cffd3dc78f07b123785ecf698c27c6cf480b9cd2295e4d86179d605684d4"
 dependencies = [
  "reallyme-revocation",
  "reallyme-ssi-proto",
@@ -2978,9 +2978,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-trust-x509"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad35cf63ed7a4e0dc84b7d1bf24cb283df9dc237d7814df7f5e895b1c893931e"
+checksum = "dc4abe2bdaffcaaef4054def281daa292ced26b774029aaeaba49b0ca1e14c02"
 dependencies = [
  "asn1-rs",
  "iri-string",
@@ -2997,9 +2997,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-vp-core"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a4d0fedacec6081f24157f60213442c57f4ea918d8b6632360f213269ea071b"
+checksum = "44acfdd92b533502f04f24b09bea9f6765f31802e998e8316a640cc6621d0f8c"
 dependencies = [
  "reallyme-ssi-proto",
  "serde",
@@ -3009,7 +3009,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-ssi-proto",
@@ -3030,7 +3030,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-attestation"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-wallet-keystore",
  "reallyme-wallet-types",
@@ -3041,7 +3041,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-consent"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto-sha2-256",
@@ -3062,7 +3062,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-flows"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "openid4vci-profiles",
  "reallyme-buffa",
@@ -3095,7 +3095,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-inventory"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-credential-status",
  "reallyme-wallet-storage",
@@ -3105,7 +3105,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-keystore"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-wallet-lifecycle",
  "reallyme-wallet-types",
@@ -3116,7 +3116,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-lifecycle"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto-sha2-256",
@@ -3127,7 +3127,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-log"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-codec",
  "reallyme-crypto-sha2-256",
@@ -3140,7 +3140,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-proto"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-codec-proto",
@@ -3154,7 +3154,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-proto-codec"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-crypto-p256",
@@ -3175,7 +3175,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-provider"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-wallet-lifecycle",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-runtime"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-buffa",
  "reallyme-crypto-sha2-256",
@@ -3207,7 +3207,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-storage"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "reallyme-wallet-lifecycle",
  "reallyme-wallet-proto-codec",
@@ -3218,7 +3218,7 @@ dependencies = [
 
 [[package]]
 name = "reallyme-wallet-types"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "thiserror",
  "url",

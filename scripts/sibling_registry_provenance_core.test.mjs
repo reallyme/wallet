@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  isCompatibleLibraryRequirement,
   pinnedRegistryRepository,
   registryChecksumFromLock,
 } from "./sibling_registry_provenance_core.mjs";
@@ -13,6 +14,19 @@ import {
 const checksum = "a".repeat(64);
 const entry = (source, digest = checksum) => `[[package]]\nname = "reallyme-openid4vci-types"\nversion = "0.1.1"\nsource = "${source}"\nchecksum = "${digest}"\n`;
 const registry = "registry+https://github.com/rust-lang/crates.io-index";
+
+test("library requirements admit stable compatible updates without an open upper bound", () => {
+  for (const requirement of ["^0.8.0", "^0.5.1", "^0.0.3", "^1.2.3"]) {
+    assert.equal(isCompatibleLibraryRequirement(requirement), true, requirement);
+  }
+  for (const requirement of [
+    "=0.8.0", ">0.8.0", ">=0.8.0", "*", "0.8.*", "~0.8.0",
+    "^0.8.0 || ^0.9.0", "^0.8.0-alpha.1", "^0.8.0+local", "^00.8.0",
+    "^0.8", "", null, undefined,
+  ]) {
+    assert.equal(isCompatibleLibraryRequirement(requirement), false, String(requirement));
+  }
+});
 
 test("selects the exact Cargo.lock registry checksum", () => {
   const lock = `${entry(registry)}\n[[package]]\nname = "unrelated"\nversion = "0.1.1"\nchecksum = "${"b".repeat(64)}"\n`;

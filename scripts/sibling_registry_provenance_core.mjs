@@ -4,6 +4,13 @@
 
 const CRATES_IO_SOURCE = "registry+https://github.com/rust-lang/crates.io-index";
 const CHECKSUM_PATTERN = /^[0-9a-f]{64}$/u;
+const STABLE_CARET_REQUIREMENT = /^\^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/u;
+
+// Cargo normalizes implicit caret requirements in metadata. Keep compatible
+// library updates bounded while lockfiles retain the exact reviewed artifacts.
+export function isCompatibleLibraryRequirement(requirement) {
+  return typeof requirement === "string" && STABLE_CARET_REQUIREMENT.test(requirement);
+}
 
 // Cargo.lock is generated TOML with one package table per entry. Exact line
 // matching avoids accepting a checksum from a dependency array or metadata.

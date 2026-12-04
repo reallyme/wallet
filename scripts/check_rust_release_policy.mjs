@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isCompatibleLibraryRequirement } from "./sibling_registry_provenance_core.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const policyPath = resolve(root, "conformance/features/wallet-package-policy-v1.json");
@@ -52,7 +53,7 @@ try {
 if (
   policy?.schema_version !== 1
   || policy.policy_id !== "reallyme.wallet.package-policy.v1"
-  || policy.release_version !== "0.3.0"
+  || policy.release_version !== "0.3.1"
   || policy.maintainer_rust_toolchain !== "1.100.1"
   || policy.public_crate_msrv !== "1.100"
   || !Array.isArray(policy.authorized_public_packages)
@@ -121,6 +122,14 @@ const workspacePackages = (metadata.packages ?? []).filter((pkg) =>
   workspaceMemberIds.has(pkg.id)
 );
 const packagesByName = new Map(workspacePackages.map((pkg) => [pkg.name, pkg]));
+for (const pkg of workspacePackages) {
+  for (const dependency of pkg.dependencies ?? []) {
+    if ((dependency.name.startsWith("reallyme-") || dependency.name === "openid4vci-profiles")
+        && !isCompatibleLibraryRequirement(dependency.req)) {
+      fail(`${pkg.name} must use a stable caret requirement for ${dependency.name}`);
+    }
+  }
+}
 if (
   packagesByName.size !== workspacePackages.length
   || packagesByName.size !== policy.workspace_packages.length

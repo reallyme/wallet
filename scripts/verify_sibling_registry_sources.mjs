@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 import { createHash } from "node:crypto";
+import { fetchRegistryResponse } from "./fetch_registry_response.mjs";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { gunzipSync } from "node:zlib";
@@ -18,6 +19,7 @@ const CHECKSUM_PATTERN = /^[0-9a-f]{64}$/u;
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const MAX_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
 const MAX_API_BYTES = 1024 * 1024;
+const MAX_PARALLEL_REGISTRY_VERIFICATIONS = 2;
 const MAX_CARGO_METADATA_BYTES = 32 * 1024 * 1024;
 const CONFIG_PATH = "scripts/sibling-source-provenance.json";
 const USER_AGENT = "reallyme-wallet-release-provenance/1.0 (security@really.me)";
@@ -97,16 +99,9 @@ const readConfig = () => {
 };
 
 const fetchBytes = async (url, maximum, code) => {
-  let response;
-  try {
-    response = await fetch(url, {
-      headers: { "user-agent": USER_AGENT },
-      redirect: "follow",
-      signal: AbortSignal.timeout(30_000),
-    });
-  } catch {
-    fail(code);
-  }
+  const result = await fetchRegistryResponse(url, USER_AGENT);
+  if (!result.success) fail(code);
+  const { response } = result;
   if (!response.ok) {
     fail(`${code}-http-${response.status}`);
   }
@@ -292,8 +287,8 @@ if (packages.length === 0) {
   fail("no-registry-sibling-packages");
 }
 packages.sort((left, right) => left.name.localeCompare(right.name));
-for (let index = 0; index < packages.length; index += 6) {
-  await Promise.all(packages.slice(index, index + 6).map(verifyPackage));
+for (let index = 0; index < packages.length; index += MAX_PARALLEL_REGISTRY_VERIFICATIONS) {
+  await Promise.all(packages.slice(index, index + MAX_PARALLEL_REGISTRY_VERIFICATIONS).map(verifyPackage));
 }
 process.stdout.write(
   `verified ${packages.length} sibling registry packages against pinned source commits\n`,

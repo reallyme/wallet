@@ -13,7 +13,7 @@
       "directory": "openid4vp",
       "package_prefix": "reallyme-openid4vp-",
       "additional_packages": [],
-      "commit": "a5a86449f7b823a751e9685ec783090b882dfc69"
+      "commit": "20e80bc4bbc3c9c4296f0888301799e80a0c4851"
     },
     {
       "directory": "zk",
