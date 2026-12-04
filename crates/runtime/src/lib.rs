@@ -14,6 +14,7 @@ mod authorize_audit_record;
 mod backend;
 mod encode_operation_replay;
 mod error;
+mod execute_credential_offer;
 mod execute_operation;
 mod handle;
 #[cfg(test)]
@@ -31,6 +32,7 @@ pub use error::{
     map_runtime_detail_reason, map_runtime_error_reason, runtime_error_envelope,
     runtime_error_to_proto, wallet_error_envelope, RuntimeError, RuntimeErrorReason, RuntimeResult,
 };
+pub use execute_credential_offer::WalletCredentialOfferExecutor;
 pub use execute_operation::WalletOperationExecutor;
 pub use handle::WalletCoreRuntime;
 pub use import_credential::CredentialImportVerifier;

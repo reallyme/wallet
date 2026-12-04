@@ -15,6 +15,9 @@ compile_error!(
 
 /// Validated generated-message/domain conversions.
 pub mod convert;
+/// Separate offer-acceptance framing without extending existing operation unions.
+pub mod credential_offer;
+mod credential_offer_failure;
 /// Decode protobuf bytes into validated domain values.
 pub mod decode;
 /// Encode validated domain values into bounded protobuf bytes.

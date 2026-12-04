@@ -3209,7 +3209,9 @@ dependencies = [
 name = "reallyme-wallet-storage"
 version = "0.3.1"
 dependencies = [
+ "reallyme-crypto-sha2-256",
  "reallyme-wallet-lifecycle",
+ "reallyme-wallet-proto",
  "reallyme-wallet-proto-codec",
  "reallyme-wallet-types",
  "thiserror",

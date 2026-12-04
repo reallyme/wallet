@@ -6,6 +6,8 @@
 
 mod consent_capture;
 mod credential_dispatch;
+mod credential_import;
+mod credential_inventory;
 mod error;
 mod journal;
 mod migration_store;
@@ -17,6 +19,14 @@ pub use consent_capture::{
     ConsentCaptureStore, ConsentCaptureStoreError, ConsentCaptureStoreErrorReason, ConsentClaim,
 };
 pub use credential_dispatch::{CredentialDispatchStore, MAX_CREDENTIAL_DISPATCH_BYTES};
+pub use credential_import::{
+    WalletCredentialImportStore, WalletCredentialImportTransaction, WalletImportCommitDecision,
+    WalletImportCommitWindow, WalletImportStorageErrorReason,
+};
+pub use credential_inventory::{
+    credential_inventory_schema_commitment, CredentialInventoryStorageProfile,
+    CredentialInventoryStore,
+};
 pub use error::{StorageError, StorageErrorReason, StorageResult};
 pub use journal::{
     OperationIdempotencyKey, OperationJournal, OperationReplayDecision, OperationRequestDigest,

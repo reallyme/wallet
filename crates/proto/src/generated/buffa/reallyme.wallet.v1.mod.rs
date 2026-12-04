@@ -3,8 +3,10 @@
 
 include!("reallyme.wallet.v1.wallet.rs");
 include!("reallyme.wallet.v1.credential_import.rs");
+include!("reallyme.wallet.v1.credential_inventory_storage.rs");
 include!("reallyme.wallet.v1.wallet_boundary_errors.rs");
 include!("reallyme.wallet.v1.errors.rs");
+include!("reallyme.wallet.v1.credential_offer.rs");
 include!("reallyme.wallet.v1.wallet_conformance.rs");
 include!("reallyme.wallet.v1.wallet_operation.rs");
 include!("reallyme.wallet.v1.wallet_journal.rs");
@@ -30,6 +32,7 @@ pub mod __buffa {
         use super::*;
         include!("reallyme.wallet.v1.credential_import.__oneof.rs");
         include!("reallyme.wallet.v1.errors.__oneof.rs");
+        include!("reallyme.wallet.v1.credential_offer.__oneof.rs");
         include!("reallyme.wallet.v1.wallet_operation.__oneof.rs");
         include!("reallyme.wallet.v1.wallet_journal.__oneof.rs");
         include!("reallyme.wallet.v1.wallet_key_storage.__oneof.rs");
@@ -113,6 +116,9 @@ pub mod __buffa {
         reg.register_json_any(super::__REUSE_FAILURE_JSON_ANY);
         reg.register_json_any(super::__WALLET_ERROR_JSON_ANY);
         reg.register_json_any(super::__WALLET_ERROR_ENVELOPE_JSON_ANY);
+        reg.register_json_any(super::__ACCEPT_CREDENTIAL_OFFER_REQUEST_JSON_ANY);
+        reg.register_json_any(super::__ACCEPT_CREDENTIAL_OFFER_RESULT_JSON_ANY);
+        reg.register_json_any(super::__ACCEPT_CREDENTIAL_OFFER_RESPONSE_JSON_ANY);
         reg.register_json_any(super::__OIDF_WALLET_LAUNCH_REQUEST_JSON_ANY);
         reg.register_json_any(super::__OIDF_HARNESS_HEALTH_RESPONSE_JSON_ANY);
         reg.register_json_any(super::__OIDF_HARNESS_TRANSPORT_RECORD_JSON_ANY);
