@@ -289,6 +289,10 @@ fn validate_snapshot_binding(
     {
         return Err(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit));
     }
+    // Direct domain callers must satisfy the same stored-state contract as
+    // readers, or a committed aggregate could become permanently unreadable.
+    super::convert_flows::validate_stored_issuance_snapshot(&snapshot)
+        .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?;
     let record_ids = credential_records
         .iter()
         .map(|record| record.id.as_str())

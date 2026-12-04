@@ -20,6 +20,8 @@ enum TestError {
     Wallet(#[from] wallet::WalletTypesError),
     #[error("wallet conversion test fixture failed")]
     Convert(#[from] ConvertError),
+    #[error("wallet codec test fixture failed")]
+    Proto(#[from] reallyme_wallet_proto_codec::ProtoError),
 }
 
 fn timestamp() -> Result<wallet::UnixTimestamp, wallet::WalletTypesError> {
@@ -346,6 +348,56 @@ fn builder_is_the_only_source_of_commit_idempotency_material() -> Result<(), Tes
     )?;
     assert_eq!(commit.idempotency_key(), &[1; 32]);
     assert_ne!(commit.request_digest(), &[0; 32]);
+    Ok(())
+}
+
+#[test]
+fn builder_rejects_stored_snapshots_that_readers_cannot_accept() -> Result<(), TestError> {
+    let base = pb::OpenId4VciIssuanceSnapshot::decode(
+        &mut issuance_state(&["record-a"], false).as_slice(),
+    )
+    .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
+    let mut missing_offer = base.clone();
+    missing_offer.credential_offer = MessageField::none();
+    let mut missing_token = base.clone();
+    missing_token.access_token_binding_handle = String::new().into();
+    let mut pending = base.clone();
+    pending.deferred_transaction_id = "pending-transaction".into();
+    pending.deferred_interval_seconds = 1;
+    let mut unminimized = base;
+    unminimized.credential_request =
+        MessageField::some(openid4vci_pb::CredentialRequest::default());
+    for state in [missing_offer, missing_token, pending, unminimized] {
+        let mut snapshot = flow_snapshot(&["record-a"], false)?;
+        snapshot.state = state.encode_to_vec();
+        let result = build_openid4vci_issuance_commit(
+            [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+            vec![credential_record("record-a")?],
+            snapshot,
+            None,
+        );
+        assert!(
+            matches!(result, Err(error) if error.reason == ConvertErrorReason::InvalidIssuanceCommit)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn built_stored_aggregates_survive_the_persistence_codec() -> Result<(), TestError> {
+    for legacy in [false, true] {
+        let built = build_openid4vci_issuance_commit(
+            [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+            vec![credential_record("record-a")?],
+            flow_snapshot(&["record-a"], legacy)?,
+            None,
+        )?;
+        let bytes = reallyme_wallet_proto_codec::encode::encode_openid4vci_issuance_commit(&built)?;
+        let read = reallyme_wallet_proto_codec::decode::decode_openid4vci_issuance_commit(&bytes)?;
+        assert_eq!(read.request_digest(), built.request_digest());
+        assert!(read.flow_snapshot() == built.flow_snapshot());
+        assert!(read.credential_records() == built.credential_records());
+    }
     Ok(())
 }
 

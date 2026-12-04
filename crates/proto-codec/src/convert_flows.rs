@@ -240,7 +240,7 @@ fn validate_flow_state_payload(kind: wallet::FlowKind, state: &[u8]) -> ConvertR
     }
 }
 
-fn validate_stored_issuance_snapshot(
+pub(super) fn validate_stored_issuance_snapshot(
     snapshot: &pb::OpenId4VciIssuanceSnapshot,
 ) -> ConvertResult<()> {
     validate_issuer_metadata_profile(snapshot)?;
