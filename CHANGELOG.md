@@ -7,7 +7,7 @@ All notable changes to the Wallet Rust crates and wire contract are recorded her
 ### Changed
 
 - Use compatible caret requirements for ReallyMe libraries while retaining exact validated lockfile and schema provenance pins.
-- Update SSI dependencies to 0.8.2 and OpenID4VP dependencies to 0.4.1.
+- Update SSI dependencies to 0.8.2 and OpenID4VCI/OpenID4VP dependencies to 0.4.1.
 - Bound retries for rate-limited registry provenance checks while preserving checksum and source verification.
 
 ## 0.3.0

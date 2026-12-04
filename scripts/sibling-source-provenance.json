@@ -7,7 +7,7 @@
       "additional_packages": [
         "openid4vci-profiles"
       ],
-      "commit": "9ae26bf0f6f32c174341a3452be61a45cc51be2a"
+      "commit": "a46896656dcedf08ed72dcac8da419866a105114"
     },
     {
       "directory": "openid4vp",

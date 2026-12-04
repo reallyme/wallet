@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BUF_VERSION: 1.75.0
+  BUF_VERSION: 1.76.0
   BUFFA_VERSION: 0.1.3
 
 jobs:

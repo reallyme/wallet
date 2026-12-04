@@ -1798,9 +1798,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openid4vci-profiles"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "130a5cc37278857ae544c4aec301af6f52b099640ce6bb13e15bf9ebbc60436f"
+checksum = "80f8c9ffb2d82ce22520a60f7ba89a1283abbcaccf97237e17946d5f615c21a5"
 dependencies = [
  "reallyme-openid4vc-profiles",
  "reallyme-openid4vci-types",
@@ -3054,9 +3054,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid-oauth"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69565dd8e67e000e2a12674eee6072e4da8e42c0307c6bf75705924ae88ad33f"
+checksum = "a5da4006d79623bc833e8a81f9955f420dac86da7166649304ab28b3f82532fc"
 dependencies = [
  "percent-encoding",
  "reallyme-buffa",
@@ -3075,9 +3075,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vc-profiles"
-version = "0.8.0"
+version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85b3041131e09c234aae119bb25c914b202d2204484983c7a8119dba888e21fb"
+checksum = "971cb9a1702e1cdeed09bebab4a3f424f02f50cc0e30f4ccd36c9df5000421f4"
 dependencies = [
  "reallyme-ssi-proto",
  "serde",
@@ -3086,9 +3086,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vci-proto"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfe76c617e07302d1bca2e176cbbeed6dcb7016cfb9462793be91f7a90bee66f"
+checksum = "6e4d71231dc619d35fb41244bbf371e58494fdda5667b6ffeda1b39181022012"
 dependencies = [
  "reallyme-buffa",
  "reallyme-codec-proto",
@@ -3098,9 +3098,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vci-types"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d213eec79396e55304e3441c9a9f026dc7e24dbc3416110ae1bd6d4024b22fbc"
+checksum = "6057982796da9a99353950142e771df85dd8367f551e4149ce5082ab56b433cb"
 dependencies = [
  "percent-encoding",
  "reallyme-codec",
@@ -3113,9 +3113,9 @@ dependencies = [
 
 [[package]]
 name = "reallyme-openid4vci-wallet"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9582617651f8e0d35e6b5f3ca6ec05618a9a3c6ff2ff698fdc6b7afb48538321"
+checksum = "2d49617d3b43137da381f7ea14510dcbaad0331f05d669595e23f28943bee53e"
 dependencies = [
  "reallyme-codec",
  "reallyme-codec-proto",

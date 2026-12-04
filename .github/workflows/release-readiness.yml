@@ -48,7 +48,7 @@ jobs:
       - name: Install Buf
         uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99
         with:
-          version: 1.75.0
+          version: 1.76.0
           github_token: ${{ github.token }}
       - name: Install native guarded generators
         run: |

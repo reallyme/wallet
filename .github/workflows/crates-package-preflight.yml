@@ -29,7 +29,7 @@ permissions:
 
 env:
   BUFFA_VERSION: 0.1.3
-  BUF_VERSION: 1.75.0
+  BUF_VERSION: 1.76.0
 
 jobs:
   verify-candidate:
@@ -60,7 +60,7 @@ jobs:
         with:
           toolchain: 1.100.1
       - name: Install dependency maintenance tools
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
         with:
           tool: cargo-audit@0.23.0,cargo-outdated@0.20.0
       - name: Verify release candidate
@@ -183,7 +183,7 @@ jobs:
         run: cargo +1.100.1 install cargo-deny --version '=0.22.3' --locked --force
 
       - name: Install cargo-audit
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-audit@0.23.0
 

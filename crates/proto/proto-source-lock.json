@@ -86,7 +86,7 @@
     {
       "name": "reallyme-openid4vci",
       "repository": "https://github.com/reallyme/openid4vci.git",
-      "revision": "9ae26bf0f6f32c174341a3452be61a45cc51be2a",
+      "revision": "a46896656dcedf08ed72dcac8da419866a105114",
       "revision_state": "clean_commit",
       "files": [
         {
@@ -95,8 +95,8 @@
         }
       ],
       "crate_name": "reallyme-openid4vci-proto",
-      "crate_version": "0.4.0",
-      "crate_checksum": "cfe76c617e07302d1bca2e176cbbeed6dcb7016cfb9462793be91f7a90bee66f"
+      "crate_version": "0.4.1",
+      "crate_checksum": "6e4d71231dc619d35fb41244bbf371e58494fdda5667b6ffeda1b39181022012"
     },
     {
       "name": "reallyme-openid4vp",

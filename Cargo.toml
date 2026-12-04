@@ -55,18 +55,18 @@ tokio = "1.54.1"
 tower = "0.5.3"
 url = "2.5.9"
 zeroize = { version = "1.9.2", features = ["derive"] }
-reallyme-openid-oauth = { version = "^0.8.0", default-features = false }
+reallyme-openid-oauth = { version = "^0.8.2", default-features = false }
 reallyme-disclosure-policy = { version = "^0.8.2" }
 reallyme-credential-status = { version = "^0.8.2", default-features = false }
 reallyme-vp-core = { version = "^0.8.2" }
 reallyme-ssi-proto = { version = "^0.8.2", default-features = false }
 reallyme-etsi-eaa-conformance = { version = "^0.8.2", default-features = false }
 reallyme-trust-x509 = { version = "^0.8.2", default-features = false }
-reallyme-openid4vci-wallet = { version = "^0.4.0", default-features = false }
-openid4vci-proto = { package = "reallyme-openid4vci-proto", version = "^0.4.0", default-features = false }
-openid4vci-profiles = { version = "^0.4.0", default-features = false }
+reallyme-openid4vci-wallet = { version = "^0.4.1", default-features = false }
+openid4vci-proto = { package = "reallyme-openid4vci-proto", version = "^0.4.1", default-features = false }
+openid4vci-profiles = { version = "^0.4.1", default-features = false }
 reallyme-crypto-p256 = { version = "^0.5.1", default-features = false }
-openid4vci-types = { package = "reallyme-openid4vci-types", version = "^0.4.0", default-features = false }
+openid4vci-types = { package = "reallyme-openid4vci-types", version = "^0.4.1", default-features = false }
 reallyme-openid4vp-proto = { version = "^0.4.0", default-features = false }
 reallyme-openid4vp-types = { version = "^0.4.0", default-features = false }
 reallyme-openid4vp-wallet = { version = "^0.4.1", default-features = false }
