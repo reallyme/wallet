@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: reallyme/release-readiness
-          ref: 79dd0b7bb73eecaa654648434b39d74eb6f150fd
+          ref: a7af720ced150139e99c8655d160c89c25ee6fdc
           path: .release-readiness
           persist-credentials: false
       - name: Install Node
@@ -134,10 +134,14 @@ jobs:
           digest-mismatch: error
           merge-multiple: true
           path: reviewed-crates
-      - name: Stage reviewed package attestation
-        run: |
-          mkdir -p release-attestation
-          cp reviewed-crates/crates-preflight.json release-attestation/crates-preflight.json
+      - name: Download reviewed package attestation
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: reallyme-wallet-crates-preflight-${{ steps.verify-source.outputs.release_version }}-${{ steps.verify-source.outputs.release_sha }}
+          run-id: ${{ needs.verify-candidate.outputs.preflight_run_id }}
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          path: release-attestation
 
       - name: Verify preflight conclusion, commit, version, and artifact
         env:
@@ -198,7 +202,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: reallyme/release-readiness
-          ref: 79dd0b7bb73eecaa654648434b39d74eb6f150fd
+          ref: a7af720ced150139e99c8655d160c89c25ee6fdc
           path: .release-readiness
           persist-credentials: false
 

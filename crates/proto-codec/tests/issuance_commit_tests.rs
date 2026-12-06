@@ -402,6 +402,133 @@ fn built_stored_aggregates_survive_the_persistence_codec() -> Result<(), TestErr
 }
 
 #[test]
+fn builder_rejects_a_record_header_that_cannot_be_read_back() -> Result<(), TestError> {
+    let mut record = credential_record("record-a")?;
+    record.encrypted_payload.header.schema_version = 0;
+    let result = build_openid4vci_issuance_commit(
+        [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+        vec![record],
+        flow_snapshot(&["record-a"], false)?,
+        None,
+    );
+    assert!(
+        matches!(result, Err(error) if error.reason == ConvertErrorReason::InvalidIssuanceCommit)
+    );
+    Ok(())
+}
+
+#[test]
+fn builder_binds_every_record_to_the_offer_metadata_issuer() -> Result<(), TestError> {
+    let mut record = credential_record("record-a")?;
+    record.issuer_id = identifier("https://different-issuer.example")?;
+    let result = build_openid4vci_issuance_commit(
+        [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+        vec![record],
+        flow_snapshot(&["record-a"], false)?,
+        None,
+    );
+    assert!(
+        matches!(result, Err(error) if error.reason == ConvertErrorReason::InvalidIssuanceCommit)
+    );
+
+    // The issuer claim authenticated from a credential may differ from the
+    // metadata issuer; preserving it does not weaken the launch binding.
+    let mut record = credential_record("record-a")?;
+    record.signed_issuer = Some(wallet::SignedCredentialIssuer::new(
+        "https://signed-issuer.example".to_owned(),
+    )?);
+    let built = build_openid4vci_issuance_commit(
+        [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+        vec![record],
+        flow_snapshot(&["record-a"], false)?,
+        None,
+    )?;
+    let read = issuance_commit_from_proto(&issuance_commit_to_proto(&built))?;
+    assert!(read.credential_records() == built.credential_records());
+    Ok(())
+}
+
+#[test]
+fn single_record_snapshot_cannot_name_a_different_holder_key() -> Result<(), TestError> {
+    let mut snapshot = flow_snapshot(&["record-a"], true)?;
+    let mut state = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
+        .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
+    state
+        .credential_binding_key_handle_ids
+        .push("another-holder-key".into());
+    snapshot.state = state.encode_to_vec();
+    let result = build_openid4vci_issuance_commit(
+        [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+        vec![credential_record("record-a")?],
+        snapshot.clone(),
+        None,
+    );
+    assert!(
+        matches!(result, Err(error) if error.reason == ConvertErrorReason::InvalidIssuanceCommit)
+    );
+
+    state.credential_binding_key_handle_ids = vec![binding_key_handle("record-a").into()].into();
+    snapshot.state = state.encode_to_vec();
+    let built = build_openid4vci_issuance_commit(
+        [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+        vec![credential_record("record-a")?],
+        snapshot,
+        None,
+    )?;
+    assert!(issuance_commit_from_proto(&issuance_commit_to_proto(&built)).is_ok());
+    Ok(())
+}
+
+#[test]
+fn builder_rechecks_notification_origin_after_outbox_recombination() -> Result<(), TestError> {
+    let mut snapshot = flow_snapshot(&["record-a"], false)?;
+    let mut state = pb::OpenId4VciIssuanceSnapshot::decode(&mut snapshot.state.as_slice())
+        .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidFlowStatePayload))?;
+    let mut outbox = wallet::OpenId4VciNotificationOutboxEntry {
+        credential_issuer: wallet::SignedCredentialIssuer::new(
+            "https://issuer.example".to_owned(),
+        )?,
+        notification_id: identifier("notification-1")?,
+        notification_endpoint: wallet::OpenId4VciNotificationEndpoint::new(
+            "https://other.example/notify".to_owned(),
+            "https://other.example",
+        )?,
+        access_token_binding_handle: identifier("token-handle-1")?,
+        delivery_state: wallet::OpenId4VciNotificationDeliveryState::Pending,
+        delivery_attempts: 0,
+        updated_at: timestamp()?,
+    };
+    state.notification_id = outbox.notification_id.as_str().into();
+    state.notification_endpoint = outbox.notification_endpoint.as_str().into();
+    snapshot.state = state.encode_to_vec();
+    let result = build_openid4vci_issuance_commit(
+        [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+        vec![credential_record("record-a")?],
+        snapshot.clone(),
+        Some(outbox.clone()),
+    );
+    assert!(
+        matches!(result, Err(error) if error.reason == ConvertErrorReason::InvalidIssuanceCommit)
+    );
+
+    outbox.notification_endpoint = wallet::OpenId4VciNotificationEndpoint::new(
+        "https://issuer.example/notify".to_owned(),
+        outbox.credential_issuer.as_str(),
+    )?;
+    state.notification_endpoint = outbox.notification_endpoint.as_str().into();
+    snapshot.state = state.encode_to_vec();
+    let built = build_openid4vci_issuance_commit(
+        [7; wallet::OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES],
+        vec![credential_record("record-a")?],
+        snapshot,
+        Some(outbox),
+    )?;
+    let bytes = reallyme_wallet_proto_codec::encode::encode_openid4vci_issuance_commit(&built)?;
+    assert!(reallyme_wallet_proto_codec::decode::decode_openid4vci_issuance_commit(&bytes).is_ok());
+    Ok(())
+}
+
+#[test]
 fn rejects_changed_credential_under_the_same_idempotency_material() -> Result<(), TestError> {
     let mut commit = proto_commit(&["record-a"], false)?;
     let record = commit

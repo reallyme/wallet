@@ -4,7 +4,7 @@
     {
       "name": "reallyme-ssi",
       "repository": "https://github.com/reallyme/ssi.git",
-      "revision": "be56351324bec65c2947a7865e2bb4da8fcd8974",
+      "revision": "8bac5bb5a2241d0fa6baf884a0dbedab44518b3a",
       "revision_state": "clean_commit",
       "files": [
         {
@@ -45,13 +45,13 @@
         }
       ],
       "crate_name": "reallyme-ssi-proto",
-      "crate_version": "0.8.3",
-      "crate_checksum": "338211f3af19845deb86385e45aea8ed239332a706cb4bdf1ec0e06f76a5dbe7"
+      "crate_version": "0.8.4",
+      "crate_checksum": "469964b6a9cae83bebb45c004eb0b605abb110a1fe568bd60eab55d7fc475b4e"
     },
     {
       "name": "reallyme-crypto",
       "repository": "https://github.com/reallyme/crypto.git",
-      "revision": "7762785518e77a2c447a85ad30588bba79f143dd",
+      "revision": "98b94b245ab7e86f6973e3219d7438a160236878",
       "revision_state": "clean_commit",
       "files": [
         {
@@ -80,13 +80,13 @@
         }
       ],
       "crate_name": "reallyme-crypto-proto",
-      "crate_version": "0.5.2",
-      "crate_checksum": "b2cb39c47d27d7bd35a5469c2591be2d99959d831c57b19add36f62ded870884"
+      "crate_version": "0.5.3",
+      "crate_checksum": "0ef56259d856e6d97b2e972078d13ab31ea58270546a2e73bfd6f0f51a56817a"
     },
     {
       "name": "reallyme-openid4vci",
       "repository": "https://github.com/reallyme/openid4vci.git",
-      "revision": "a46896656dcedf08ed72dcac8da419866a105114",
+      "revision": "fe0dc20dd1ff677fd48c1a7232f5754d58d6b622",
       "revision_state": "clean_commit",
       "files": [
         {
@@ -95,13 +95,13 @@
         }
       ],
       "crate_name": "reallyme-openid4vci-proto",
-      "crate_version": "0.4.1",
-      "crate_checksum": "6e4d71231dc619d35fb41244bbf371e58494fdda5667b6ffeda1b39181022012"
+      "crate_version": "0.4.2",
+      "crate_checksum": "577ecb78135f2676da247d16ac8b39c1089c66c9c829fcab84811e2136d75793"
     },
     {
       "name": "reallyme-openid4vp",
       "repository": "https://github.com/reallyme/openid4vp.git",
-      "revision": "20e80bc4bbc3c9c4296f0888301799e80a0c4851",
+      "revision": "f170a0527ed14770f18cd51b81f6bd058b27af51",
       "revision_state": "clean_commit",
       "files": [
         {
@@ -110,8 +110,8 @@
         }
       ],
       "crate_name": "reallyme-openid4vp-proto",
-      "crate_version": "0.4.1",
-      "crate_checksum": "ae81b81b76ca1de4b464614b2cc1af93a347f761404899addf1e2c96e4748064"
+      "crate_version": "0.4.2",
+      "crate_checksum": "63a694beae341ec5f5008f47d4efd484c0323687f3c5ab9abfef3d4e0da592dd"
     }
   ]
 }

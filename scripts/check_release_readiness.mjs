@@ -38,7 +38,7 @@ const shared = createReleaseReadinessContext({
 
 shared.assertReallyMeReleasePackagePolicy({
   scriptPath: "scripts/check_release_readiness.mjs",
-  version: "0.9.14",
+  version: "0.9.17",
 });
 shared.assertWorkflowActionsPinned();
 shared.assertNodeWorkflowJobsPinNode({ nodeVersion: "26" });
@@ -574,18 +574,18 @@ assertContains("Cargo.toml", '"crates/provider"');
 assertContains("Cargo.toml", '"crates/wallet-zk"');
 assertContains(
   "Cargo.toml",
-  'compression_brotli = { package = "reallyme-compression-brotli", version = "^0.8.3" }',
+  'compression_brotli = { package = "reallyme-compression-brotli", version = "^0.8.4" }',
 );
-assertContains("Cargo.toml", 'reallyme-openid-oauth = { version = "^0.8.3"');
-assertContains("Cargo.toml", 'reallyme-disclosure-policy = { version = "^0.8.3"');
-assertContains("Cargo.toml", 'reallyme-credential-status = { version = "^0.8.3"');
-assertContains("Cargo.toml", 'reallyme-vp-core = { version = "^0.8.3"');
-assertContains("Cargo.toml", 'reallyme-ssi-proto = { version = "^0.8.3"');
-assertContains("Cargo.toml", 'reallyme-etsi-eaa-conformance = { version = "^0.8.3"');
-assertContains("Cargo.toml", 'reallyme-trust-x509 = { version = "^0.8.3"');
-assertContains("Cargo.toml", 'reallyme-openid4vci-wallet = { version = "^0.4.1"');
-assertContains("Cargo.toml", 'reallyme-openid4vp-wallet = { version = "^0.4.1"');
-assertContains("Cargo.toml", 'reallyme-zk-api = { version = "^0.4.1" }');
+assertContains("Cargo.toml", 'reallyme-openid-oauth = { version = "^0.8.4"');
+assertContains("Cargo.toml", 'reallyme-disclosure-policy = { version = "^0.8.4"');
+assertContains("Cargo.toml", 'reallyme-credential-status = { version = "^0.8.4"');
+assertContains("Cargo.toml", 'reallyme-vp-core = { version = "^0.8.4"');
+assertContains("Cargo.toml", 'reallyme-ssi-proto = { version = "^0.8.4"');
+assertContains("Cargo.toml", 'reallyme-etsi-eaa-conformance = { version = "^0.8.4"');
+assertContains("Cargo.toml", 'reallyme-trust-x509 = { version = "^0.8.4"');
+assertContains("Cargo.toml", 'reallyme-openid4vci-wallet = { version = "^0.4.2"');
+assertContains("Cargo.toml", 'reallyme-openid4vp-wallet = { version = "^0.4.2"');
+assertContains("Cargo.toml", 'reallyme-zk-api = { version = "^0.4.2" }');
 assertNotContains("Cargo.toml", 'path = "../ssi/');
 assertNotContains("Cargo.toml", 'path = "../crypto/');
 assertNotContains("Cargo.toml", 'path = "../openid4vci/');
@@ -1261,7 +1261,7 @@ for (const workflow of [".github/workflows/rust-ci.yml"]) {
   assertContains(workflow, "runs-on: ubuntu-24.04");
   assertNotContains(workflow, "swift-actions/setup-swift");
   assertContains(workflow, "repository: reallyme/release-readiness");
-  assertContains(workflow, "ref: 79dd0b7bb73eecaa654648434b39d74eb6f150fd");
+  assertContains(workflow, "ref: a7af720ced150139e99c8655d160c89c25ee6fdc");
   assertContains(
     workflow,
     "node .release-readiness/scripts/run-consumer-check.mjs --policy-only",
@@ -1279,7 +1279,7 @@ assertContains(
 );
 assertContains(
   ".github/workflows/crates-package-preflight.yml",
-  "ref: 79dd0b7bb73eecaa654648434b39d74eb6f150fd",
+  "ref: a7af720ced150139e99c8655d160c89c25ee6fdc",
 );
 assertContains(
   ".github/workflows/crates-package-preflight.yml",

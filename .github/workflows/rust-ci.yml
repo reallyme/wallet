@@ -57,7 +57,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: reallyme/release-readiness
-          ref: 79dd0b7bb73eecaa654648434b39d74eb6f150fd
+          ref: a7af720ced150139e99c8655d160c89c25ee6fdc
           path: .release-readiness
           persist-credentials: false
       - name: Install Rust toolchain

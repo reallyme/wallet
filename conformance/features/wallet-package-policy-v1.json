@@ -3,7 +3,7 @@
   "policy_id": "reallyme.wallet.package-policy.v1",
   "owner": "reallyme/wallet",
   "versioning": "lockstep",
-  "release_version": "0.3.1",
+  "release_version": "0.3.2",
   "maintainer_rust_toolchain": "1.100.1",
   "public_crate_msrv": "1.100",
   "authorized_public_packages": [

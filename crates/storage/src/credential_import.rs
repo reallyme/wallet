@@ -13,7 +13,10 @@ use reallyme_wallet_types::{
 use thiserror::Error;
 use zeroize::{ZeroizeOnDrop, Zeroizing};
 
-use crate::{OperationIdempotencyKey, OperationRequestDigest, OperationReservation};
+use crate::{
+    CredentialInventoryStorageProfile, OperationIdempotencyKey, OperationRequestDigest,
+    OperationReservation,
+};
 
 /// Fixed, privacy-safe failures from the atomic import storage capability.
 /// This non-serialized domain projection excludes the generated unspecified
@@ -196,6 +199,16 @@ pub trait WalletCredentialImportTransaction {
 /// the acknowledgment only after a durable commit. A lost acknowledgment must
 /// leave the original canonical success recoverable by the operation journal.
 pub trait WalletCredentialImportStore {
+    /// Return the immutable Wallet Unit selected by the owning installer.
+    /// The ordinary provider, inventory, lifecycle and journal must come from
+    /// that same owner; a matching identifier alone does not prove co-location.
+    fn bound_wallet_instance_id(&self) -> &NonEmptyIdentifier;
+
+    /// Return the explicitly selected canonical full-record storage profile.
+    /// Installation checks must not enter a transaction or create a journal
+    /// reservation merely to discover a missing or incompatible profile.
+    fn storage_profile(&self) -> CredentialInventoryStorageProfile;
+
     /// Execute the narrow import transaction under the configured wallet scope.
     fn import_transaction(
         &mut self,
@@ -205,6 +218,26 @@ pub trait WalletCredentialImportStore {
         )
             -> Result<WalletImportCommitDecision, WalletImportStorageErrorReason>,
     ) -> Result<Zeroizing<Vec<u8>>, WalletImportStorageErrorReason>;
+}
+
+/// Reject an incompatible import store before the host reserves an operation.
+///
+/// These read-only properties describe the installed capability, not portable
+/// authorization evidence. The installer must also construct ordinary reads,
+/// inventory, journal and lifecycle from the same protected storage owner.
+pub fn validate_credential_import_store_binding(
+    store: &impl WalletCredentialImportStore,
+    wallet: &NonEmptyIdentifier,
+) -> Result<(), WalletImportStorageErrorReason> {
+    if store.bound_wallet_instance_id() != wallet {
+        return Err(WalletImportStorageErrorReason::Denied);
+    }
+    match store.storage_profile() {
+        CredentialInventoryStorageProfile::FullRecordLocalV1 => Ok(()),
+        CredentialInventoryStorageProfile::Unspecified => {
+            Err(WalletImportStorageErrorReason::InvalidRequest)
+        }
+    }
 }
 
 #[cfg(test)]

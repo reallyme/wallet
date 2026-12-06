@@ -230,6 +230,12 @@ pub fn build_openid4vci_issuance_commit(
     {
         return Err(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit));
     }
+    for record in &credential_records {
+        super::convert_records::validate_encrypted_record_schema_version(
+            record.encrypted_payload.header.schema_version,
+        )
+        .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?;
+    }
     validate_snapshot_binding(
         &flow_snapshot,
         &credential_records,
@@ -293,6 +299,20 @@ fn validate_snapshot_binding(
     // readers, or a committed aggregate could become permanently unreadable.
     super::convert_flows::validate_stored_issuance_snapshot(&snapshot)
         .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?;
+    let issuer = snapshot
+        .credential_offer
+        .as_option()
+        .ok_or(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?
+        .credential_issuer
+        .as_str();
+    // The metadata issuer identifies the issuance session. A credential's
+    // separately authenticated issuer claim is retained independently.
+    if credential_records
+        .iter()
+        .any(|record| record.issuer_id.as_str() != issuer)
+    {
+        return Err(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit));
+    }
     let record_ids = credential_records
         .iter()
         .map(|record| record.id.as_str())
@@ -309,7 +329,11 @@ fn validate_snapshot_binding(
             .iter()
             .zip(record_ids)
             .any(|(snapshot_id, record_id)| snapshot_id != record_id)
-        || !holder_key_sets_match(
+    {
+        return Err(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit));
+    }
+    if !snapshot.credential_binding_key_handle_ids.is_empty()
+        && !holder_key_sets_match(
             &snapshot.credential_binding_key_handle_ids,
             credential_records,
         )
@@ -375,11 +399,17 @@ fn validate_notification_binding(
                 .as_option()
                 .map(|offer| offer.credential_issuer.as_str())
                 .ok_or(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?;
-            if issuer == outbox.credential_issuer.as_str() {
-                Ok(())
-            } else {
-                Err(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))
+            if issuer != outbox.credential_issuer.as_str() {
+                return Err(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit));
             }
+            // Public outbox fields can be recombined after endpoint validation;
+            // recheck its original issuer constraint at the aggregate boundary.
+            wallet::OpenId4VciNotificationEndpoint::new(
+                outbox.notification_endpoint.as_str().to_owned(),
+                outbox.credential_issuer.as_str(),
+            )
+            .map_err(|_| ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit))?;
+            Ok(())
         }
         None | Some(_) => Err(ConvertError::new(ConvertErrorReason::InvalidIssuanceCommit)),
     }

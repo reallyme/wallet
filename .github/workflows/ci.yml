@@ -50,6 +50,7 @@ jobs:
           SHARED_PATHS: '[".github/release-readiness.json",".github/workflows/",".github/actions/",".github/scripts/","scripts/",".cargo/","rust-toolchain.toml","Cargo.toml","Cargo.lock","buf.yaml","buf.gen.yaml","buf.lock","package.json","package-lock.json"]'
           CHECKOUT_ATTRIBUTES: '(?:^|\/)\.gitattributes$'
           FORMAL_BUILD_INPUT: '(?:^|\/)(?:Cargo\.(?:toml|lock)|rust-toolchain(?:\.toml)?|\.cargo\/config(?:\.toml)?)$'
+          DEPENDENCY_INPUT: '(?:^|\/)(?:Cargo\.(?:toml|lock)|\.cargo\/config(?:\.toml)?|Package(?:@swift-[^/]+)?\.swift|Package\.resolved|project\.pbxproj|package(?:-lock)?\.json|npm-shrinkwrap\.json|pnpm-(?:lock|workspace)\.yaml|yarn\.lock|bun\.lockb?|pom\.xml|[^/]+\.gradle(?:\.kts)?|[^/]*gradle\.lockfile|gradle\/dependency-locks\/[^/]+\.lockfile|[^/]+\.versions\.toml|verification-metadata\.xml|verification-keyring\.(?:keys|gpg))$'
         run: |
           set -euo pipefail
           if [[ ! "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]] || [[ "$(git rev-parse --verify HEAD)" != "$HEAD_SHA" ]]; then
@@ -77,13 +78,13 @@ jobs:
             echo "::notice::No reliable diff baseline. Running all CI lanes."
             printf '%s\n' null >"$changed_file"
           fi
-          lanes=$(jq -cen --argjson rules "$LANE_PATHS" --argjson shared "$SHARED_PATHS" --arg attributes "$CHECKOUT_ATTRIBUTES" --arg formal "$FORMAL_BUILD_INPUT" --slurpfile changes "$changed_file" '
+          lanes=$(jq -cen --argjson rules "$LANE_PATHS" --argjson shared "$SHARED_PATHS" --arg attributes "$CHECKOUT_ATTRIBUTES" --arg formal "$FORMAL_BUILD_INPUT" --arg dependencies "$DEPENDENCY_INPUT" --slurpfile changes "$changed_file" '
             def includes_path($path):
               any(.[]; . as $rule | if endswith("/") then $path | startswith($rule) else . == $path end);
             $changes[0] as $changed | $rules | with_entries(.key as $lane | .value |= (. as $paths |
               $changed == null or ($paths | length == 0) or any($changed[];
                 . as $path | ($shared | includes_path($path)) or ($paths | includes_path($path)) or ($path | test($attributes)) or
-                ($lane == "formal" and ($path | test($formal))))))
+                (if $lane == "formal" then ($path | test($formal)) else ($path | test($dependencies)) end))))
           ')
           echo "lanes=$lanes" >>"$GITHUB_OUTPUT"
 

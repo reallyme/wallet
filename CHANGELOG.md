@@ -2,6 +2,22 @@
 
 All notable changes to the Wallet Rust crates and wire contract are recorded here.
 
+## 0.3.2
+
+### Added
+
+- Add the canonical full-record inventory profile, atomic credential-import storage contracts, and read-only Wallet Unit/profile installation checks. Hosts must commit the complete credential and exact replay result together.
+- Add standalone protobuf credential-offer request and response contracts with an explicitly installed executor capability.
+
+### Changed
+
+- Update compatible dependency requirements to SSI 0.8.4, JOSE 0.8.3, COSE 0.5.2, Crypto 0.5.3, ZK API 0.4.2, and OpenID4VCI/OpenID4VP 0.4.2; retain Codec 0.4.7.
+- Use release-readiness 0.9.17 and verify the dependency requirements in the exact crate archives before uploading package evidence.
+
+### Security
+
+- Reject issuance commits with mismatched issuers, holder keys, notification endpoints, or encrypted-record schemas before persistence.
+
 ## 0.3.1
 
 ### Changed

@@ -6,9 +6,82 @@ use reallyme_wallet_proto::generated::proto::reallyme::wallet::v1 as pb;
 use reallyme_wallet_proto_codec::encode::encode_wallet_operation_response;
 
 use super::{
-    UnixTimestamp, WalletImportCommitDecision, WalletImportCommitWindow,
+    validate_credential_import_store_binding, CredentialInventoryStorageProfile,
+    NonEmptyIdentifier, UnixTimestamp, WalletCredentialImportStore,
+    WalletCredentialImportTransaction, WalletImportCommitDecision, WalletImportCommitWindow,
     WalletImportStorageErrorReason, Zeroizing, MAX_WALLET_PROVIDER_PROTO_MESSAGE_BYTES,
 };
+
+struct InstalledStore {
+    wallet: NonEmptyIdentifier,
+    profile: CredentialInventoryStorageProfile,
+}
+
+impl WalletCredentialImportStore for InstalledStore {
+    fn bound_wallet_instance_id(&self) -> &NonEmptyIdentifier {
+        &self.wallet
+    }
+
+    fn storage_profile(&self) -> CredentialInventoryStorageProfile {
+        self.profile
+    }
+
+    fn import_transaction(
+        &mut self,
+        _wallet: &NonEmptyIdentifier,
+        _execute: impl FnOnce(
+            &mut dyn WalletCredentialImportTransaction,
+        )
+            -> Result<WalletImportCommitDecision, WalletImportStorageErrorReason>,
+    ) -> Result<Zeroizing<Vec<u8>>, WalletImportStorageErrorReason> {
+        Err(WalletImportStorageErrorReason::Unavailable)
+    }
+}
+
+fn installed_store(
+    profile: CredentialInventoryStorageProfile,
+) -> Result<InstalledStore, WalletImportStorageErrorReason> {
+    Ok(InstalledStore {
+        wallet: NonEmptyIdentifier::new("wallet-fixture".into())
+            .map_err(|_| WalletImportStorageErrorReason::InvalidRequest)?,
+        profile,
+    })
+}
+
+#[test]
+fn installation_accepts_only_the_bound_full_record_inventory(
+) -> Result<(), WalletImportStorageErrorReason> {
+    let store = installed_store(CredentialInventoryStorageProfile::FullRecordLocalV1)?;
+    assert_eq!(
+        validate_credential_import_store_binding(&store, &store.wallet),
+        Ok(())
+    );
+    Ok(())
+}
+
+#[test]
+fn installation_rejects_another_wallet_before_entering_storage(
+) -> Result<(), WalletImportStorageErrorReason> {
+    let store = installed_store(CredentialInventoryStorageProfile::FullRecordLocalV1)?;
+    let other = NonEmptyIdentifier::new("another-wallet".into())
+        .map_err(|_| WalletImportStorageErrorReason::InvalidRequest)?;
+    assert_eq!(
+        validate_credential_import_store_binding(&store, &other),
+        Err(WalletImportStorageErrorReason::Denied)
+    );
+    Ok(())
+}
+
+#[test]
+fn installation_rejects_an_unspecified_profile_without_selecting_a_default(
+) -> Result<(), WalletImportStorageErrorReason> {
+    let store = installed_store(CredentialInventoryStorageProfile::Unspecified)?;
+    assert_eq!(
+        validate_credential_import_store_binding(&store, &store.wallet),
+        Err(WalletImportStorageErrorReason::InvalidRequest)
+    );
+    Ok(())
+}
 
 fn timestamp(seconds: i64) -> Result<UnixTimestamp, WalletImportStorageErrorReason> {
     UnixTimestamp::from_seconds(seconds).map_err(|_| WalletImportStorageErrorReason::InvalidRequest)

@@ -7,19 +7,19 @@
       "additional_packages": [
         "openid4vci-profiles"
       ],
-      "commit": "a46896656dcedf08ed72dcac8da419866a105114"
+      "commit": "fe0dc20dd1ff677fd48c1a7232f5754d58d6b622"
     },
     {
       "directory": "openid4vp",
       "package_prefix": "reallyme-openid4vp-",
       "additional_packages": [],
-      "commit": "20e80bc4bbc3c9c4296f0888301799e80a0c4851"
+      "commit": "f170a0527ed14770f18cd51b81f6bd058b27af51"
     },
     {
       "directory": "zk",
       "package_prefix": "reallyme-zk-",
       "additional_packages": [],
-      "commit": "7e87b4cda5b886988f606b0ba734c48ee80bd20b"
+      "commit": "14488929b30ec2b9efdfe80431f9cfa4eadc5320"
     }
   ]
 }

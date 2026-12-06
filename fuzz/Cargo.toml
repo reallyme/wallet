@@ -23,12 +23,12 @@ cargo-fuzz = true
 non_kebab_case_bins = "allow"
 
 [dependencies]
-libfuzzer-sys = "0.4.13"
-thiserror = "2.0.21"
-reallyme-wallet = { path = "../crates/wallet", version = "^0.3.1", default-features = false, features = ["native"] }
-reallyme-wallet-proto-codec = { path = "../crates/proto-codec", version = "^0.3.1", default-features = false, features = ["native"] }
-reallyme-wallet-proto = { path = "../crates/proto", version = "^0.3.1", default-features = false }
-reallyme-wallet-types = { path = "../crates/types", version = "^0.3.1", default-features = false }
+libfuzzer-sys = "^0.4.13"
+thiserror = "^2.0.21"
+reallyme-wallet = { path = "../crates/wallet", version = "^0.3.2", default-features = false, features = ["native"] }
+reallyme-wallet-proto-codec = { path = "../crates/proto-codec", version = "^0.3.2", default-features = false, features = ["native"] }
+reallyme-wallet-proto = { path = "../crates/proto", version = "^0.3.2", default-features = false }
+reallyme-wallet-types = { path = "../crates/types", version = "^0.3.2", default-features = false }
 
 [[bin]]
 name = "wallet_proto_decode"

@@ -20,8 +20,9 @@ pub use consent_capture::{
 };
 pub use credential_dispatch::{CredentialDispatchStore, MAX_CREDENTIAL_DISPATCH_BYTES};
 pub use credential_import::{
-    WalletCredentialImportStore, WalletCredentialImportTransaction, WalletImportCommitDecision,
-    WalletImportCommitWindow, WalletImportStorageErrorReason,
+    validate_credential_import_store_binding, WalletCredentialImportStore,
+    WalletCredentialImportTransaction, WalletImportCommitDecision, WalletImportCommitWindow,
+    WalletImportStorageErrorReason,
 };
 pub use credential_inventory::{
     credential_inventory_schema_commitment, CredentialInventoryStorageProfile,

@@ -83,9 +83,7 @@ pub fn encrypted_record_header_from_proto(
 ) -> ConvertResult<wallet::EncryptedRecordHeader> {
     let schema_version = u16::try_from(header.schema_version)
         .map_err(|_| ConvertError::new(ConvertErrorReason::IntegerOutOfRange))?;
-    if schema_version == 0 {
-        return Err(ConvertError::new(ConvertErrorReason::UnsupportedSchema));
-    }
+    validate_encrypted_record_schema_version(schema_version)?;
     let created_at = header
         .created_at
         .as_option()
@@ -100,6 +98,13 @@ pub fn encrypted_record_header_from_proto(
         algorithm,
         created_at,
     })
+}
+
+pub(super) fn validate_encrypted_record_schema_version(schema_version: u16) -> ConvertResult<()> {
+    if schema_version == 0 {
+        return Err(ConvertError::new(ConvertErrorReason::UnsupportedSchema));
+    }
+    Ok(())
 }
 
 /// Convert a wallet encrypted record into protobuf.

@@ -10,7 +10,7 @@ use crate::{
     NonEmptyIdentifier, SignedCredentialIssuer, UnixTimestamp, WalletTypesError,
     WalletTypesErrorReason,
 };
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 /// Required byte length of an issuance idempotency key and request digest.
 pub const OPENID4VCI_ISSUANCE_IDEMPOTENCY_BYTES: usize = 32;
@@ -24,12 +24,13 @@ pub struct OpenId4VciNotificationEndpoint(String);
 impl OpenId4VciNotificationEndpoint {
     /// Construct a bounded endpoint after protocol-layer URL validation.
     pub fn new(value: String, credential_issuer: &str) -> Result<Self, WalletTypesError> {
+        let mut value = Zeroizing::new(value);
         if value.len() > MAX_NOTIFICATION_ENDPOINT_BYTES {
             return Err(WalletTypesError::new(
                 WalletTypesErrorReason::IdentifierTooLong,
             ));
         }
-        let parsed = url::Url::parse(&value).map_err(|_| {
+        let parsed = url::Url::parse(value.as_str()).map_err(|_| {
             WalletTypesError::new(WalletTypesErrorReason::InvalidNotificationEndpoint)
         })?;
         if parsed.scheme() != "https"
@@ -37,7 +38,7 @@ impl OpenId4VciNotificationEndpoint {
             || !parsed.username().is_empty()
             || parsed.password().is_some()
             || parsed.fragment().is_some()
-            || parsed.as_str() != value
+            || parsed.as_str() != value.as_str()
         {
             return Err(WalletTypesError::new(
                 WalletTypesErrorReason::InvalidNotificationEndpoint,
@@ -54,7 +55,7 @@ impl OpenId4VciNotificationEndpoint {
                 WalletTypesErrorReason::InvalidNotificationEndpoint,
             ));
         }
-        Ok(Self(value))
+        Ok(Self(core::mem::take(&mut *value)))
     }
 
     /// Borrow the endpoint without copying it into another long-lived owner.

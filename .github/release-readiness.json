@@ -50,7 +50,6 @@
       "tagJob": "prepare-source-release",
       "finalizeJob": "finalize",
       "artifacts": [
-        "reallyme-wallet-crates-preflight-{version}-{sha}",
         "reallyme-wallet-crate-archives-{version}-{sha}"
       ]
     }
