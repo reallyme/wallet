@@ -1,4 +1,32 @@
 {
   "schema": 1,
-  "exceptions": []
+  "exceptions": [
+    {
+      "kind": "crate",
+      "path": "Cargo.lock",
+      "name": "generic-array",
+      "current": "0.14.7",
+      "latest": "0.14.9",
+      "reason": "Arkworks 0.6.0 requires digest 0.10.7; crypto-common 0.1.7 pins generic-array =0.14.7. Published compatible parents cannot resolve 0.14.9. Remove when the upstream digest chain permits it; security audits remain mandatory.",
+      "expires": "2027-01-05"
+    },
+    {
+      "kind": "crate",
+      "path": "fuzz/Cargo.lock",
+      "name": "generic-array",
+      "current": "0.14.7",
+      "latest": "0.14.9",
+      "reason": "Arkworks 0.6.0 requires digest 0.10.7; crypto-common 0.1.7 pins generic-array =0.14.7. Published compatible parents cannot resolve 0.14.9. Remove when the upstream digest chain permits it; security audits remain mandatory.",
+      "expires": "2027-01-05"
+    },
+    {
+      "kind": "crate",
+      "path": "Cargo.lock",
+      "name": "matchit",
+      "current": "0.8.4",
+      "latest": "0.8.6",
+      "reason": "Axum 0.8.9 pins matchit =0.8.4. Its published compatible release cannot resolve 0.8.6. Remove when Axum updates this requirement; security audits remain mandatory.",
+      "expires": "2027-01-05"
+    }
+  ]
 }
