@@ -146,7 +146,7 @@ test("registry provenance needs no ZK checkout and retained source pins must sti
   });
 });
 
-test("the source release and registry jobs must each use the approval environment", () => {
+test("the source release and registry jobs must each use the crates-io environment", () => {
   withCrateWorkflowFixture((snapshot, run) => {
     const path = resolve(snapshot, ".github/workflows/crates-release.yml");
     const source = readFileSync(path, "utf8");
@@ -157,7 +157,7 @@ test("the source release and registry jobs must each use the approval environmen
       writeFileSync(path, source.slice(0, jobStart) + end.replace("    environment: crates-io\n", ""));
       const result = run();
       assert.equal(result.status, 1);
-      assert.ok(result.stderr.includes(`${name} must use the protected crates-io environment`));
+      assert.ok(result.stderr.includes(`${name} must use the crates-io deployment environment`));
     }
   });
 });
