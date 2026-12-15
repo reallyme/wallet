@@ -1,0 +1,137 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// The current Wallet inbox can subscribe to completed presentations.
+enum WalletNotificationTopic {
+  WALLET_NOTIFICATION_TOPIC_UNSPECIFIED = 0;
+  WALLET_NOTIFICATION_TOPIC_PRESENTATION_COMPLETED = 1;
+}
+
+enum WalletNotificationSubscriptionState {
+  WALLET_NOTIFICATION_SUBSCRIPTION_STATE_UNSPECIFIED = 0;
+  WALLET_NOTIFICATION_SUBSCRIPTION_STATE_DISABLED = 1;
+  WALLET_NOTIFICATION_SUBSCRIPTION_STATE_ENABLED = 2;
+}
+
+// The trusted host selects the Wallet Unit and authenticates its holder.
+// These commands address the holder's installation-local inbox.
+message WalletNotificationRequest {
+  oneof operation {
+    ChangeWalletNotificationSubscriptionRequest subscribe = 1;
+    ChangeWalletNotificationSubscriptionRequest unsubscribe = 2;
+    ListWalletNotificationsRequest list = 3;
+    AcknowledgeWalletNotificationRequest acknowledge = 4;
+  }
+}
+
+message ChangeWalletNotificationSubscriptionRequest {
+  WalletNotificationTopic topic = 1;
+  // Zero addresses the initial disabled subscription. To recover a response
+  // lost after commit, retry with the original expected revision. A later
+  // intervening change makes the old request conflict.
+  optional uint64 expected_revision = 2;
+}
+
+message ListWalletNotificationsRequest {
+  // Exclusive continuation from a previous page for this same opened Wallet.
+  // Zero starts at the beginning of the pending inbox.
+  uint64 after_sequence = 1;
+  // Maximum pending notifications returned, from 1 through 32.
+  uint32 page_size = 2;
+}
+
+message AcknowledgeWalletNotificationRequest {
+  // Sequence from a notification returned in this opened Wallet's inbox.
+  uint64 sequence = 1 [debug_redact = true];
+}
+
+message WalletNotificationSubscription {
+  WalletNotificationTopic topic = 1;
+  WalletNotificationSubscriptionState state = 2;
+  uint64 revision = 3;
+}
+
+// An event accepted from the trusted producer of completed presentations.
+// The producer supplies consecutive source sequences for one Wallet inbox,
+// starting from 1. Credential contents and relying-party identifiers stay
+// in their authorized source records.
+message WalletNotificationEvent {
+  uint64 source_sequence = 1 [debug_redact = true];
+  WalletNotificationTopic topic = 2;
+  int64 occurred_at_unix = 3 [debug_redact = true];
+}
+
+message WalletNotification {
+  // A sequence local to the authenticated Wallet Unit and holder scope.
+  uint64 sequence = 1 [debug_redact = true];
+  WalletNotificationTopic topic = 2;
+  int64 occurred_at_unix = 3 [debug_redact = true];
+}
+
+message WalletNotificationPage {
+  WalletNotificationSubscription subscription = 1;
+  repeated WalletNotification notifications = 2;
+  // When present, more pending records followed this page in its snapshot.
+  // Later reads may see new notifications or omit ones since acknowledged.
+  optional uint64 next_after_sequence = 3;
+}
+
+message WalletNotificationAcknowledgement {
+  uint64 sequence = 1 [debug_redact = true];
+}
+
+enum WalletNotificationErrorReason {
+  WALLET_NOTIFICATION_ERROR_REASON_UNSPECIFIED = 0;
+  WALLET_NOTIFICATION_ERROR_REASON_INVALID_REQUEST = 1;
+  WALLET_NOTIFICATION_ERROR_REASON_DENIED = 2;
+  WALLET_NOTIFICATION_ERROR_REASON_NOT_FOUND = 3;
+  WALLET_NOTIFICATION_ERROR_REASON_REVISION_CONFLICT = 4;
+  WALLET_NOTIFICATION_ERROR_REASON_SOURCE_SEQUENCE_CONFLICT = 5;
+  WALLET_NOTIFICATION_ERROR_REASON_CAPACITY_EXCEEDED = 6;
+  WALLET_NOTIFICATION_ERROR_REASON_UNAVAILABLE = 7;
+  WALLET_NOTIFICATION_ERROR_REASON_INVALID_STORED_RECORD = 8;
+}
+
+message WalletNotificationResponse {
+  oneof outcome {
+    WalletNotificationSubscription subscribed = 1;
+    WalletNotificationSubscription unsubscribed = 2;
+    WalletNotificationPage page = 3;
+    WalletNotificationAcknowledgement acknowledged = 4;
+    WalletNotificationErrorReason error = 5;
+  }
+}
+
+enum WalletNotificationDeliveryOutcome {
+  WALLET_NOTIFICATION_DELIVERY_OUTCOME_UNSPECIFIED = 0;
+  WALLET_NOTIFICATION_DELIVERY_OUTCOME_QUEUED = 1;
+  WALLET_NOTIFICATION_DELIVERY_OUTCOME_SKIPPED_NO_SUBSCRIPTION = 2;
+  WALLET_NOTIFICATION_DELIVERY_OUTCOME_ALREADY_PROCESSED = 3;
+}
+
+// Protected storage form. Acknowledging a contiguous prefix retires it,
+// keeping acknowledgements idempotent without an unbounded tombstone store.
+message WalletNotificationStoredEntry {
+  WalletNotification notification = 1;
+  bool acknowledged = 2;
+}
+
+// All fields belong to the same authenticated, rollback-protected record.
+// reallyme.security: sensitive-owner
+message WalletNotificationInboxRecord {
+  string wallet_instance_id = 1 [debug_redact = true];
+  bytes holder_scope_sha256 = 2 [debug_redact = true];
+  WalletNotificationSubscription subscription = 3;
+  uint64 processed_source_sequence = 4;
+  uint64 acknowledged_through = 5;
+  repeated WalletNotificationStoredEntry entries = 6 [debug_redact = true];
+}

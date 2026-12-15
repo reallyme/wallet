@@ -1,0 +1,25 @@
+{
+  "schema": "reallyme.wallet.sibling_source_provenance.v1",
+  "repositories": [
+    {
+      "directory": "openid4vci",
+      "package_prefix": "reallyme-openid4vci-",
+      "additional_packages": [
+        "openid4vci-profiles"
+      ],
+      "commit": "6e42b83a9498eda859f67a52e0b5e8911e58d481"
+    },
+    {
+      "directory": "openid4vp",
+      "package_prefix": "reallyme-openid4vp-",
+      "additional_packages": [],
+      "commit": "d492545354769008c05e5733a4157a8692cd529f"
+    },
+    {
+      "directory": "zk",
+      "package_prefix": "reallyme-zk-",
+      "additional_packages": [],
+      "commit": "14488929b30ec2b9efdfe80431f9cfa4eadc5320"
+    }
+  ]
+}

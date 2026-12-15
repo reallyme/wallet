@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// One assignment of a Wallet inventory record to a verified DCQL query.
+// reallyme.security: sensitive-owner
+message PresentationCredentialSelection {
+  string credential_query_id = 1 [debug_redact = true];
+  string credential_id = 2 [debug_redact = true];
+  repeated string claim_attributes = 3 [debug_redact = true];
+}
+
+// Begin an invocation against the Wallet Unit and verified request supplied
+// by the host. A selection does not confer authority to use an inventory record.
+// reallyme.security: sensitive-owner
+message BeginPresentationInvocationRequest {
+  bytes operation_id = 1 [debug_redact = true];
+  repeated PresentationCredentialSelection selections = 2 [debug_redact = true];
+}
+
+// Render the exact selection and consent options together. The binding
+// correlates a decision with this invocation and does not grant authority.
+// reallyme.security: sensitive-owner
+message PresentationInvocationConsent {
+  bytes binding = 1 [debug_redact = true];
+  repeated PresentationCredentialSelection selections = 2 [debug_redact = true];
+  ConsentRequest consent = 3 [debug_redact = true];
+  repeated string unregistered_attributes = 4 [debug_redact = true];
+}
+
+// Continue the original opaque invocation in the same Wallet Unit. An
+// approval must also be authenticated by the configured holder authority.
+// reallyme.security: sensitive-owner
+message ContinuePresentationInvocationRequest {
+  bytes binding = 1 [debug_redact = true];
+  ConsentDecision decision = 2;
+  // Zero-based index into the original offered actions, present on approval.
+  optional uint32 action_index = 3;
+}
+
+// Terminal acceptance with a durable user-visible audit record.
+// reallyme.security: sensitive-owner
+message CompletePresentationInvocationResult {
+  string transaction_log_entry_id = 1 [debug_redact = true];
+}

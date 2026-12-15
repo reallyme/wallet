@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "name": "reallyme-ssi",
+      "repository": "https://github.com/reallyme/ssi.git",
+      "revision": "ac4956901ae4165cda3908c4c208f9c6265179c8",
+      "revision_state": "clean_commit",
+      "files": [
+        {
+          "path": "proto/identity/audit/v1/audit.proto",
+          "sha256": "75f367cb4682aa84c11190d5dca857e626e4128976a0f2259b48d02afc465249"
+        },
+        {
+          "path": "proto/identity/credential/v1/claims.proto",
+          "sha256": "cab678f6bb903ab446bab41b36f2dc40f1a3e2e9102c7feef7a30df9733ad817"
+        },
+        {
+          "path": "proto/identity/credential/v1/credential.proto",
+          "sha256": "146ec14e0fd58301e7c3eac2dc2a60eb4daf6be643d63635c4ef595df17a16fd"
+        },
+        {
+          "path": "proto/identity/credential/v1/subject_bundle.proto",
+          "sha256": "2c0fd55e730a0d0274b31bf74f96d494c52de60572c980610cffd49a2d47266c"
+        },
+        {
+          "path": "proto/identity/did/v1/did.proto",
+          "sha256": "4b4f8a897da3035ce3c7bbaab001c52b9a6f4d3a1428e06d33b71560b55c3f70"
+        },
+        {
+          "path": "proto/identity/json/legacy/v1/wire_options.proto",
+          "sha256": "c6be20dcee021f5e2f2323e8e536ad5c27d91155306a4ac5fdca3a35e39b967d"
+        },
+        {
+          "path": "proto/identity/presentation/v1/presentation.proto",
+          "sha256": "e534d80e979648b2a78a32e18a35bcaa10e0a6754d11a001bf89dbcd16300c5a"
+        },
+        {
+          "path": "proto/identity/status/v1/status_list.proto",
+          "sha256": "6b802f1405a74dfe2cc7ef4c0e054be44540fb8068406c9d8df09c4a09d64be3"
+        },
+        {
+          "path": "proto/reallyme/identity/common/v1/errors.proto",
+          "sha256": "13d010269247a01e48805d82f863acca96277e47301828fe2b6ecbd0b9b5a77b"
+        }
+      ],
+      "crate_name": "reallyme-ssi-proto",
+      "crate_version": "0.9.0",
+      "crate_checksum": "feac5738a719a06957404b20910f8cbcfca5022229e26764e0cb455a5762119c"
+    },
+    {
+      "name": "reallyme-crypto",
+      "repository": "https://github.com/reallyme/crypto.git",
+      "revision": "072c395499f72c17d575b746c80ae094ca7f4af3",
+      "revision_state": "clean_commit",
+      "files": [
+        {
+          "path": "proto/reallyme/crypto/v1/crypto.proto",
+          "sha256": "ede452c9e9679a351c8c8b3a3dd7bd0a4baa4a6c59fc0d0049fe6f2e083d68d0"
+        },
+        {
+          "path": "proto/reallyme/crypto/v1/native_formats.proto",
+          "sha256": "0f9fac4764c7d4226ca31cddaf3a4b91c40383a53ecfab69be090e5088c0fa5b"
+        },
+        {
+          "path": "proto/reallyme/crypto/v1/native_options.proto",
+          "sha256": "edd38ed91969c0b78de7a73ac47238bc3040df49040a2f0e732ff0c693c97a5e"
+        },
+        {
+          "path": "proto/reallyme/crypto/v1/native_primitives.proto",
+          "sha256": "0d3346ab80d7ebf6b63b045b585b5177d1770651903a46cdd464d619265f15f8"
+        },
+        {
+          "path": "proto/reallyme/crypto/v1/native_protocols.proto",
+          "sha256": "2c50188ab8d0b6bb94879a20bd34a5cc3590570b5064b58004d43f4d10d26b3e"
+        },
+        {
+          "path": "proto/reallyme/crypto/v1/policy.proto",
+          "sha256": "f867407026a144886b2d63ce1649dfd24bd2fda3a2ecce5b63e3299a0c8e7811"
+        }
+      ],
+      "crate_name": "reallyme-crypto-proto",
+      "crate_version": "0.5.7",
+      "crate_checksum": "bbf277a45ee3d11f26243673ff4d11764da7b352aac4e9e064c92a25fe51ac63"
+    },
+    {
+      "name": "reallyme-openid4vci",
+      "repository": "https://github.com/reallyme/openid4vci.git",
+      "revision": "6e42b83a9498eda859f67a52e0b5e8911e58d481",
+      "revision_state": "clean_commit",
+      "files": [
+        {
+          "path": "proto/reallyme/openid4vci/v1/openid4vci.proto",
+          "sha256": "3945e0520c8dd85c78191042ea64d7b9d54a9c9bb39fbfa535d5c09f4485f4d6"
+        }
+      ],
+      "crate_name": "reallyme-openid4vci-proto",
+      "crate_version": "0.5.0",
+      "crate_checksum": "92cf9cb59d05b92c348e7ee412e85cb593492d4a91b08d83d82c0781e52f689e"
+    },
+    {
+      "name": "reallyme-openid4vp",
+      "repository": "https://github.com/reallyme/openid4vp.git",
+      "revision": "d492545354769008c05e5733a4157a8692cd529f",
+      "revision_state": "clean_commit",
+      "files": [
+        {
+          "path": "proto/reallyme/openid4vp/v1/openid4vp.proto",
+          "sha256": "a5b7d6338e2ecf6733423a707e10f94be410baeb08a5269d4fff2680f98f39b9"
+        }
+      ],
+      "crate_name": "reallyme-openid4vp-proto",
+      "crate_version": "0.5.0",
+      "crate_checksum": "a17651312f59b8e462576da019ce8a2016d6defd41fcc896d129bd518fbe0202"
+    }
+  ]
+}

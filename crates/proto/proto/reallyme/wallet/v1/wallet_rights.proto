@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// Local status of an existing request in the authenticated source journal.
+// No state asserts receipt by a remote party or a decision on the merits.
+enum WalletRightsReceiptState {
+  WALLET_RIGHTS_RECEIPT_STATE_UNSPECIFIED = 0;
+  WALLET_RIGHTS_RECEIPT_STATE_RECORDED = 1;
+  WALLET_RIGHTS_RECEIPT_STATE_WITHDRAWN = 2;
+}
+
+enum WalletRightsRequestKind {
+  WALLET_RIGHTS_REQUEST_KIND_UNSPECIFIED = 0;
+  WALLET_RIGHTS_REQUEST_KIND_DATA_ERASURE = 1;
+  WALLET_RIGHTS_REQUEST_KIND_RELYING_PARTY_REPORT = 2;
+}
+
+// Host-authenticated binding to one prior request. Digests are nonzero 32-byte
+// commitments. The prior request covers the target, purpose and exact content.
+// reallyme.security: sensitive-owner
+message WalletRightsRequestBinding {
+  string wallet_instance_id = 1 [debug_redact = true];
+  bytes holder_scope_sha256 = 2 [debug_redact = true];
+  bytes source_id_sha256 = 3 [debug_redact = true];
+  bytes request_sha256 = 4 [debug_redact = true];
+  WalletRightsRequestKind kind = 5;
+}
+
+// Source receipt for a previously authorized request. Revision one records
+// the request. Only revision two may withdraw it. Source revisions never reset.
+// reallyme.security: sensitive-owner
+message WalletRightsReceipt {
+  WalletRightsRequestBinding binding = 1 [debug_redact = true];
+  uint64 revision = 2;
+  WalletRightsReceiptState state = 3;
+  int64 recorded_at_unix = 4 [debug_redact = true];
+}
+
+// Protected installation-local state in admission order. At most 128 distinct
+// requests, one current receipt per request, with no silent eviction.
+// reallyme.security: sensitive-owner
+message WalletRightsJournal {
+  string wallet_instance_id = 1 [debug_redact = true];
+  bytes holder_scope_sha256 = 2 [debug_redact = true];
+  repeated WalletRightsReceipt receipts = 3 [debug_redact = true];
+}
+
+// Exclusive offset in this holder's append-only request order. Start at zero.
+// Page size must be between one and 32 inclusive.
+message ListWalletRightsRequestsRequest {
+  uint32 after_count = 1;
+  uint32 page_size = 2;
+}
+
+// Use the opaque request commitment from the same opened Wallet's list.
+// reallyme.security: sensitive-owner
+message GetWalletRightsRequestStatusRequest {
+  bytes request_sha256 = 1 [debug_redact = true];
+}
+
+// The host selects the Wallet and holder. There is no caller-supplied identity.
+// reallyme.security: sensitive-owner
+message WalletRightsRequest {
+  oneof operation {
+    ListWalletRightsRequestsRequest list_requests = 1;
+    GetWalletRightsRequestStatusRequest get_request_status = 2;
+  }
+}
+
+// Latest authenticated local status. No request contents or recipient identity.
+// reallyme.security: sensitive-owner
+message WalletRightsRequestStatus {
+  bytes request_sha256 = 1 [debug_redact = true];
+  WalletRightsRequestKind kind = 2;
+  uint64 revision = 3;
+  WalletRightsReceiptState state = 4;
+  int64 recorded_at_unix = 5 [debug_redact = true];
+}
+
+// reallyme.security: sensitive-owner
+message WalletRightsRequestPage {
+  repeated WalletRightsRequestStatus requests = 1 [debug_redact = true];
+  optional uint32 next_after_count = 2;
+}
+
+enum WalletRightsErrorReason {
+  WALLET_RIGHTS_ERROR_REASON_UNSPECIFIED = 0;
+  WALLET_RIGHTS_ERROR_REASON_INVALID_REQUEST = 1;
+  WALLET_RIGHTS_ERROR_REASON_DENIED = 2;
+  WALLET_RIGHTS_ERROR_REASON_NOT_FOUND = 3;
+  WALLET_RIGHTS_ERROR_REASON_REVISION_CONFLICT = 4;
+  WALLET_RIGHTS_ERROR_REASON_CAPACITY_EXCEEDED = 5;
+  WALLET_RIGHTS_ERROR_REASON_UNAVAILABLE = 6;
+  WALLET_RIGHTS_ERROR_REASON_INVALID_STORED_RECORD = 7;
+}
+
+// reallyme.security: sensitive-owner
+message WalletRightsResponse {
+  oneof outcome {
+    WalletRightsRequestPage page = 1;
+    WalletRightsRequestStatus status = 2;
+    WalletRightsErrorReason error = 3;
+  }
+}
+
+// Internal host admission only. The source authenticates the canonical generated
+// receipt bytes with HMAC-SHA256 under a dedicated source key. The verifying
+// host supplies the authorized prior request and current revision independently.
+// reallyme.security: sensitive-owner
+message AuthenticatedWalletRightsReceipt {
+  WalletRightsReceipt receipt = 1 [debug_redact = true];
+  bytes authentication_tag = 2 [debug_redact = true];
+}

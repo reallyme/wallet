@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+#
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[package]
+name = "reallyme-wallet-attestation"
+version = "0.4.0"
+description = "Wallet unit attestation lifecycle for ReallyMe wallet core."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = true
+include = ["/LICENSE-MIT", "/LICENSE-APACHE", "/src/**/*.rs", "/Cargo.toml"]
+
+[features]
+default = ["native"]
+native = [
+    "dep:reallyme-credential-status",
+    "dep:reallyme-jose",
+    "dep:reallyme-openid-oauth",
+    "dep:reallyme-ssi-proto",
+    "reallyme-credential-status/native",
+    "reallyme-jose/native",
+    "reallyme-openid-oauth/native",
+]
+wasm = []
+
+[dependencies]
+reallyme-credential-status = { workspace = true, optional = true }
+reallyme-jose = { workspace = true, optional = true }
+reallyme-openid-oauth = { workspace = true, optional = true }
+reallyme-ssi-proto = { workspace = true, optional = true, features = ["generated"] }
+reallyme-wallet-keystore = { path = "../keystore", version = "^0.4.0", default-features = false }
+reallyme-wallet-types = { path = "../types", version = "^0.4.0", default-features = false }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+buffa = { workspace = true }
+crypto_sha2_256 = { workspace = true }
+reallyme-codec = { workspace = true, features = ["base64"] }
+reallyme-crypto = { version = "^0.5.3", default-features = false, features = ["native", "jwk", "p256"] }
+reallyme-revocation = { version = "^0.9.0", default-features = false }
+reallyme-trust-core = { version = "^0.9.0", default-features = false, features = ["native"] }
+reallyme-trust-x509 = { workspace = true, features = ["native"] }
+serde_json = { workspace = true }
+time = { workspace = true }
+
+[lints]
+workspace = true

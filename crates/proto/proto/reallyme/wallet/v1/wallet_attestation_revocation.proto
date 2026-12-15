@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// Exact provider-owned assignment to be compared in the revocation transaction.
+// The signed reference establishes the locator, signer and attestation digest.
+// Only the issuing provider's records establish the Wallet Unit and revision.
+// reallyme.security: sensitive-owner
+message WalletAttestationRevocationTarget {
+  bytes provider_trust_source_id = 1 [debug_redact = true];
+  bytes attestation_signer_spki_sha256 = 2 [debug_redact = true];
+  string wallet_unit_id = 3 [debug_redact = true];
+  bytes attestation_sha256 = 4 [debug_redact = true];
+  string status_list_uri = 5 [debug_redact = true];
+  // Required. Zero is a valid assigned index.
+  optional uint64 status_list_index = 6 [debug_redact = true];
+  // Required, positive revision of this exact assignment.
+  uint64 assignment_revision = 7 [debug_redact = true];
+}
+
+// Bind the attempt to the complete target and a provider-scoped principal.
+// Reusing a key for a different intent conflicts. The principal scope must be
+// derived from authenticated actor evidence by the provider before comparison.
+// reallyme.security: sensitive-owner
+message WalletAttestationRevocationIntent {
+  WalletAttestationRevocationTarget target = 1;
+  bytes actor_scope_sha256 = 2 [debug_redact = true];
+  bytes idempotency_key = 3 [debug_redact = true];
+}
+
+// Standalone provider boundary. The native caller authenticates the WIA and
+// the provider independently authenticates and authorizes the actor for this
+// assignment and mutation. A proof for recovery or possession of the WIA and
+// a claimed scope conveys no mutation authority.
+// reallyme.security: sensitive-owner
+message CommitWalletAttestationRevocationRequest {
+  WalletAttestationRevocationIntent intent = 1;
+  bytes actor_authorization = 2 [debug_redact = true];
+}
+
+// Recover an already committed attempt, including after the WIA maintenance
+// window closes. Reauthorize the actor against the original assignment and
+// attempt. Absence must never create an attempt or enqueue a publication.
+// reallyme.security: sensitive-owner
+message GetWalletAttestationRevocationRequest {
+  // Keep the recovery wire shape distinct from the mutating request.
+  reserved 1, 2;
+  WalletAttestationRevocationIntent intent = 3;
+  bytes actor_authorization = 4 [debug_redact = true];
+}
+
+// A durable revocation has been committed and its publication is pending.
+// Retry with the same intent to reconcile the original attempt.
+// reallyme.security: sensitive-owner
+message PendingWalletAttestationRevocation {
+  WalletAttestationRevocationIntent intent = 1;
+}
+
+// Provider-authenticated content of a completed acknowledgement. The digest
+// identifies the exact signed Token Status List publication with the assigned
+// entry marked invalid. The publication revision identifies its committed
+// provider record. Authorized retries return the originally stored receipt.
+// reallyme.security: sensitive-owner
+message WalletAttestationRevocationPublication {
+  WalletAttestationRevocationIntent intent = 1;
+  bytes status_list_sha256 = 2 [debug_redact = true];
+  uint64 publication_revision = 3 [debug_redact = true];
+  int64 published_at_unix = 4 [debug_redact = true];
+}
+
+// A receipt verifier establishes the issuing provider's acknowledgement and
+// checks the publication evidence at the exact URI and index. Merely observing
+// an invalid status cannot establish which attempt caused the revocation.
+// reallyme.security: sensitive-owner
+message WalletAttestationRevocationReceipt {
+  WalletAttestationRevocationPublication publication = 1;
+  bytes provider_authentication = 2 [debug_redact = true];
+}
+
+enum WalletAttestationRevocationFailureReason {
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_UNSPECIFIED = 0;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_DENIED = 1;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_ASSIGNMENT_MISMATCH = 2;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_IDEMPOTENCY_CONFLICT = 3;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_ALREADY_REVOKED = 4;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_UNAVAILABLE = 5;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_ATTEMPT_NOT_FOUND = 6;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_INVALID_REQUEST = 7;
+  WALLET_ATTESTATION_REVOCATION_FAILURE_REASON_PUBLICATION_UNVERIFIED = 8;
+}
+
+// UNAVAILABLE may include uncertain publication or delivery. It never permits
+// a new attempt to replace an unresolved intent.
+// reallyme.security: sensitive-owner
+message WalletAttestationRevocationResponse {
+  oneof outcome {
+    PendingWalletAttestationRevocation pending = 1;
+    WalletAttestationRevocationReceipt receipt = 2;
+    WalletAttestationRevocationFailureReason failure = 3;
+  }
+}
+
+// Lifecycle of the provider's assignment of a particular signed list entry.
+enum WalletAttestationAssignmentState {
+  WALLET_ATTESTATION_ASSIGNMENT_STATE_UNSPECIFIED = 0;
+  WALLET_ATTESTATION_ASSIGNMENT_STATE_ACTIVE = 1;
+  WALLET_ATTESTATION_ASSIGNMENT_STATE_REVOKED = 2;
+}
+
+// Provider storage record compared and replaced at the assignment revision.
+// reallyme.security: sensitive-owner
+message WalletAttestationAssignmentRecord {
+  WalletAttestationRevocationTarget target = 1;
+  WalletAttestationAssignmentState state = 2;
+}
+
+// Protected attempt and original commit time. An absent receipt denotes the
+// durable publication outbox entry. Attaching the first authenticated receipt
+// completes the outbox entry while retaining the original attempt.
+// reallyme.security: sensitive-owner
+message WalletAttestationRevocationRecord {
+  WalletAttestationRevocationIntent intent = 1;
+  int64 committed_at_unix = 2 [debug_redact = true];
+  WalletAttestationRevocationReceipt receipt = 3;
+}

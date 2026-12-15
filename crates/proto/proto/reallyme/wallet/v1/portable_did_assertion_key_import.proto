@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet.proto";
+import "reallyme/wallet/v1/wallet_key_storage.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// Select one existing assertion method through an authenticated opened Wallet.
+// The provider resolves current Wallet authority, DID state, and custody from
+// protected state before importing the exact approved portable key.
+// reallyme.security: sensitive-owner
+message PortableDidAssertionKeyImportRequest {
+  string did = 1 [debug_redact = true];
+  // Full DID URL containing the assertion method on this exact DID.
+  string verification_method_id = 2 [debug_redact = true];
+  // Optimistic check against the authenticated current core CID.
+  string expected_current_core = 3 [debug_redact = true];
+  // Exactly 32 bytes, excluding the all-zero value. The authenticated provider
+  // resolves the protected intent and retains the original operation identity
+  // for exact replay. The reference alone confers no authority.
+  bytes custody_intent_reference = 4 [debug_redact = true];
+}
+
+// Exact protected key record and original nonzero committed revision, including
+// on authorized replay of the same import.
+// reallyme.security: sensitive-owner
+message PortableDidAssertionKeyImportReceipt {
+  string key_record_id = 1 [debug_redact = true];
+  RecordRevision revision = 2;
+}
+
+enum PortableDidAssertionKeyImportFailureReason {
+  PORTABLE_DID_ASSERTION_KEY_IMPORT_FAILURE_REASON_UNSPECIFIED = 0;
+  PORTABLE_DID_ASSERTION_KEY_IMPORT_FAILURE_REASON_INVALID_TARGET = 1;
+  PORTABLE_DID_ASSERTION_KEY_IMPORT_FAILURE_REASON_DENIED = 2;
+  PORTABLE_DID_ASSERTION_KEY_IMPORT_FAILURE_REASON_AUTHORIZATION_EXPIRED = 3;
+  PORTABLE_DID_ASSERTION_KEY_IMPORT_FAILURE_REASON_CONFLICT = 4;
+  PORTABLE_DID_ASSERTION_KEY_IMPORT_FAILURE_REASON_UNSUPPORTED_PROFILE = 5;
+  PORTABLE_DID_ASSERTION_KEY_IMPORT_FAILURE_REASON_UNAVAILABLE = 6;
+}
+
+// Resolve an import to its committed receipt or a typed failure. Private key
+// material and provider authority stay inside the protected custody boundary.
+// reallyme.security: sensitive-owner
+message PortableDidAssertionKeyImportResponse {
+  oneof outcome {
+    PortableDidAssertionKeyImportReceipt imported = 1;
+    PortableDidAssertionKeyImportFailureReason failure = 2;
+  }
+}
+
+// Installation-local custody state indexed by the host-issued reference in the
+// authenticated Wallet and principal scope. The host admits a pending record
+// only after authorizing the exact target and sealing the candidate under the
+// independent Wallet KEK. The protected store authenticates records and absence
+// and excludes reference reuse and rollback.
+// reallyme.security: sensitive-owner
+message PortableDidAssertionKeyImportIntentV1 {
+  bytes custody_intent_reference = 1 [debug_redact = true];
+  PortableDidAssertionKeyBindingV1 binding = 2 [debug_redact = true];
+  // Stable host-derived acting principal and delegation scope.
+  bytes principal_scope_sha256 = 3 [debug_redact = true];
+  // SHA-256 of the exact private import intent, including the admitted binding,
+  // principal scope, and validated singleton SSI export.
+  bytes request_digest = 4 [debug_redact = true];
+  bytes idempotency_key = 5 [debug_redact = true];
+  // Original protected revisions checked by the first write.
+  RecordRevision did_revision = 6;
+  RecordRevision lifecycle_revision = 7;
+  // A first commit atomically stores the pending candidate and replaces it
+  // here with the original receipt. A currently authorized replay of committed
+  // state returns that receipt and cannot execute another key write.
+  oneof state {
+    PortableKeyStorageRecord pending_candidate = 8 [debug_redact = true];
+    PortableDidAssertionKeyImportReceipt committed_receipt = 9 [debug_redact = true];
+  }
+}

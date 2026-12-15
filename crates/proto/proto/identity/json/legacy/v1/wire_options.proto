@@ -1,0 +1,47 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package identity.json.legacy.v1;
+
+import "google/protobuf/descriptor.proto";
+import "reallyme/crypto/v1/crypto.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.identity.json.legacy.v1";
+option swift_prefix = "ReallyMeIdentityProto";
+
+// Legacy labels are schema data, independent of generated-language spelling.
+extend google.protobuf.EnumValueOptions {
+  string legacy_json_name = 51800;
+  uint32 legacy_serde_index = 51803;
+  // Canonical identity represented by an established algorithm label.
+  reallyme.crypto.v1.CryptoAlgorithmIdentifier legacy_crypto_algorithm = 51804;
+}
+
+// Retain an established string wire encoding while declaring its closed domain.
+// The referenced enum's legacy_json_name values define the accepted vocabulary.
+extend google.protobuf.FieldOptions {
+  string legacy_enum_domain = 51801;
+  // Preserve an existing Serde unit-enum projection over a string wire field.
+  bool legacy_serde_enum = 51805;
+  // Required nonzero collection bound for a repeated legacy enum projection.
+  uint32 legacy_serde_max_entries = 51806;
+  bool legacy_serde_skip_empty = 51807;
+  bool legacy_serde_skip_false = 51808;
+  bool legacy_serde_flatten = 51809;
+  bool legacy_serde_skip_unset = 51810;
+}
+
+// Representation details of an established non-ProtoJSON record.
+extend google.protobuf.MessageOptions {
+  bool legacy_serde_transparent = 51811;
+  string legacy_serde_message_name = 51812;
+}
+
+// Preserve the container name of an established Serde enum projection.
+extend google.protobuf.EnumOptions {
+  string legacy_serde_name = 51802;
+}

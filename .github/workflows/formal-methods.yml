@@ -1,0 +1,147 @@
+# SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+#
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: Formal methods
+
+on:
+  workflow_call:
+    outputs:
+      verified_sha:
+        value: ${{ jobs.verified.outputs.verified_sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  kani:
+    name: Kani (${{ matrix.package }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: reallyme-wallet-lifecycle
+            harnesses: |-
+              proofs::lifecycle_operation_permissions
+              proofs::lifecycle_transition_preserves_authority
+              validate_evidence::proofs::lifecycle_transition_requires_exact_evidence_binding
+              validate_evidence::proofs::lifecycle_transition_requires_evidence_for_the_event_and_failure_origin
+              reconcile_retry::proofs::retry_issuance_requires_fresh_evidence_at_or_after_failure
+              reconcile_retry::proofs::retry_commit_requires_fresh_evidence_and_reconciliation
+          - package: reallyme-wallet-log
+            harnesses: |-
+              qtsp_receipt::proofs::qtsp_receipt_requires_exact_decision_and_evidence_context
+              validate::proofs::transaction_log_requires_exact_sequence_and_predecessor
+          - package: reallyme-wallet-provider
+            harnesses: |-
+              allocate_request_id::proofs::provider_request_ids_never_wrap_or_reopen
+              validate_response::proofs::provider_exchange_requires_current_version_executor_and_request
+          - package: reallyme-wallet-runtime
+            harnesses: |-
+              apply_lifecycle_event::proofs::lifecycle_admission_requires_fresh_evidence_and_a_current_clock
+              apply_lifecycle_event::proofs::lifecycle_commit_requires_fresh_evidence_and_nondecreasing_observation
+              encode_operation_replay::proofs::replay_response_requires_the_exact_request_digest_and_record_type
+              require_active_credential::proofs::presentation_copy_selection_requires_the_exact_active_credential
+              require_active_credential::proofs::claimed_copy_requires_the_selected_active_revision
+              execute_operation::inventory_proofs::wire_never_admits_a_raw_credential_or_status_claim
+          - package: reallyme-wallet-flows
+            harnesses: |-
+              presentation_execution::proofs::acceptance_requires_exact_operation_and_input
+              import_issued_credentials::proofs::import_requires_matching_issuer_holder_key_and_receipt_time
+              import_issued_credentials::proofs::import_uses_each_expected_holder_key_at_most_once
+              validate_credential_request::proofs::issuance_proof_requires_the_attested_wallet_key
+          - package: reallyme-wallet-keystore
+            harnesses: |-
+              attested_sign::proofs::signing_requires_the_exact_wallet_key_and_presentation_policy
+              attested_sign::proofs::attested_signing_requires_the_exact_authenticated_key_and_custody
+              validate_boundary::proofs::key_attestation_requires_the_requested_handle_and_nonzero_challenge
+              validate_boundary::proofs::key_attestation_requires_current_evidence_for_this_key_generation
+          - package: reallyme-wallet-attestation
+            harnesses: |-
+              obtain::proofs::wallet_unit_attestation_requires_the_expected_handle_and_thumbprint
+          - package: reallyme-wallet-inventory
+            harnesses: |-
+              check_status_list::proofs::signature_verifier_failure_cannot_become_an_authenticated_status
+              reissue::proofs::reissuance_requires_an_active_predecessor_with_a_distinct_successor
+              update_status::proofs::status_evidence_requires_exact_credential_issuer_list_and_index
+              update_status::proofs::status_observation_rejects_rollback_staleness_and_remote_deletion
+          - package: reallyme-wallet-consent
+            harnesses: |-
+              capture::proofs::consent_capture_requires_current_authority
+              capture::proofs::consent_capture_requires_approval_and_maps_replay_failure
+              apply_unregistered_attribute_policy::proofs::preparation_rejects_expired_empty_and_oversized_entitlement_scopes
+              apply_unregistered_attribute_policy::proofs::preparation_enforces_registration_and_preserves_warning
+              apply_unregistered_attribute_policy::proofs::registered_only_keeps_registered_labels_and_preserves_derivations
+              bind_offered_action::proofs::capture_requires_one_complete_offered_action
+              validate_disclosure::proofs::live_request_requires_exact_nonce_digest_and_signer
+              validate_disclosure::proofs::receipt_disclosure_requires_exact_context_within_approved_window
+              validate_disclosure::proofs::final_disclosure_rejects_unapproved_duplicate_and_hidden_attributes
+              validate_disclosure::proofs::final_disclosure_bounds_scope_before_evaluating_attributes
+    env:
+      KANI_VERSION: "0.68.0"
+      KANI_SHA256: "32e2b484d73ede0bbf64a2cf0879c4259422497d8aec4ee67d448de9ae7843d3"
+    steps:
+      - name: Checkout wallet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: 1.100.1
+      - name: Install Kani
+        run: |
+          cargo install --locked kani-verifier --version "=$KANI_VERSION"
+          bundle="${RUNNER_TEMP}/kani-${KANI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --max-time 180 \
+            "https://github.com/model-checking/kani/releases/download/kani-${KANI_VERSION}/${bundle##*/}" \
+            --output "${bundle}"
+          printf '%s  %s\n' "${KANI_SHA256}" "${bundle}" | sha256sum --check --strict
+          cargo kani setup --use-local-bundle "${bundle}"
+      - name: Verify proof obligations
+        shell: bash
+        env:
+          WALLET_PACKAGE: ${{ matrix.package }}
+          WALLET_HARNESSES: ${{ matrix.harnesses }}
+        working-directory: .
+        run: |
+          test "$(git rev-parse --verify HEAD)" = "$GITHUB_SHA"
+          git diff --no-ext-diff --exit-code "$GITHUB_SHA" --
+          bash -e -o pipefail scripts/check-formal-kani.sh
+          test "$(git rev-parse --verify HEAD)" = "$GITHUB_SHA"
+          git diff --no-ext-diff --exit-code "$GITHUB_SHA" --
+
+  tlc:
+    name: TLC storage models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TLC_VERSION: "1.7.4"
+      TLC_SHA256: "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+    steps:
+      - name: Checkout wallet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify proof obligations
+        shell: bash
+        working-directory: .
+        run: |
+          test "$(git rev-parse --verify HEAD)" = "$GITHUB_SHA"
+          git diff --no-ext-diff --exit-code "$GITHUB_SHA" --
+          bash -e -o pipefail scripts/check-formal-tlc.sh
+          test "$(git rev-parse --verify HEAD)" = "$GITHUB_SHA"
+          git diff --no-ext-diff --exit-code "$GITHUB_SHA" --
+
+  verified:
+    name: Record verified source
+    needs: [kani, tlc]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      verified_sha: ${{ github.sha }}
+    steps:
+      - name: Require successful verification
+        run: test -n "$GITHUB_SHA"

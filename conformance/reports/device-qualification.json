@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "status": "incomplete",
+  "evidence_binding": "unverified",
+  "release_commit": null,
+  "artifact_manifest_sha2_256": null,
+  "target_hardware_lanes": [
+    "ios-secure-enclave",
+    "android-strongbox",
+    "android-hardware-backed-tee"
+  ],
+  "crypto_dependency": {
+    "published_api_supports_selected_profile": false
+  },
+  "lanes": [
+    {
+      "id": "ios-secure-enclave",
+      "status": "unverified"
+    },
+    {
+      "id": "android-strongbox",
+      "status": "unverified"
+    },
+    {
+      "id": "android-hardware-backed-tee",
+      "status": "unverified"
+    }
+  ],
+  "out_of_scope_hardware": [
+    "WSCD",
+    "TPM",
+    "smartcard",
+    "desktop hardware"
+  ],
+  "limitations": [
+    "No released artifact establishes qualification of the selected platform hardware profile.",
+    "iOS Secure Enclave, Android StrongBox and Android hardware-backed TEE require separate device qualification.",
+    "Availability of signing does not establish availability of key agreement or wallet recovery."
+  ]
+}

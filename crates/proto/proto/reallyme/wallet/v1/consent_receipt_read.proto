@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet_policy.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// Exact coordinates of a captured request, scoped to the Wallet Unit and
+// principal selected by the trusted host. These fields convey no authority.
+// reallyme.security: sensitive-owner
+message GetConsentReceiptRequest {
+  string claim_namespace = 1 [debug_redact = true];
+  string relying_party_id = 2 [debug_redact = true];
+  string request_nonce = 3 [debug_redact = true];
+  // Exact nonzero 32-byte digest from the prepared consent request.
+  bytes request_digest = 4 [debug_redact = true];
+}
+
+enum ConsentReceiptReadErrorReason {
+  CONSENT_RECEIPT_READ_ERROR_REASON_UNSPECIFIED = 0;
+  CONSENT_RECEIPT_READ_ERROR_REASON_INVALID_REQUEST = 1;
+  CONSENT_RECEIPT_READ_ERROR_REASON_DENIED = 2;
+  CONSENT_RECEIPT_READ_ERROR_REASON_NOT_FOUND = 3;
+  CONSENT_RECEIPT_READ_ERROR_REASON_BINDING_MISMATCH = 4;
+  CONSENT_RECEIPT_READ_ERROR_REASON_UNAVAILABLE = 5;
+}
+
+// A protected local receipt establishes a historical decision only. It does
+// not establish current entitlement, consent, or signing authority.
+// reallyme.security: sensitive-owner
+message GetConsentReceiptResponse {
+  oneof outcome {
+    ConsentReceipt receipt = 1;
+    ConsentReceiptReadErrorReason error = 2;
+  }
+}
+
+// Compare a submitted receipt with the protected record for the exact request.
+// reallyme.security: sensitive-owner
+message VerifyConsentReceiptRequest {
+  GetConsentReceiptRequest lookup = 1;
+  ConsentReceipt candidate = 2;
+}
+
+// The result concerns historical evidence. The protected receipt is never
+// returned, and a match conveys no disclosure or signing authority.
+message VerifyConsentReceiptResponse {
+  oneof outcome {
+    // True for the same receipt, false for different evidence with the same binding.
+    bool matches = 1;
+    ConsentReceiptReadErrorReason error = 2;
+  }
+}

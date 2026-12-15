@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// Request for the Wallet Unit already selected by the trusted host.
+// reallyme.security: sensitive-owner
+message OpenWalletSessionRequest {
+  // Exactly 32 bytes, excluding the all-zero value. The provider binds this to
+  // the open proof and durably consumes it once, including across restarts.
+  bytes attempt_id = 1 [debug_redact = true];
+  // Provider-verifiable holder authorization for this exact Wallet Unit and
+  // attempt, valid for at most 60 seconds from holder authentication.
+  bytes holder_authorization = 2 [debug_redact = true];
+}
+
+// Metadata from a completed, one-use Wallet Unit open. Inventory, signing,
+// and disclosure each still require their own current authorization.
+// reallyme.security: sensitive-owner
+message OpenWalletSessionResult {
+  // Exact Wallet Unit authenticated by the completed open.
+  string wallet_instance_id = 1 [debug_redact = true];
+  // Exclusive deadline on the holder verification underlying this result.
+  UnixTimestamp expires_at = 2;
+}
+
+// SDK completion for the Wallet Unit selected by the trusted host. A result
+// is emitted only after the provider grant has been redeemed and validated.
+// reallyme.security: sensitive-owner
+message OpenWalletSessionResponse {
+  oneof outcome {
+    OpenWalletSessionResult result = 1;
+    WalletOpenSessionErrorReason error = 2;
+  }
+}
+
+// Authenticate the holder, check protected installation integrity and the
+// exact active lifecycle revision, and consume the authorized attempt in one
+// provider transaction. Retain the replay claim through the proof's expiry.
+// Never issue a new grant or replay an old grant for a consumed attempt.
+// reallyme.security: sensitive-owner
+message AcquireWalletOpenSessionProviderRequest {
+  string wallet_instance_id = 1 [debug_redact = true];
+  OpenWalletSessionRequest open = 2 [debug_redact = true];
+  RecordRevision lifecycle_revision = 3;
+  UnixTimestamp observed_at = 4;
+}
+
+// Identity of an open reservation. The installation generation authenticates
+// the installation, custody and storage layout selected by the provider.
+// Reject corrupted or rolled-back storage and change the generation on any
+// authorized replacement or reinstallation. A profile label or inventory
+// row alone cannot establish installation integrity.
+// reallyme.security: sensitive-owner
+message WalletOpenSessionBinding {
+  string wallet_instance_id = 1 [debug_redact = true];
+  string holder_key_handle_id = 2 [debug_redact = true];
+  bytes attempt_id = 3 [debug_redact = true];
+  RecordRevision lifecycle_revision = 4;
+  bytes installation_generation = 5 [debug_redact = true];
+  UnixTimestamp authenticated_at = 6;
+  // Exclusive, no later than the verified holder authorization expires and
+  // no more than 60 seconds after authenticated_at.
+  UnixTimestamp expires_at = 7;
+}
+
+// An opaque one-use handle for this executor and for opening only. It cannot
+// authorize inventory, key use, credential disclosure, or lifecycle changes.
+// reallyme.security: sensitive-owner
+message AcquireWalletOpenSessionProviderResponse {
+  WalletOpenSessionBinding binding = 1 [debug_redact = true];
+  // Exactly 32 cryptographically random bytes, scoped to this executor.
+  bytes capability = 2 [debug_redact = true];
+}
+
+// Reauthenticate the current holder and recheck the live lifecycle and
+// protected installation before consuming the exact capability. Serialize
+// these checks and consumption, and deny any expired or repeated redemption.
+// reallyme.security: sensitive-owner
+message RedeemWalletOpenSessionProviderRequest {
+  WalletOpenSessionBinding binding = 1 [debug_redact = true];
+  bytes capability = 2 [debug_redact = true];
+  UnixTimestamp observed_at = 3;
+}
+
+// Return the exact authenticated binding only after durable consumption.
+// reallyme.security: sensitive-owner
+message RedeemWalletOpenSessionProviderResponse {
+  WalletOpenSessionBinding binding = 1 [debug_redact = true];
+}
+
+// Stable failure vocabulary for the SDK's Wallet open boundary.
+enum WalletOpenSessionErrorReason {
+  WALLET_OPEN_SESSION_ERROR_REASON_UNSPECIFIED = 0;
+  WALLET_OPEN_SESSION_ERROR_REASON_INVALID_REQUEST = 1;
+  WALLET_OPEN_SESSION_ERROR_REASON_UNSUPPORTED = 2;
+  WALLET_OPEN_SESSION_ERROR_REASON_DENIED = 3;
+  WALLET_OPEN_SESSION_ERROR_REASON_REPLAY = 4;
+  WALLET_OPEN_SESSION_ERROR_REASON_EXPIRED = 5;
+  WALLET_OPEN_SESSION_ERROR_REASON_UNAVAILABLE = 6;
+  WALLET_OPEN_SESSION_ERROR_REASON_INVALID_PROVIDER_RESPONSE = 7;
+}

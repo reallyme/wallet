@@ -1,0 +1,149 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet.proto";
+import "reallyme/wallet/v1/wallet_policy.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+enum WalletActivityView {
+  WALLET_ACTIVITY_VIEW_UNSPECIFIED = 0;
+  WALLET_ACTIVITY_VIEW_ALL = 1;
+  WALLET_ACTIVITY_VIEW_ISSUANCE = 2;
+  WALLET_ACTIVITY_VIEW_PRESENTATION = 3;
+  WALLET_ACTIVITY_VIEW_EXPORT = 4;
+}
+
+// The configured host selects the Wallet Unit and authenticates its holder.
+// reallyme.security: sensitive-owner
+message ReadWalletActivityRequest {
+  WalletActivityView view = 1;
+  // Maximum number of journal entries verified per page, from 1 through 16.
+  uint32 page_size = 2;
+  // Empty for the first page. Reuse the exact view and page size to continue.
+  bytes cursor = 3 [debug_redact = true];
+}
+
+// The hash is exactly 32 bytes. Sequence zero uses an all-zero hash.
+// reallyme.security: sensitive-owner
+message WalletActivityPosition {
+  uint64 sequence = 1;
+  bytes entry_hash = 2 [debug_redact = true];
+}
+
+// An authenticated v2 history range. The origin is the authenticated legacy
+// migration head or the zero genesis. Export includes the v2 records after it.
+// reallyme.security: sensitive-owner
+message WalletActivitySnapshot {
+  WalletActivityPosition origin = 1;
+  WalletActivityPosition head = 2;
+}
+
+// reallyme.security: sensitive-owner
+message WalletActivityPage {
+  WalletActivityView view = 1;
+  WalletActivitySnapshot snapshot = 2;
+  WalletActivityPosition verified_through = 3;
+  // Purpose views project a verified contiguous page. They may have zero
+  // matching records while a continuation is still available.
+  repeated TransactionHistoryRecord records = 4 [debug_redact = true];
+  bytes next_cursor = 5 [debug_redact = true];
+}
+
+enum WalletActivityErrorReason {
+  WALLET_ACTIVITY_ERROR_REASON_UNSPECIFIED = 0;
+  WALLET_ACTIVITY_ERROR_REASON_AUTHORIZATION_DENIED = 1;
+  WALLET_ACTIVITY_ERROR_REASON_AUTHORIZATION_EXPIRED = 2;
+  WALLET_ACTIVITY_ERROR_REASON_INVALID_CURSOR = 3;
+  WALLET_ACTIVITY_ERROR_REASON_CURSOR_EXPIRED = 4;
+  WALLET_ACTIVITY_ERROR_REASON_SNAPSHOT_UNAVAILABLE = 5;
+  WALLET_ACTIVITY_ERROR_REASON_INVALID_CHAIN = 6;
+  WALLET_ACTIVITY_ERROR_REASON_PROVIDER_UNAVAILABLE = 7;
+  WALLET_ACTIVITY_ERROR_REASON_PROVIDER_INVALID_RESPONSE = 8;
+  WALLET_ACTIVITY_ERROR_REASON_PROVIDER_UNSUPPORTED = 9;
+}
+
+// reallyme.security: sensitive-owner
+message ReadWalletActivityResponse {
+  oneof outcome {
+    WalletActivityPage page = 1;
+    WalletActivityErrorReason error = 2;
+  }
+}
+
+// Read authority for the entire Wallet Unit journal under a host-authenticated
+// holder and principal. Grant scope must change on principal or holder changes,
+// revocation/regrant or any change to the journal access or export policy.
+// reallyme.security: sensitive-owner
+message WalletActivityAuthorization {
+  WalletLifecycleRecord lifecycle = 1 [debug_redact = true];
+  string holder_key_handle_id = 2 [debug_redact = true];
+  bytes grant_scope = 3 [debug_redact = true];
+  UnixTimestamp observed_at = 4;
+  UnixTimestamp valid_until = 5;
+  WalletActivityView view = 6;
+}
+
+// reallyme.security: sensitive-owner
+message AuthorizeWalletActivityProviderRequest {
+  string wallet_instance_id = 1 [debug_redact = true];
+  WalletActivityView view = 2;
+}
+
+// reallyme.security: sensitive-owner
+message AuthorizeWalletActivityProviderResponse {
+  WalletActivityAuthorization authorization = 1;
+}
+
+// Read the full contiguous journal page even for a purpose view. On a first
+// page both selectors are absent. Select the current authenticated head and
+// verified migration origin. For a continuation authenticate the exact pinned
+// head and position in the current append-only journal. Later appends are
+// outside the pinned range. A rollback or fork cannot satisfy the read.
+// reallyme.security: sensitive-owner
+message ReadWalletActivityProviderRequest {
+  string wallet_instance_id = 1 [debug_redact = true];
+  string holder_key_handle_id = 2 [debug_redact = true];
+  bytes grant_scope = 3 [debug_redact = true];
+  WalletActivityView view = 4;
+  uint32 page_size = 5;
+  WalletActivitySnapshot snapshot = 6;
+  WalletActivityPosition after = 7;
+}
+
+// Bind the returned contiguous records to the holder's protected journal and
+// authenticated head. Recheck the current grant, lifecycle, and trusted time
+// after reading and hold authority through the response handoff. A partial or
+// multi-holder journal that cannot satisfy the full read grant must be refused.
+// reallyme.security: sensitive-owner
+message ReadWalletActivityProviderResponse {
+  WalletActivityAuthorization authorization = 1;
+  WalletActivitySnapshot snapshot = 2;
+  repeated TransactionHistoryRecord records = 3 [debug_redact = true];
+}
+
+// Private encrypted continuation coordinates.
+// reallyme.security: sensitive-owner
+message WalletActivityCursorPayload {
+  WalletActivitySnapshot snapshot = 1;
+  WalletActivityPosition after = 2;
+  UnixTimestamp issued_at = 3;
+  UnixTimestamp valid_until = 4;
+}
+
+// Private authenticated data for an activity cursor.
+// reallyme.security: sensitive-owner
+message WalletActivityCursorScope {
+  bytes wallet_instance_sha256 = 1 [debug_redact = true];
+  bytes holder_key_handle_sha256 = 2 [debug_redact = true];
+  bytes grant_scope = 3 [debug_redact = true];
+  WalletActivityView view = 4;
+  uint32 page_size = 5;
+}

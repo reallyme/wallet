@@ -1,0 +1,76 @@
+# Rust Package Policy
+
+Wallet publishes Rust libraries and owns the canonical Wallet protobuf contract.
+Identity owns application APIs, platform bindings, and final multi-domain
+artifacts. The SDK client runtime supplies generic handles. Host storage
+providers implement opaque persistence and synchronization.
+
+The [package manifest](../../conformance/features/wallet-package-policy-v1.json)
+defines the release set, order, toolchain, and Wasm participants.
+The [client ownership contract](../../conformance/features/wallet-client-surface-ownership-v1.json)
+records semantic ownership separately from the package layout.
+
+## Rust publication order
+
+Publish dependencies before their consumers, in this order:
+
+1. `reallyme-wallet-proto` and `reallyme-wallet-types`;
+2. `reallyme-wallet-lifecycle`, `reallyme-wallet-render`, and `reallyme-wallet-zk`;
+3. `reallyme-wallet-keystore`;
+4. `reallyme-wallet-attestation`;
+5. `reallyme-wallet-proto-codec`;
+6. `reallyme-wallet-storage`;
+7. `reallyme-wallet-inventory` and `reallyme-wallet-log`;
+8. `reallyme-wallet-consent`;
+9. `reallyme-wallet-flows` and `reallyme-wallet-runtime`;
+10. `reallyme-wallet-http` and `reallyme-wallet-provider`; and
+11. `reallyme-wallet`.
+
+`reallyme-wallet-conformance` is repository tooling and remains
+`publish = false`. The ZK integration requires the matching `reallyme-zk-api`
+registry release before it can be published.
+
+## Publication gate
+
+The seventeen Wallet Rust crates in the approved release graph are authorized
+for version `0.4.0` with Rust 1.100 as their minimum supported version. Development
+and release checks use the pinned Rust 1.100.1 toolchain.
+
+The release graph requires registry sources and checksums in both lockfiles.
+Release preflight verifies protocol and ZK archives against reviewed source
+revisions. The protobuf gate compares imported schemas byte for byte with the
+resolved registry archives.
+
+[`check_rust_package_surfaces.mjs`](../../scripts/check_rust_package_surfaces.mjs)
+lists each release package with `cargo package --locked --list --allow-dirty`.
+It checks metadata, required files, duplicate and escaping paths, and unwanted
+build or environment files. The proto package includes canonical schemas, its
+compatibility baseline, and test-fixture mirrors. Identity consumes shared
+[vectors](../../vectors/README.md) from a pinned Wallet revision.
+
+The credential-free preflight checks the exact commit, version, packaged source,
+and archive hashes. The release workflow verifies that attestation before its
+publish job can access the registry token. See the
+[preflight workflow](../../.github/workflows/crates-package-preflight.yml) and
+[release workflow](../../.github/workflows/crates-release.yml).
+
+Maintainers must configure the `crates-io` GitHub environment with required
+reviewers, a `main`-only deployment rule, and the `CARGO_REGISTRY_TOKEN` secret.
+Store the token only in that environment. The source release job requires
+approval before it verifies or creates the versioned tag and draft release.
+The registry job also requires approval to access the token and upload the
+reviewed crates. The workflow publishes the GitHub release after verifying the
+uploaded release assets.
+
+## WebAssembly and platform ownership
+
+Ten lower-layer crates expose `wasm` for Identity's combined WebAssembly graph.
+CI checks that exact set for `wasm32-unknown-unknown`. The facade, flows,
+inventory, render, HTTP, and ZK integration crates have no `wasm` feature; the
+message-only proto crate uses `generated` instead of a runtime lane.
+
+Wallet has no FFI, JNI, `wasm-bindgen`, Swift, Kotlin, Android, or TypeScript
+package. It publishes no `cdylib`, standalone Wasm binary, or npm package.
+Identity owns the combined Wasm module, shared memory, and language facades.
+Its iOS Secure Enclave qualification adapter lives with the example host and
+tests in `identity/examples/ios`.

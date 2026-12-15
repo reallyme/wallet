@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet_policy.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// Exact terms approved for a transaction. Claims and credential types are
+// identifiers rather than values. The approval covers the complete terms.
+// reallyme.security: sensitive-owner
+message WalletConsentGrantTerms {
+  string purpose_id = 1 [debug_redact = true];
+  repeated string claims = 2 [debug_redact = true];
+  repeated string credential_type_ids = 3 [debug_redact = true];
+  string relying_party_id = 4 [debug_redact = true];
+  ConsentRetentionKind retention_kind = 5;
+  optional int64 retention_until_unix = 6 [debug_redact = true];
+  bytes transaction_sha256 = 7 [debug_redact = true];
+  int64 valid_until_unix = 8 [debug_redact = true];
+}
+
+// The host selects the Wallet Instance and holder. The grant ID is a random,
+// 32-byte create key scoped to them. Reuse with identical terms is idempotent.
+// reallyme.security: sensitive-owner
+message CreateWalletConsentGrantRequest {
+  bytes grant_id = 1 [debug_redact = true];
+  WalletConsentGrantTerms terms = 2;
+  // Fresh holder approval of this exact grant ID and complete terms.
+  bytes holder_approval = 3 [debug_redact = true];
+}
+
+// Continue within the original protected Wallet Instance and principal snapshot.
+// reallyme.security: sensitive-owner
+message ListWalletConsentGrantsRequest {
+  uint32 page_size = 1;
+  bytes cursor = 2 [debug_redact = true];
+}
+
+// One durable withdrawal. Supplying the same key and original expected
+// revision recovers the first result. The grant ID remains retired.
+// reallyme.security: sensitive-owner
+message WithdrawWalletConsentGrantRequest {
+  bytes grant_id = 1 [debug_redact = true];
+  uint64 expected_revision = 2 [debug_redact = true];
+  bytes idempotency_key = 3 [debug_redact = true];
+}
+
+enum WalletConsentGrantState {
+  WALLET_CONSENT_GRANT_STATE_UNSPECIFIED = 0;
+  WALLET_CONSENT_GRANT_STATE_ACTIVE = 1;
+  WALLET_CONSENT_GRANT_STATE_EXPIRED = 2;
+  WALLET_CONSENT_GRANT_STATE_WITHDRAWN = 3;
+}
+
+// Current grant state at the trusted observation time. Presentation still
+// requires a fresh, request-bound consent decision.
+// reallyme.security: sensitive-owner
+message WalletConsentGrantSummary {
+  bytes grant_id = 1 [debug_redact = true];
+  WalletConsentGrantTerms terms = 2;
+  uint64 revision = 3 [debug_redact = true];
+  int64 granted_at_unix = 4 [debug_redact = true];
+  optional int64 withdrawn_at_unix = 5 [debug_redact = true];
+  WalletConsentGrantState state = 6;
+}
+
+// reallyme.security: sensitive-owner
+message WalletConsentGrantPage {
+  repeated WalletConsentGrantSummary grants = 1;
+  bytes next_cursor = 2 [debug_redact = true];
+}
+
+enum WalletConsentGrantErrorReason {
+  WALLET_CONSENT_GRANT_ERROR_REASON_UNSPECIFIED = 0;
+  WALLET_CONSENT_GRANT_ERROR_REASON_INVALID_REQUEST = 1;
+  WALLET_CONSENT_GRANT_ERROR_REASON_DENIED = 2;
+  WALLET_CONSENT_GRANT_ERROR_REASON_NOT_FOUND = 3;
+  WALLET_CONSENT_GRANT_ERROR_REASON_BINDING_MISMATCH = 4;
+  WALLET_CONSENT_GRANT_ERROR_REASON_IDEMPOTENCY_CONFLICT = 5;
+  WALLET_CONSENT_GRANT_ERROR_REASON_REVISION_CONFLICT = 6;
+  WALLET_CONSENT_GRANT_ERROR_REASON_INVALID_CURSOR = 7;
+  WALLET_CONSENT_GRANT_ERROR_REASON_UNAVAILABLE = 8;
+  WALLET_CONSENT_GRANT_ERROR_REASON_NOT_ACTIVE = 9;
+}
+
+// Shared result envelope for creation and withdrawal.
+// reallyme.security: sensitive-owner
+message WalletConsentGrantMutationResponse {
+  oneof outcome {
+    WalletConsentGrantSummary grant = 1;
+    WalletConsentGrantErrorReason error = 2;
+  }
+}
+
+// reallyme.security: sensitive-owner
+message ListWalletConsentGrantsResponse {
+  oneof outcome {
+    WalletConsentGrantPage page = 1;
+    WalletConsentGrantErrorReason error = 2;
+  }
+}
+
+// Protected storage form. Keep this updateable record independent of the
+// immutable consent receipt. Retain the original terms and withdrawal key.
+// reallyme.security: sensitive-owner
+message WalletConsentGrantRecord {
+  string wallet_instance_id = 1 [debug_redact = true];
+  bytes holder_scope_sha256 = 2 [debug_redact = true];
+  bytes grant_id = 3 [debug_redact = true];
+  WalletConsentGrantTerms terms = 4;
+  uint64 revision = 5 [debug_redact = true];
+  int64 granted_at_unix = 6 [debug_redact = true];
+  optional int64 withdrawn_at_unix = 7 [debug_redact = true];
+  bytes withdrawal_idempotency_key = 8 [debug_redact = true];
+}

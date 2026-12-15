@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+import "reallyme/wallet/v1/wallet.proto";
+import "reallyme/wallet/v1/wallet_open.proto";
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// State of the exact durably redeemed open attempt. Each transition advances
+// its revision. Other opens, device policy, and instance lifecycle are separate.
+enum WalletSessionState {
+  WALLET_SESSION_STATE_UNSPECIFIED = 0;
+  WALLET_SESSION_STATE_ACTIVE = 1;
+  WALLET_SESSION_STATE_LOCKED = 2;
+  WALLET_SESSION_STATE_CLOSED = 3;
+}
+
+// Close is terminal, including when it starts from a locked session.
+message CloseWalletSessionRequest {
+  RecordRevision expected_revision = 1;
+}
+
+// Lock denies protected use and invalidates the prior live session revision.
+message LockWalletSessionRequest {
+  RecordRevision expected_revision = 1;
+}
+
+// Reauthorize the exact locked revision with fresh holder authentication.
+// reallyme.security: sensitive-owner
+message UnlockWalletSessionRequest {
+  RecordRevision expected_revision = 1;
+  // Provider-verifiable proof for this binding, revision, and lock challenge.
+  bytes holder_authorization = 2 [debug_redact = true];
+}
+
+// The trusted host selects the already redeemed session before dispatch.
+// reallyme.security: sensitive-owner
+message WalletSessionTransitionRequest {
+  oneof action {
+    CloseWalletSessionRequest close = 1;
+    LockWalletSessionRequest lock = 2;
+    UnlockWalletSessionRequest unlock = 3;
+  }
+}
+
+// Current state observed by the authenticated holder. This metadata conveys
+// no credential, signing, or disclosure authorization.
+// reallyme.security: sensitive-owner
+message WalletSessionSnapshot {
+  WalletSessionState state = 1;
+  RecordRevision revision = 2;
+  UnixTimestamp changed_at = 3;
+  // Present only while locked. Fresh, nonzero, provider-generated 32 bytes.
+  bytes unlock_challenge = 4 [debug_redact = true];
+}
+
+enum WalletSessionErrorReason {
+  WALLET_SESSION_ERROR_REASON_UNSPECIFIED = 0;
+  WALLET_SESSION_ERROR_REASON_INVALID_REQUEST = 1;
+  WALLET_SESSION_ERROR_REASON_DENIED = 2;
+  WALLET_SESSION_ERROR_REASON_EXPIRED = 3;
+  WALLET_SESSION_ERROR_REASON_STALE_REVISION = 4;
+  WALLET_SESSION_ERROR_REASON_LOCKED = 5;
+  WALLET_SESSION_ERROR_REASON_CLOSED = 6;
+  WALLET_SESSION_ERROR_REASON_INVALID_TRANSITION = 7;
+  WALLET_SESSION_ERROR_REASON_UNAVAILABLE = 8;
+}
+
+// Return the committed snapshot only after the protected fence succeeds.
+// reallyme.security: sensitive-owner
+message WalletSessionTransitionResponse {
+  oneof outcome {
+    WalletSessionSnapshot session = 1;
+    WalletSessionErrorReason error = 2;
+  }
+}
+
+// Protected record created atomically with durable open redemption for hosts
+// offering session control. Retain terminal closure until the original open
+// expires. Unlock never extends the original authenticated deadline.
+// reallyme.security: sensitive-owner
+message WalletManagedSessionRecord {
+  WalletOpenSessionBinding binding = 1;
+  WalletSessionSnapshot snapshot = 2;
+}

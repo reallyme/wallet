@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "status": "evidence_incomplete",
+  "dependencies": [
+    {
+      "id": "ssi-mdoc-envelope",
+      "owner": "reallyme/ssi",
+      "status": "unverified",
+      "wallet_boundary": "SSI validates mdoc credentials and device responses. Wallet enforces inventory, consent and audit policy.",
+      "wallet_evidence": [
+        "conformance/tests/mdoc_boundary_tests.rs",
+        "conformance/fixtures/credentials/pid-mdoc-record.json",
+        "conformance/fixtures/eudi-reference/proximity-presentation.json",
+        "conformance/fixtures/eudi-reference/offline-presentation.json"
+      ],
+      "limitations": [
+        "This repository does not qualify proximity or offline presentation end to end."
+      ]
+    },
+    {
+      "id": "openid4vci-mso-mdoc-format",
+      "owner": "reallyme/openid4vci",
+      "status": "unverified",
+      "wallet_boundary": "OpenID4VCI owns issuer metadata, offer processing and credential request semantics. Wallet binds issuance to its state and authorized holder.",
+      "wallet_evidence": [
+        "crates/flows/src/issue.rs",
+        "crates/flows/src/build_pre_authorized_token_request.rs",
+        "crates/flows/src/exchange_pre_authorized_token.rs",
+        "crates/flows/src/submit_credential_request.rs",
+        "crates/flows/src/validate_credential_request.rs",
+        "crates/flows/src/submit_credential_request_tests.rs",
+        "crates/flows/src/poll_deferred_credential.rs",
+        "conformance/tests/issuance_flow_tests.rs",
+        "crates/flows/src/bind_issuer_nonce.rs"
+      ],
+      "limitations": [
+        "The host provides trusted nonce, attestation and transport capabilities.",
+        "Issuer-role certification is outside this evidence."
+      ]
+    },
+    {
+      "id": "openid4vp-mdoc-presentation-format",
+      "owner": "reallyme/openid4vp",
+      "status": "unverified",
+      "wallet_boundary": "OpenID4VP owns mdoc presentation and session handover. Wallet enforces consent and the inventory decision.",
+      "wallet_evidence": [
+        "conformance/tests/mdoc_boundary_tests.rs",
+        "conformance/fixtures/eudi-reference/proximity-presentation.json",
+        "conformance/fixtures/eudi-reference/offline-presentation.json",
+        "crates/flows/src/fragment_contact.rs",
+        "crates/flows/src/reassemble_contact.rs",
+        "crates/log/src/append.rs"
+      ],
+      "limitations": [
+        "This repository does not qualify ISO 18013-7 interoperability with a reference verifier."
+      ]
+    },
+    {
+      "id": "openid4vp-oidf-wallet-harness",
+      "owner": "reallyme/wallet + reallyme/openid4vp + reallyme/identity",
+      "status": "unverified",
+      "wallet_boundary": "Wallet provides a bounded test listener. An injected protocol driver handles OpenID4VP processing and response submission.",
+      "wallet_evidence": [
+        "crates/http/src/oidf_wallet_flow.rs",
+        "crates/http/src/parse_oidf_wallet_launch.rs",
+        "crates/http/src/serve_oidf_wallet_harness.rs",
+        "crates/http/examples/serve_oidf_wallet_harness.rs",
+        "conformance/scripts/serve_oidf_wallet_harness.sh",
+        "conformance/README.md"
+      ],
+      "limitations": [
+        "The Wallet Core result does not establish OpenID Foundation approval.",
+        "Device, proximity and offline interoperability require separate evidence."
+      ]
+    },
+    {
+      "id": "openid4vp-zk-format-binding",
+      "owner": "reallyme/openid4vp",
+      "status": "unverified",
+      "wallet_boundary": "OpenID4VP owns format-specific proof exchange. Wallet binds proof derivation to the verified request.",
+      "wallet_evidence": [
+        "crates/wallet-zk/src/prove_presentation_derivation.rs",
+        "crates/flows/src/prepare_presentation_consent.rs",
+        "crates/wallet-zk/src/prove_presentation_derivation_tests.rs",
+        "conformance/tests/presentation_zk_tests.rs"
+      ],
+      "limitations": [
+        "This repository does not qualify a concrete proof backend in a composed deployment."
+      ]
+    },
+    {
+      "id": "identity-wallet-runtime-facades",
+      "owner": "reallyme/identity",
+      "status": "unverified",
+      "wallet_boundary": "Identity supplies platform bindings and the composed runtime.",
+      "wallet_evidence": [
+        "crates/proto/proto/reallyme/wallet/v1/wallet_operation.proto",
+        "crates/proto/proto/reallyme/wallet/v1/wallet_provider.proto",
+        "crates/proto/src/lib.rs",
+        "crates/proto-codec/src/lib.rs",
+        "crates/provider/src/lib.rs",
+        "crates/http/src/serve.rs",
+        "conformance/features/identity-wallet-handoff-v1.json",
+        "vectors/wallet-provider-v1-golden.txt",
+        "conformance/fixtures/wallets/wallet-core-sdk-boundary.json"
+      ],
+      "limitations": [
+        "Wallet tests do not establish platform or device qualification."
+      ]
+    }
+  ]
+}

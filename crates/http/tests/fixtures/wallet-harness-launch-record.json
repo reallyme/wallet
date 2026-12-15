@@ -1,0 +1,6 @@
+{
+  "session_id": 18446744073709551615,
+  "status": "completed",
+  "transport": {"kind": "browser_api", "request_count": 1},
+  "flow": {"status": "dc_api_jwt_submitted"}
+}

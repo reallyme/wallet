@@ -1,0 +1,47 @@
+// SPDX-FileCopyrightText: Copyright © 2026 ReallyMe Technologies Limited. All rights reserved
+//
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+syntax = "proto3";
+
+package reallyme.wallet.v1;
+
+option java_multiple_files = true;
+option java_package = "me.really.wallet.v1";
+option swift_prefix = "ReallyMeWalletProto";
+
+// Internal Wallet journal value. Persist the whole envelope under the
+// Wallet Unit and attempt binding with a non-rollbackable storage revision.
+message DeferredIssuanceCheckpointV1 {
+  bytes state = 1; // reallyme:sensitive
+  bytes issuance_snapshot = 2; // reallyme:sensitive
+  bytes checkpoint_tag = 3; // reallyme:sensitive
+}
+
+// The checkpoint authenticates these exact bytes and the exact snapshot.
+message DeferredIssuancePollStateV1 {
+  uint64 revision = 1;
+  sint64 first_deferred_at_seconds = 2;
+  optional sint64 last_polled_at_seconds = 3;
+  uint32 attempts = 4;
+  bytes issuance_tag = 5; // reallyme:sensitive
+  // Empty after a correlated outcome has been durably recorded.
+  bytes outstanding_request_sha256 = 6; // reallyme:sensitive
+  bool credential_received = 7;
+  // Trusted receipt time of the last poll's authenticated pending response.
+  // Absent before the first poll, during a reservation, and after completion.
+  optional sint64 last_pending_received_at_seconds = 8;
+}
+
+// Wallet-side recovery decisions for the deferred journal boundary.
+enum DeferredIssuanceErrorReason {
+  DEFERRED_ISSUANCE_ERROR_REASON_UNSPECIFIED = 0;
+  DEFERRED_ISSUANCE_ERROR_REASON_INVALID_CHECKPOINT = 1;
+  DEFERRED_ISSUANCE_ERROR_REASON_CHECKPOINT_MISSING = 2;
+  DEFERRED_ISSUANCE_ERROR_REASON_RECONCILIATION_REQUIRED = 3;
+  DEFERRED_ISSUANCE_ERROR_REASON_NO_OUTSTANDING_POLL = 4;
+  DEFERRED_ISSUANCE_ERROR_REASON_CREDENTIAL_RECEIVED = 5;
+  DEFERRED_ISSUANCE_ERROR_REASON_INVALID_PREPARED_REQUEST = 6;
+  DEFERRED_ISSUANCE_ERROR_REASON_FLOW = 7;
+  DEFERRED_ISSUANCE_ERROR_REASON_STORAGE = 8;
+}
