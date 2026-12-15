@@ -37,7 +37,7 @@ jobs:
           workspaces: .
           cache-bin: false
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-semver-checks@0.52.0
       - name: Check public crate versions against crates.io
@@ -76,14 +76,14 @@ jobs:
           workspaces: .
           cache-bin: false
       - name: Install nextest
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
-          tool: cargo-nextest@0.9.152
+          tool: cargo-nextest@0.9.154
       - name: Install cargo-deny
         # Replace restored binaries so audits use the exact pinned checker.
         run: cargo +1.100.1 install cargo-deny --version '=0.22.3' --locked --force
       - name: Install cargo-audit
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-audit@0.23.0
       - name: Check CI lane ownership

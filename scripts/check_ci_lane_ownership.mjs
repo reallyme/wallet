@@ -114,7 +114,7 @@ requireText(workflows.rust, "RUSTFLAGS: -Dwarnings", "Rust CI must deny compiler
 requireText(workflows.rust, "RUSTDOCFLAGS: -Dwarnings", "Rust CI must deny rustdoc warnings");
 requireText(
   workflows.rust,
-  "tool: cargo-nextest@0.9.152",
+  "tool: cargo-nextest@0.9.154",
   "Rust CI must install its pinned nextest version",
 );
 
