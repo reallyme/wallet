@@ -54,13 +54,11 @@ publish job can access the registry token. See the
 [preflight workflow](../../.github/workflows/crates-package-preflight.yml) and
 [release workflow](../../.github/workflows/crates-release.yml).
 
-Maintainers must configure the `crates-io` GitHub environment with required
-reviewers, a `main`-only deployment rule, and the `CARGO_REGISTRY_TOKEN` secret.
-Store the token only in that environment. The source release job requires
-approval before it verifies or creates the versioned tag and draft release.
-The registry job also requires approval to access the token and upload the
-reviewed crates. The workflow publishes the GitHub release after verifying the
-uploaded release assets.
+Set `CARGO_REGISTRY_TOKEN` as a repository Actions secret. The source release
+and registry jobs use the `crates-io` GitHub environment. The source release
+job verifies or creates the versioned tag and draft release. The registry job
+passes the secret to the reviewed crate upload step. The workflow publishes the
+GitHub release after verifying the uploaded release assets.
 
 ## WebAssembly and platform ownership
 

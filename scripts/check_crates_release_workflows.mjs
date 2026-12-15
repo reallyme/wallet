@@ -51,10 +51,10 @@ const releaseJobs = new Map(releaseExecutable.split("\njobs:\n")[1]
   .map((job) => [job.slice(0, job.indexOf(":")), job]));
 for (const name of ["prepare-source-release", "publish"]) {
   if (!/^ {4}environment: crates-io$/mu.test(releaseJobs.get(name) ?? "")) {
-    fail(`${name} must use the protected crates-io environment`);
+    fail(`${name} must use the crates-io deployment environment`);
   }
 }
-requireText(releaseJobs.get("publish"), "CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}", "publish must use the crates-io environment secret");
+requireText(releaseJobs.get("publish"), "CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}", "publish must use the configured repository registry token");
 requireText(releaseExecutable, 'tag="reallyme-wallet-v${RELEASE_VERSION}"', "release tag convention drifted");
 
 if (!Array.isArray(siblingProvenance.repositories)) {
@@ -97,7 +97,7 @@ if (
   secretReferences.length !== 1
   || secretReferences[0] !== "CARGO_REGISTRY_TOKEN"
 ) {
-  fail("release may reference only the crates-io environment token secret");
+  fail("release may reference only the configured repository registry token");
 }
 if (/Swatinem\/rust-cache@/u.test(releaseExecutable)) {
   fail("the credential-bearing publish job must not restore an executable build cache");
