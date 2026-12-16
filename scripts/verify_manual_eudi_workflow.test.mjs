@@ -38,6 +38,8 @@ for (const [name, before, after] of [
   ["dedicated machine", "runs-on: ubuntu-26.04", "runs-on: self-hosted"],
   ["missing bootstrap", "node scripts/resolve_eudi_framework.mjs", "true"],
   ["unverified target", "node scripts/prepare_eudi_release_inputs.mjs", "true"],
+  ["missing synthetic fixture destination", "          WALLET_ATTESTATION_FIXTURE_DIR: ${{ runner.temp }}/wallet-attestation-status-fixtures\n", ""],
+  ["synthetic fixture destination in the checkout", "WALLET_ATTESTATION_FIXTURE_DIR: ${{ runner.temp }}", "WALLET_ATTESTATION_FIXTURE_DIR: ${{ github.workspace }}"],
   ["missing provenance", "python3 identity-conformance/scripts/verify_wallet_package_preflight.py", "true"],
   ["missing package signatures", "gh attestation verify", "echo"],
   ["anonymous registry request", "--user-agent 'ReallyMe-Wallet-Conformance/1.0'", ""],

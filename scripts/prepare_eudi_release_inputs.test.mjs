@@ -62,11 +62,11 @@ cp.spawnSync = (program,args,options) => {
     if(args.includes("show")) {
       const ref = args.at(-1);
       if(ref === framework + ":schemas/wallet-component-attestation.schema.json") {
-        const id = scenario === "wrong-framework-schema" ? "unsupported" : "reallyme.identity.wallet_component_attestation";
+        const id = scenario === "wrong-framework-schema" ? "unsupported" : "reallyme.identity.wallet_component_attestation.v2";
         return answer({properties:{schema:{const:id}}});
       }
       if(ref === framework + ":schemas/eudi-wallet-deployment-manifest.schema.json") {
-        return answer({properties:{schema:{const:"reallyme.identity.eudi_wallet_deployment_manifest"}}});
+        return answer({properties:{schema:{const:"reallyme.identity.eudi_wallet_deployment_manifest.v2"}}});
       }
       return {...ok,status:99};
     }
@@ -170,6 +170,8 @@ test("hosted input preparation verifies all 18 signatures before binding real CI
   const result = fixture();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.calls.filter((call) => call[0] === "gh" && call[1] === "attestation").length, 18);
+  assert.equal(result.deployment.schema, "reallyme.identity.eudi_wallet_deployment_manifest.v2");
+  assert.equal(result.attestation.schema, "reallyme.identity.wallet_component_attestation.v2");
   assert.equal(result.deployment.component.commit, sha);
   assert.deepEqual(result.deployment.component, {
     component_id: "wallet", repository: "https://github.com/reallyme/wallet", commit: sha,

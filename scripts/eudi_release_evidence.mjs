@@ -12,6 +12,8 @@ const MAX_TOOLCHAIN_VERSION_CHARACTERS = 32;
 const MAX_PREFLIGHT_COMPILER_PINS = 8;
 const MAX_JOB_COUNT = 100;
 const MAX_STEP_COUNT = 100;
+const COMPONENT_ATTESTATION_SCHEMA = "reallyme.identity.wallet_component_attestation.v2";
+const DEPLOYMENT_MANIFEST_SCHEMA = "reallyme.identity.eudi_wallet_deployment_manifest.v2";
 const REQUIRED_STEPS = Object.freeze({
   format: ["Check formatting"],
   lint: ["Clippy"],
@@ -34,12 +36,12 @@ export const failEudiEvidence = (code) => { throw new EudiReleaseEvidenceError(c
 export const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const positiveInteger = (value) => Number.isSafeInteger(value) && value > 0;
-const schemaIdentifier = (schema, family) => {
+const schemaIdentifier = (schema, expectedIdentifier) => {
   const properties = isRecord(schema) ? schema.properties : undefined;
   const field = isRecord(properties) ? properties.schema : undefined;
   const identifier = isRecord(field) ? field.const : undefined;
-  if (identifier !== family) failEudiEvidence("invalid_framework_schema_identifier");
-  return family;
+  if (identifier !== expectedIdentifier) failEudiEvidence("invalid_framework_schema_identifier");
+  return identifier;
 };
 
 export const verifyPublishedRelease = (release, tag) => {
@@ -153,12 +155,13 @@ export const buildEudiDeploymentInputs = ({
         categories.has(check.category)) failEudiEvidence("invalid_deployment_material");
     categories.add(check.category);
   }
+  // The generated documents implement the framework's v2 wire formats.
   if (!isRecord(frameworkSchemas)) failEudiEvidence("invalid_framework_schema_identifier");
   const attestationSchema = schemaIdentifier(
-    frameworkSchemas.attestation, "reallyme.identity.wallet_component_attestation",
+    frameworkSchemas.attestation, COMPONENT_ATTESTATION_SCHEMA,
   );
   const deploymentSchema = schemaIdentifier(
-    frameworkSchemas.deployment, "reallyme.identity.eudi_wallet_deployment_manifest",
+    frameworkSchemas.deployment, DEPLOYMENT_MANIFEST_SCHEMA,
   );
   const attestation = {
     schema: attestationSchema, classification: "internal",

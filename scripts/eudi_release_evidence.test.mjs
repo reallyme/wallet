@@ -90,8 +90,8 @@ const material = () => ({
   bundleHash: "b".repeat(64), cargoLockHash: "c".repeat(64),
   toolchainVersion: "1.99.0",
   frameworkSchemas: {
-    attestation: { properties: { schema: { const: "reallyme.identity.wallet_component_attestation" } } },
-    deployment: { properties: { schema: { const: "reallyme.identity.eudi_wallet_deployment_manifest" } } },
+    attestation: { properties: { schema: { const: "reallyme.identity.wallet_component_attestation.v2" } } },
+    deployment: { properties: { schema: { const: "reallyme.identity.eudi_wallet_deployment_manifest.v2" } } },
   },
   sourceLocks: { eudi_sources_sha256: "d".repeat(64), eudi_legal_sources_sha256: "e".repeat(64), eudi_publications_sha256: "f".repeat(64) },
   checks: derivePreflightChecks(jobs(), identity).checks, createdAt: "2026-11-12T00:00:00.000Z",
@@ -219,14 +219,16 @@ test("obsolete release-prefixed checks cannot enter the package evidence contrac
 });
 
 
-test("only the canonical framework schema identifier can be emitted", () => {
-  const older = material().frameworkSchemas.attestation;
-  older.properties.schema.const += ".v1";
-  for (const schema of [null, older, { properties: { schema: { const: "example.unrelated_contract" } } }]) {
-    const input = material();
-    input.frameworkSchemas.attestation = schema;
-    assert.throws(() => buildEudiDeploymentInputs(input), {
-      name: "EudiReleaseEvidenceError", code: "invalid_framework_schema_identifier",
-    });
+test("unsupported and substituted framework schema identifiers are rejected", () => {
+  for (const [kind, schema] of Object.entries(material().frameworkSchemas)) {
+    const supported = schema.properties.schema.const;
+    const family = supported.slice(0, -".v2".length);
+    for (const identifier of [undefined, family, `${family}.v1`, `${family}.v3`, "example.unrelated_contract"]) {
+      const input = material();
+      input.frameworkSchemas[kind].properties.schema.const = identifier;
+      assert.throws(() => buildEudiDeploymentInputs(input), {
+        name: "EudiReleaseEvidenceError", code: "invalid_framework_schema_identifier",
+      });
+    }
   }
 });

@@ -179,6 +179,8 @@ jobs:
           TARGET_MODE: ${{ steps.prepare.outputs.target_mode }}
           TARGET_VERSION: ${{ steps.prepare.outputs.target_version }}
           PREFLIGHT_RUN_ID: ${{ steps.prepare.outputs.preflight_run_id }}
+          # The framework runs ignored tests too. The synthetic fixture exporter creates this directory.
+          WALLET_ATTESTATION_FIXTURE_DIR: ${{ runner.temp }}/wallet-attestation-status-fixtures
         run: |
           input_dir="${RUNNER_TEMP}/eudi-wallet-conformance-inputs"
           result="${RUNNER_TEMP}/eudi-wallet-conformance-result.json"
@@ -357,6 +359,7 @@ jobs:
         if: always()
         run: |
           rm -rf -- "${RUNNER_TEMP:?}/eudi-wallet-conformance-inputs" \
+            "${RUNNER_TEMP:?}/wallet-attestation-status-fixtures" \
             "${RUNNER_TEMP:?}/eudi-wallet-conformance-result.json" \
             "${RUNNER_TEMP:?}/wallet-conformance-statement.json" \
             "${RUNNER_TEMP:?}/wallet-attestation-subjects" \
