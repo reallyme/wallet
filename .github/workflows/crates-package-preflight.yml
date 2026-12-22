@@ -60,7 +60,7 @@ jobs:
         with:
           toolchain: 1.100.1
       - name: Install dependency maintenance tools
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
           tool: cargo-audit@0.23.0,cargo-outdated@0.20.0
       - name: Verify release candidate
@@ -183,7 +183,7 @@ jobs:
         run: cargo +1.100.1 install cargo-deny --version '=0.22.3' --locked --force
 
       - name: Install cargo-audit
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-audit@0.23.0
 
