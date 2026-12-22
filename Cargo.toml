@@ -44,7 +44,7 @@ crypto_hmac = { package = "reallyme-crypto-hmac", version = "^0.5.3", default-fe
 crypto_sha2_256 = { package = "reallyme-crypto-sha2-256", version = "^0.5.3", default-features = false }
 reallyme-crypto-proto = { version = "^0.5.3", default-features = false }
 reallyme-codec-proto = { version = "^0.4.8", default-features = false }
-reallyme-codec = { version = "^0.4.8", default-features = false, features = ["base64url"] }
+reallyme-codec = { version = "^0.5.0", default-features = false, features = ["base64url"] }
 codec_multikey = { package = "reallyme-codec-multikey", version = "^0.4.8", default-features = false }
 reallyme-jose = { version = "^0.9.0", default-features = false }
 secrecy = "^0.10.3"
